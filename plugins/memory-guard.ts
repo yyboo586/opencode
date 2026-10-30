@@ -1,10 +1,11 @@
-// memory-guard — hard write gate for .opencode/MEMORY.md (v1 + v2).
+// memory-guard — hard write gate for the whole .opencode memory tree (v1 + v2).
 //
 // Deterministic enforcement, not a prompt rule:
-//   1. before any tool call, snapshot MEMORY.md (content + hash);
-//   2. after the call, if the hash changed, run memory-lint;
-//   3. if the write introduced new index errors, restore the snapshot and
-//      replace the tool result with the violation list.
+//   1. before any tool call, snapshot MEMORY.md plus mtime/size of every memory
+//      document, and the content of the direct target when it is a memory doc;
+//   2. after the call, if anything changed, run memory-lint;
+//   3. if the write introduced new index/schema errors, restore the snapshots
+//      (index + direct target) and replace the tool result with the violations.
 //
 // Existing debt is recorded in .opencode/memory-lint-baseline.json the first
 // time a repository is touched, so "enable first, clean later" works: old
@@ -12,7 +13,7 @@
 // `memory-lint --repo <repo> --write-baseline`.
 //
 // This catches edit/write, shell redirection, and execute-based indirect writes
-// because it compares the file hash around every tool call.
+// because it compares file stamps around every tool call.
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -20,7 +21,9 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -30,8 +33,18 @@ const LINT_BIN =
   process.env.MEMORY_LINT_BIN ?? join(homedir(), ".config", "opencode", "bin", "memory-lint");
 const BASELINE = "memory-lint-baseline.json";
 const LOG = join(homedir(), ".local", "share", "opencode", "log", "memory-guard.log");
+const MEMORY_DIRS = ["tracking", "memory", "archive"];
 
-type Snapshot = { path: string; content: string; hash: string; repo: string };
+type Stamp = { mtime: number; size: number };
+
+type Snapshot = {
+  repo: string;
+  memoryPath: string;
+  content: string;
+  hash: string;
+  stamps: Record<string, Stamp>;
+  target?: { path: string; content: string };
+};
 
 const snapshots = new Map<string, Snapshot>();
 const baselineReady = new Set<string>();
@@ -41,19 +54,14 @@ function hash(s: string): string {
 }
 
 /** Walk up from start until .opencode/MEMORY.md is found. */
-function findMemory(start: string): string | null {
+function findRepo(start: string): string | null {
   let dir = start;
   for (;;) {
-    const candidate = join(dir, ".opencode", "MEMORY.md");
-    if (existsSync(candidate)) return candidate;
+    if (existsSync(join(dir, ".opencode", "MEMORY.md"))) return dir;
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;
   }
-}
-
-function repoOf(memoryPath: string): string {
-  return dirname(dirname(memoryPath));
 }
 
 function log(line: string): void {
@@ -101,22 +109,71 @@ function ensureBaseline(repo: string): void {
   baselineReady.add(repo);
 }
 
-function startDirFor(input: any, fallback: string): string {
+/** Absolute path of the file a tool is about to write, when it has one. */
+function targetFor(input: any, fallback: string): string | null {
   const raw = input?.path ?? input?.filePath;
-  if (typeof raw === "string" && raw) {
-    const p = isAbsolute(raw) ? raw : join(fallback, raw);
-    return dirname(p);
-  }
-  return fallback;
+  if (typeof raw !== "string" || !raw) return null;
+  return isAbsolute(raw) ? raw : join(fallback, raw);
 }
 
-function snapshot(id: string, start: string): void {
-  const memoryPath = findMemory(start);
-  if (!memoryPath) return;
-  const repo = repoOf(memoryPath);
+/** mtime+size for every .md under the memory tree. */
+function collectStamps(opencode: string): Record<string, Stamp> {
+  const out: Record<string, Stamp> = {};
+  const walk = (dir: string) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules") continue;
+        walk(path);
+      } else if (entry.name.endsWith(".md")) {
+        try {
+          const st = statSync(path);
+          out[path] = { mtime: st.mtimeMs, size: st.size };
+        } catch {
+          // A file vanishing mid-scan is not an error.
+        }
+      }
+    }
+  };
+  for (const name of MEMORY_DIRS) walk(join(opencode, name));
+  return out;
+}
+
+function changedPaths(before: Record<string, Stamp>, after: Record<string, Stamp>): string[] {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  const changed: string[] = [];
+  for (const key of keys) {
+    const a = before[key];
+    const b = after[key];
+    if (!a || !b || a.mtime !== b.mtime || a.size !== b.size) changed.push(key);
+  }
+  return changed;
+}
+
+function snapshot(id: string, targetPath: string | null, fallback: string): void {
+  const repo = findRepo(targetPath && existsSync(targetPath) ? dirname(targetPath) : fallback);
+  if (!repo) return;
+  const memoryPath = join(repo, ".opencode", "MEMORY.md");
   ensureBaseline(repo);
   const content = readFileSync(memoryPath, "utf8");
-  snapshots.set(id, { path: memoryPath, content, hash: hash(content), repo });
+  const snap: Snapshot = {
+    repo,
+    memoryPath,
+    content,
+    hash: hash(content),
+    stamps: collectStamps(join(repo, ".opencode")),
+  };
+  const opencode = join(repo, ".opencode");
+  if (targetPath && targetPath.startsWith(opencode) && targetPath.endsWith(".md") && existsSync(targetPath)) {
+    snap.target = { path: targetPath, content: readFileSync(targetPath, "utf8") };
+  }
+  snapshots.set(id, snap);
 }
 
 function violationText(res: LintResult): string {
@@ -126,10 +183,10 @@ function violationText(res: LintResult): string {
     .map((i) => `- ${i.code} ${i.path}${i.line ? `:${i.line}` : ""} — ${i.message}`)
     .join("\n");
   return (
-    `[memory-guard] MEMORY.md 写入被拒绝：新增 ${res.new_errors ?? 0} 个索引错误，已回滚。\n` +
+    `[memory-guard] 记忆文档写入被拒绝：新增 ${res.new_errors ?? 0} 个错误，已回滚可回滚的文件。\n` +
     list +
     `\n修复后再写；历史欠账见 .opencode/${BASELINE}。` +
-    `\n规则：条目一行≤300字符、无子 bullet、链接必须存在、Tracking 只放进行中、闭环条目移到 .opencode/archive/MEMORY-ARCHIVE.md。`
+    `\n规则：tracking 只放进行中/受阻；终态移 archive/tracking/；frontmatter 必填 title/type/topic/status/date/updated/repo/summary；同一 topic 只留 1 篇进行中。`
   );
 }
 
@@ -137,19 +194,26 @@ function validate(id: string): string | null {
   const snap = snapshots.get(id);
   if (!snap) return null;
   snapshots.delete(id);
-  if (!existsSync(snap.path)) return null;
-  const now = readFileSync(snap.path, "utf8");
-  if (hash(now) === snap.hash) return null;
+
+  const opencode = join(snap.repo, ".opencode");
+  const memoryChanged = existsSync(snap.memoryPath) && hash(readFileSync(snap.memoryPath, "utf8")) !== snap.hash;
+  const changed = changedPaths(snap.stamps, collectStamps(opencode));
+  if (!memoryChanged && changed.length === 0) return null;
+
   const res = runLint(snap.repo);
   if (res.status === 0) return null;
+
   if (res.status === 1 && (res.new_errors ?? 0) > 0) {
-    writeFileSync(snap.path, snap.content);
-    log(`blocked ${snap.path}: new_errors=${res.new_errors}`);
+    if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
+    if (snap.target && changed.includes(snap.target.path)) {
+      writeFileSync(snap.target.path, snap.target.content);
+    }
+    log(`blocked ${snap.repo}: new_errors=${res.new_errors} changed=${changed.length}`);
     return violationText(res);
   }
   if (res.status !== 0) {
-    writeFileSync(snap.path, snap.content);
-    log(`blocked ${snap.path}: linter status=${res.status}`);
+    if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
+    log(`blocked ${snap.repo}: linter status=${res.status}`);
     return `[memory-guard] memory-lint 失败（status=${res.status}），已回滚 MEMORY.md。先修 linter 再写。`;
   }
   return null;
@@ -163,7 +227,7 @@ export default {
     const base = ctx.location?.directory ?? process.cwd();
     await ctx.tool.hook("execute.before", (event: any) => {
       const id = event.id ?? `${event.sessionID}:${event.tool}`;
-      snapshot(id, startDirFor(event.input, base));
+      snapshot(id, targetFor(event.input, base), base);
     });
     await ctx.tool.hook("execute.after", (event: any) => {
       const id = event.id ?? `${event.sessionID}:${event.tool}`;
@@ -182,7 +246,7 @@ export default {
   async server({ directory }: { directory: string }) {
     return {
       "tool.execute.before": async (input: any) => {
-        snapshot(input.callID, startDirFor(input.args, directory));
+        snapshot(input.callID, targetFor(input.args, directory), directory);
       },
       "tool.execute.after": async (input: any, output: any) => {
         const message = validate(input.callID);

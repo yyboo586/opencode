@@ -8,11 +8,12 @@
 | 条目 | 职责 | 版本管理 |
 |------|------|---------|
 | `AGENTS.md` | AI 行为约束（跨项目通用规则，所有项目生效） | git |
-| `memory-mechanism.md` | 记忆协同机制全文（不再常驻注入；AGENTS.md §1.4 触发，读写记忆前按需读） | git |
+| `memory-mechanism.md` | 记忆协同机制全文（不再常驻注入；AGENTS.md §1 触发，读写记忆前按需读） | git |
 | `README.md` | 事实说明（本文件，目录结构唯一真相源） | git |
 | `skills/` | 用户级技能（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
 | `commands/` | 用户级命令（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
-| `plugins/` | 本地插件（memory-sync / memory-guard / notify / system-prompt-logger / tool-stats，单文件双兼容 v1/v2；支撑目录：`kdco-primitives/`（`index.ts` 已改名禁用）、`notify/`、`tool-stats/`（报表 + 文档 + 历史脚本）） | git |
+| `plugins/` | 本地插件（memory-sync / memory-guard / system-prompt-logger / tool-stats，单文件双兼容 v1/v2；支撑目录：`tool-stats/`（报表 + 文档 + 历史脚本）） | git |
+| `templates/memory/` | 记忆文档模板（`task-v1` / `knowledge-v1` / `howto-v1`），lint 按文档声明的版本校验必备章节 | git |
 | `tsconfig.json` | 编辑器类型检查（插件 .ts 用；依赖 devDependencies 的 `@types/node`、`@types/bun`，`npm i` 维护） | git |
 | `opencode.jsonc` / `node_modules/` | opencode 运行时配置与依赖（原 plugins 数组项已本地化为 `plugins/system-prompt-logger.ts`） | 本地 |
 
@@ -33,9 +34,13 @@
 | rbEdgeServer | 边缘网关 Go 服务 |
 | rbiotserver | IoT Go 服务 |
 | rblogserver | 日志 Go 服务 |
-| Deployment | 固件打包工具 |
-| nps | 内网穿透 |
-| tsl / visualdevice / log / licenses / phpstudy_pro | 辅助项目 / 工具 |
+| Deployment | 固件打包工具（2026-10-24 由 Deployment + Deployment2 合并，沿用 Deployment 名称） |
+| rbBypassDataClient | 旁路数据客户端 |
+| ruibo_bank | 银行侧 PHP 应用 |
+| tsl / visualdevice / log | 辅助项目 / 工具 |
+| archive/ | 归档区（历史包 / 测试数据 / 构建产物） |
+
+> 2026-10-24 工作区整理：`Deployment2`、`nps` 已移出工作区；历史包与测试数据集中到 `archive/`。
 
 ## 子项目 `.opencode` 目录约定
 
@@ -43,10 +48,11 @@
 
 | 条目 | 内容 |
 |------|------|
-| `MEMORY.md` | 跨会话持久记忆索引 |
-| `archive/` | 已闭环任务条目（`MEMORY-ARCHIVE.md`）；文档仍留 `tracking/` |
-| `memory/` | 学习参考知识 + 深度文档 |
-| `tracking/` | Q-A 会话记录（knowledge/design/analysis/debug 类型） |
+| `MEMORY.md` | 跨会话持久记忆索引（Memory 节 + Tracking 节 + 归档摘要） |
+| `archive/` | `MEMORY-ARCHIVE.md` 终态条目 + `tracking/` 终态文档本体 |
+| `memory/` | 学习参考知识 + 深度文档（knowledge / howto） |
+| `tracking/` | **只放进行中 / 受阻**的任务（task） |
+| `memory-lint-baseline.json` | 历史欠账基线（lint 默认只拦新增错误） |
 
 排除项：
 
@@ -59,11 +65,11 @@
 | 层 | 位置 | 归属 |
 |----|------|------|
 | 索引 `MEMORY.md` | 项目 `.opencode/` | 项目 |
-| 归档 `archive/` | 项目 `.opencode/` | 项目 |
-| 记忆 `memory/` | 项目 `.opencode/` | 项目 |
-| 任务 `tracking/` | 项目 `.opencode/` | 项目 |
+| 归档 `archive/` | 项目 `.opencode/` | 项目（终态条目 + `tracking/` 文档本体） |
+| 记忆 `memory/` | 项目 `.opencode/` | 项目（knowledge / howto） |
+| 任务 `tracking/` | 项目 `.opencode/` | 项目（只放进行中 / 受阻） |
 
 - 项目记忆**永不进入全局仓库**
 
-- **Git 透明（默认）**：四类文件/目录一律由 `.gitignore` 排除，不入 git。忽略规则放 `.opencode/.gitignore`：`MEMORY.md`、`archive/`、`tracking/`、`memory/`
-- **特例：Practice 仓库记忆层（MEMORY.md / archive/ / memory/ / tracking/）随 Git 归档**（2026-08-18 起），其余仓库维持透明
+- **Git 透明（默认）**：四类文件/目录一律由 `.gitignore` 排除，不入 git。忽略规则放 `.opencode/.gitignore`：`MEMORY.md`、`archive/`、`tracking/`、`memory/`、`memory-lint-baseline.json`
+- **Practice 是存储策略不是例外**：`storage=git`，记忆层随 Git 归档（2026-08-18 起）；其余仓库维持透明
