@@ -11,3 +11,6 @@ skills/test-env/assets/mock/bin/
 
 # 编译产物（memory-lint 等）
 /bin/
+
+# Python 缓存（lib/）
+__pycache__/

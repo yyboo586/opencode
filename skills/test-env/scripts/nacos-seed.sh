@@ -1,12 +1,14 @@
 #!/bin/bash
 # nacos-seed.sh — 部署 Nacos 后播种业务配置（幂等，内容硬编码自包含）
 #
-# 覆盖两组（同一 Nacos，group 不同）：
+# 覆盖两组（同一 Nacos，group 不同）+ 平台共享连接配置：
+#
+# DEFAULT_GROUP: cipher-aes-platform-base.yaml（DB/Redis 连接参数唯一来源；rb_app/Test@1234）
 #
 # 组 1: group=iot_data_server（rbIotDataserver）
 #   - dataId=mongo        → Mongo 连接配置（rbIotDataserver 的 DatabaseConfig）
 #   - dataId=forward      → 转发配置（ForwardConfigData）
-#   - dataId=database     → SQL(openGauss) 连接配置（SqlConfig，repo-sql-migration 阶段二）
+#   - dataId=database     → SQL 池参数（连接字段由 DEFAULT_GROUP/cipher-aes-platform-base.yaml 提供）
 #   - dataId=mqtt_forward → MQTT 转发配置（MqttForwardConfigData；最小配置=合法 cron+空 sites，
 #                           缺失时 cron.AddFunc 报错 panic——本地启动必炸点，故必播）
 # 不播种（拍板 2026-09-02）：aggregate（cron 空时 aggregateserver 静默跳过，本地无设备数据无意义）
@@ -14,7 +16,7 @@
 # 组 2: group=iot_server（rbiotserver，2026-09-03 新增）
 #   rbiotserver 全 11 dataId：database/device_acl/device_api/emqx/grpc/https/server/session/
 #   system_topic/visual_device/worker。内容对齐 round3-verify/phase3-sql-run configs 模板
-#   （DB=test_db_pg/test_user，服务端口 8008，cert 走 execDir 相对路径 cert/...）。
+#   （连接字段走 DEFAULT_GROUP/cipher-aes-platform-base.yaml，服务端口 8008，cert 走 execDir 相对路径 cert/...）。
 #   database 必须含 maxdatalife>30（TTL fail-fast panic）——旧播种内容缺此字段，--force 覆盖。
 #
 # 组 3: group=log_server（rblogserver）——已移除（2026-09-23）
@@ -79,12 +81,25 @@ FORWARD_CONTENT='forwardurl: "/api/local/run_scene"
 forwardhost: "127.0.0.1"
 forwardhttp: "http://"'
 
-# SQL(openGauss) 连接配置（2026-10-10 起 dsn 直填透传形态：driver+dsn 两字段，
-# 服务零拼装透传 Executor；dsn 中密码走 URL percent-encode——pgx 分支无运行时转义，
-# Test@1234 → Test%401234；test-env 指向 test_db_pg 影子表库）
-DATABASE_CONTENT='driver: pgx
-dsn: "postgres://test_user:Test%401234@127.0.0.1:5432/test_db_pg?sslmode=disable"
-maxopenconns: 50
+# 平台共享连接配置（2026-11-02 起）：DB/Redis 连接参数唯一来源。
+# 本地默认 pgx + test-env openGauss；业务服务固定库名 rb_iot / rb_log / rb_edge。
+PLATFORM_BASE_CONTENT='db:
+  driver: pgx
+  host: 127.0.0.1
+  port: 5432
+  user: rb_app
+  password: "Test@1234"
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_life_minutes: 30
+
+redis:
+  host: 127.0.0.1
+  port: 6379
+  password: "Test@1234"'
+
+# SQL(openGauss) 业务配置：连接字段由 platform-base 提供，本 dataId 只留池参数。
+DATABASE_CONTENT='maxopenconns: 50
 maxidleconns: 10
 connmaxlife: 1800'
 
@@ -100,11 +115,9 @@ sites: []'
 # ============================================================
 
 # rbiotserver DbConfig：database.NewDb + MustInitExecutorFromConfig + TTL 三服务。
+# 连接字段由 platform-base 提供；本 dataId 只留保留天数。
 # maxdatalife 必填且 >30（database.go:106/152 panic）；maxforeverydatalife<=0 时 forever TTL 跳过。
-# 2026-10-10 起 dsn 直填透传形态（driver+dsn；密码 URL percent-encode，同组 1）。
-RB_DATABASE_CONTENT='driver: pgx
-dsn: "postgres://test_user:Test%401234@127.0.0.1:5432/test_db_pg?sslmode=disable"
-maxdatalife: 60
+RB_DATABASE_CONTENT='maxdatalife: 60
 maxforeverydatalife: 720'
 
 # DeviceACL：config/device_acl_config.go（Pubsub 控 v1/gateway 主题族）
@@ -264,6 +277,11 @@ seed_config() {
     return 1
 }
 
+# ---------- 平台共享连接配置 ----------
+echo
+echo "=== DEFAULT_GROUP：cipher-aes-platform-base.yaml ==="
+seed_config "DEFAULT_GROUP" "cipher-aes-platform-base.yaml" "$PLATFORM_BASE_CONTENT"
+
 # ---------- 组 1：iot_data_server（rbIotDataserver） ----------
 echo
 echo "=== 组 1：iot_data_server（rbIotDataserver）==="
@@ -307,6 +325,7 @@ verify_group() {
         fi
     done
 }
+verify_group "DEFAULT_GROUP" cipher-aes-platform-base.yaml
 verify_group "iot_data_server" mongo forward database mqtt_forward
 verify_group "iot_server" database device_acl device_api emqx grpc https server session worker visual_device system_topic
 # 组 3（log_server/run.yaml）与组 4（rbEdgeServer/run.yaml）已移除：由各自仓 run-local.sh 自播种

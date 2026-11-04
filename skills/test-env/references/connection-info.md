@@ -7,7 +7,8 @@
 | 数据库 | 端口 | 用户 | 密码 | 默认库 |
 |--------|------|------|------|--------|
 | mysql | 3306 | test_user | Test@1234 | test_db |
-| opengauss | 5432 | test_user | Test@1234 | test_db_oracle (Oracle 兼容) |
+| opengauss（测试库） | 5432 | test_user | Test@1234 | test_db_oracle (Oracle 兼容) |
+| opengauss（业务库） | 5432 | rb_app | Test@1234 | rb_log / rb_edge / rb_iot |
 | tidb | 4000 | test_user | Test@1234 | test_db |
 | mongo | 27017 | test_user（rbiot 库）/ admin（root） | Test@12345678 | rbiot |
 | txsql（tdsql 内核替身） | 3307 | root | Test@1234 | test_db（脚本兜底建） |
@@ -25,7 +26,7 @@
 
 > 由 `assets/mongo/init-mongo.js`（数据目录为空时首次启动自动执行）+ `MONGO_INITDB_*` 环境变量共同初始化。test_user 建在 rbiot 库，业务连接必须 `authSource=rbiot`。
 
-### openGauss 自动初始化 3 个同 user 库，各用不同兼容模式
+### openGauss 自动初始化：3 个 test_user 测试库 + 3 个 rb_app 业务库
 
 openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 库，各自对应一种兼容模式，切换时**只改库名**：
 
@@ -38,6 +39,18 @@ openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 
 > 三种兼容模式均来自 `CREATE DATABASE ... DBCOMPATIBILITY` 参数，详见 `assets/database/init.opengauss.sql`（行 22-24）。
 >
 > ⚠️ openGauss `CREATE DATABASE` 不显式指定 `DBCOMPATIBILITY` 时，**默认 `'A'` (Oracle 兼容)**（见 init SQL L20 注释）。显式建库建议始终写明 `DBCOMPATIBILITY`。
+
+### RB 业务库（rb_app，私有 schema）
+
+`init.opengauss.sql` 同时创建 3 个业务库，owner 统一为 `rb_app`；`test_user` 只服务 `test_db_*`（四仓 go test / rbstorage gate）：
+
+| 库 | 账号 / 密码 | 私有 schema | 服务 |
+|---|---|---|---|
+| `rb_log` | `rb_app` / `Test@1234` | `log` | rblogserver |
+| `rb_edge` | `rb_app` / `Test@1234` | `edge` | rbEdgeServer |
+| `rb_iot` | `rb_app` / `Test@1234` | `iot` | rbiotserver / rbIotDataserver |
+
+> 业务库只建库，schema/表由服务启动自建。服务 DSN 必须显式带 `search_path=<私有 schema>`；**不要**给 `rb_app` 设 role 级 `search_path`，也不要授予 `public` CREATE。存量容器需运维手工执行 `ALTER USER rb_app IDENTIFIED BY 'Test@1234';`（密码对齐）、`ALTER DATABASE ... OWNER TO rb_app` + `REASSIGN OWNED BY <旧账号> TO rb_app`，再用 `current_schema()` / `has_schema_privilege` / `ADD PARTITION` 验证。
 
 > ⚠️ **容器内 gsql 调用约定**：`opengauss:7.0.0`（LTS）镜像的 `gsql` 不在 PATH，且依赖 `LD_LIBRARY_PATH=/usr/local/opengauss/lib`。必须用绝对路径并带 `LD_LIBRARY_PATH`，详见 SKILL.md §部署后访问（docker exec）。
 
@@ -108,6 +121,9 @@ openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 
 | opengauss (`test_db_oracle`) | `docker exec -it opengauss bash -c "LD_LIBRARY_PATH=/usr/local/opengauss/lib /usr/local/opengauss/bin/gsql -h localhost -U test_user -d test_db_oracle -W 'Test@1234'"` | `postgres://test_user:Test@1234@localhost:5432/test_db_oracle` |
 | opengauss (`test_db_mysql`) | 同上，`-d test_db_mysql` | `postgres://test_user:Test@1234@localhost:5432/test_db_mysql` |
 | opengauss (`test_db_pg`) | 同上，`-d test_db_pg` | `postgres://test_user:Test@1234@localhost:5432/test_db_pg` |
+| opengauss (`rb_log`) | `-U rb_app -d rb_log -W 'Test@1234'` | `postgres://rb_app:Test@1234@localhost:5432/rb_log?search_path=log` |
+| opengauss (`rb_edge`) | `-U rb_app -d rb_edge -W 'Test@1234'` | `postgres://rb_app:Test@1234@localhost:5432/rb_edge?search_path=edge` |
+| opengauss (`rb_iot`) | `-U rb_app -d rb_iot -W 'Test@1234'` | `postgres://rb_app:Test@1234@localhost:5432/rb_iot?search_path=iot` |
 | tidb | `mysql -h 127.0.0.1 -P 4000 -u test_user -p'Test@1234' test_db`（宿主机客户端；TiDB 容器内无 mysql CLI） | `test_user:Test@1234@tcp(localhost:4000)/test_db?charset=utf8mb4&parseTime=True` |
 | mongo | `docker exec -it mongo mongo -u test_user -p 'Test@12345678' --authenticationDatabase rbiot rbiot` | `mongodb://test_user:Test@12345678@localhost:27017/rbiot?authSource=rbiot` |
 | txsql（tdsql 内核替身） | `docker exec -it txsql mysql -uroot -p'Test@1234' test_db` | `root:Test@1234@tcp(localhost:3307)/test_db?charset=utf8mb4&loc=UTC&parseTime=true` |

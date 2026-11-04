@@ -1,8 +1,9 @@
 // memory-guard — hard write gate for the whole .opencode memory tree (v1 + v2).
 //
 // Deterministic enforcement, not a prompt rule:
-//   1. before any tool call, snapshot MEMORY.md plus mtime/size of every memory
-//      document, and the content of the direct target when it is a memory doc;
+//   1. before any tool call, snapshot MEMORY.md / TOPICS.md plus mtime/size of
+//      every memory document, and the content of the direct target when it is a
+//      memory doc;
 //   2. after the call, if anything changed, run memory-lint;
 //   3. if the write introduced new index/schema errors, restore the snapshots
 //      (index + direct target) and replace the tool result with the violations.
@@ -42,6 +43,10 @@ type Snapshot = {
   memoryPath: string;
   content: string;
   hash: string;
+  topicsPath: string;
+  topicsContent: string;
+  topicsHash: string;
+  topicsExists: boolean;
   stamps: Record<string, Stamp>;
   target?: { path: string; content: string };
 };
@@ -157,16 +162,26 @@ function changedPaths(before: Record<string, Stamp>, after: Record<string, Stamp
 }
 
 function snapshot(id: string, targetPath: string | null, fallback: string): void {
-  const repo = findRepo(targetPath && existsSync(targetPath) ? dirname(targetPath) : fallback);
+  // Use the target's directory even when the file does not exist yet, so a new
+  // document under the workspace root is checked against the workspace, not the
+  // session cwd (which may be a repo that has its own MEMORY.md).
+  const repo = findRepo(targetPath ? dirname(targetPath) : fallback);
   if (!repo) return;
   const memoryPath = join(repo, ".opencode", "MEMORY.md");
   ensureBaseline(repo);
   const content = readFileSync(memoryPath, "utf8");
+  const topicsPath = join(repo, ".opencode", "TOPICS.md");
+  const topicsExists = existsSync(topicsPath);
+  const topicsContent = topicsExists ? readFileSync(topicsPath, "utf8") : "";
   const snap: Snapshot = {
     repo,
     memoryPath,
     content,
     hash: hash(content),
+    topicsPath,
+    topicsContent,
+    topicsHash: hash(topicsContent),
+    topicsExists,
     stamps: collectStamps(join(repo, ".opencode")),
   };
   const opencode = join(repo, ".opencode");
@@ -183,10 +198,10 @@ function violationText(res: LintResult): string {
     .map((i) => `- ${i.code} ${i.path}${i.line ? `:${i.line}` : ""} — ${i.message}`)
     .join("\n");
   return (
-    `[memory-guard] 记忆文档写入被拒绝：新增 ${res.new_errors ?? 0} 个错误，已回滚可回滚的文件。\n` +
+    `[memory-guard] 记忆文档写入被拒绝：新增 ${res.new_errors ?? 0} 个错误，已回滚 MEMORY.md / TOPICS.md / 直接写入目标；shell 的 mv/rm 不在回滚范围，文件需手动修正。\n` +
     list +
     `\n修复后再写；历史欠账见 .opencode/${BASELINE}。` +
-    `\n规则：tracking 只放进行中/受阻；终态移 archive/tracking/；frontmatter 必填 title/type/topic/status/date/updated/repo/summary；同一 topic 只留 1 篇进行中。`
+    `\n规则：tracking 放任务与探索中的主题笔记（note）；memory 放成熟主题（knowledge/howto）；终态任务/笔记移 archive/tracking/ 或 /tmp；frontmatter 必填 title/type/topic/status/date/updated/repo/summary；同一 topic 只留 1 篇 active task + 1 篇 active note。`
   );
 }
 
@@ -197,14 +212,18 @@ function validate(id: string): string | null {
 
   const opencode = join(snap.repo, ".opencode");
   const memoryChanged = existsSync(snap.memoryPath) && hash(readFileSync(snap.memoryPath, "utf8")) !== snap.hash;
+  const topicsChanged = snap.topicsExists
+    ? !existsSync(snap.topicsPath) || hash(readFileSync(snap.topicsPath, "utf8")) !== snap.topicsHash
+    : existsSync(snap.topicsPath);
   const changed = changedPaths(snap.stamps, collectStamps(opencode));
-  if (!memoryChanged && changed.length === 0) return null;
+  if (!memoryChanged && !topicsChanged && changed.length === 0) return null;
 
   const res = runLint(snap.repo);
   if (res.status === 0) return null;
 
   if (res.status === 1 && (res.new_errors ?? 0) > 0) {
     if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
+    if (topicsChanged) writeFileSync(snap.topicsPath, snap.topicsContent);
     if (snap.target && changed.includes(snap.target.path)) {
       writeFileSync(snap.target.path, snap.target.content);
     }
@@ -213,8 +232,9 @@ function validate(id: string): string | null {
   }
   if (res.status !== 0) {
     if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
+    if (topicsChanged) writeFileSync(snap.topicsPath, snap.topicsContent);
     log(`blocked ${snap.repo}: linter status=${res.status}`);
-    return `[memory-guard] memory-lint 失败（status=${res.status}），已回滚 MEMORY.md。先修 linter 再写。`;
+    return `[memory-guard] memory-lint 失败（status=${res.status}），已回滚 MEMORY.md / TOPICS.md；shell 的 mv/rm 未回滚。先修 linter 再写。`;
   }
   return null;
 }

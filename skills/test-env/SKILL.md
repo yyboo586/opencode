@@ -69,6 +69,8 @@ bash .opencode/skills/test-env/scripts/db.sh up          # 全部
 
 `db.sh` 已封装：docker compose up -d + 健康检查轮询（MySQL/TiDB/Mongo 60-90s，openGauss 180s）+ 初始化。AI 不重复实现健康检查。
 
+> openGauss 初始化同时创建 RB 业务库 `rb_edge` / `rb_log` / `rb_iot`（owner `rb_app` / `Test@1234`）；`test_user` 只用于 `test_db_*` 测试库。业务服务 DSN 必须带 `search_path=<私有 schema>`，不要给 `rb_app` 设 role 级 `search_path`，也不要授予 public CREATE。
+
 ### TXSQL（TDSQL 内核替身）
 
 ```
@@ -227,6 +229,8 @@ ogsql() {
 }
 # 用法: ogsql test_db_pg "SELECT current_database();"
 ```
+
+> 业务库 `rb_log` / `rb_edge` / `rb_iot` 使用 `rb_app` / `Test@1234`；上面的 `ogsql` 默认 `test_user`，连业务库时需显式改 `-U rb_app`（或另写一个 helper）。
 
 > 容器内已配 `opengauss` 镜像的 `omm` 超级用户；如果用 `docker exec -u omm ...` 切到 `omm`，命令相同，仅权限更宽（建库/改配置）。
 
