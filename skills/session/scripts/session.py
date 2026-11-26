@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""local-session: read one opencode session from the local viewer API.
+"""session: read one opencode session from the local viewer API.
 
 Default flow is summary-first: locate a session, print its turn summary, then
 drill into one turn, one step (request snapshot), or one raw message on demand.

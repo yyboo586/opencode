@@ -1,13 +1,8 @@
----
-name: session-distill
-description: 会话提取/分析：把当前会话按 topic 拆分，生成任务/主题笔记/成熟主题候选，用户勾选后才写入记忆文档；不自动写。触发：会话提取 / 会话分析 / 整理会话 / 从会话沉淀 / 把这次讨论写进文档 / 记忆蒸馏。
----
-
-# session-distill — 会话提取与沉淀
+# 会话沉淀（distill 模式）
 
 > 把一次会话拆成 topic，先给候选，再由用户选择写什么；默认不写。
-> 规则源：`memory` skill（`~/.config/opencode/skills/memory/SKILL.md`，分层、模板、写入授权）；目录事实见 `~/.config/opencode/README.md`。
-> 本 skill 只负责“提取 → 提案 → 写入”流程；读原始会话用 `local-session`，代码审核用 `code-review`，工具审计用 `tool-audit`。
+> 规则源：`memory` skill（`~/.config/opencode/skills/memory/SKILL.md`，分层、模板、写入授权）；目录/记忆根事实见 `<工作区根>/README.md` 的「记忆层」。
+> 本模式只负责“提取 → 提案 → 写入”流程；读原始会话用本 skill 的 read 模式（`references/read.md`），代码审核用 `code-review`。
 
 ## 1. 边界
 
@@ -33,10 +28,10 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 开始前按需读：
 
 1. 加载 `memory` skill（§2 文档规范、§3 写入授权）；
-2. 工作区 `MEMORY.md`（含 `## 仓库记忆入口`）；
-3. 任务涉及仓库时，读目标仓 `MEMORY.md` + `TOPICS.md`；
+2. 工作区 `MEMORY.md`（按工作区 README 指定的索引分组 / 入口读取）；
+3. 任务涉及仓库时：服务仓读工作区对应仓库分组；例外根读本仓 `MEMORY.md` + `TOPICS.md`；
 4. 跨仓主题再读工作区 `TOPICS.md`；
-5. 读原始会话用 `local-session` skill 的脚本。
+5. 读原始会话用本 skill 的 read 模式（`references/read.md`）的脚本。
 
 ## 3. 触发与范围
 
@@ -50,7 +45,7 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 
 - **v1 只处理当前会话**；用户未指定时默认整个当前会话。
 - 用户可指定轮次/主题范围（如“只看第 3 轮之后”）。
-- 历史会话检索暂不在本 skill 自动展开；需要时先用 `local-session list` 定位，再确认候选会话，不要直接扫全库。
+- 历史会话检索暂不在 distill 模式自动展开；需要时先用 read 模式的 `list` 定位，再确认候选会话，不要直接扫全库。
 - 范围不明确时先问，不读全量会话。
 
 ## 4. 提取与分类
@@ -60,7 +55,7 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 | 类 | 判断 | 去向 |
 |---|---|---|
 | `task` | 有交付物、验收标准、下一步；会结束 | `tracking/`（平铺，仓库看 `repo`），`task-v2`（新任务） |
-| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`topic-note-v1`，`status: 探索中`；有明确结论就离开 note |
+| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`note-v1`（时间线，无 status）或 `topic-note-v1`（`status: 探索中`）；有明确结论就离开 note |
 | `topic` | 已确认的事实/机制/决策；能写出稳定“现状” | `memory/`，`topic-v1` / `howto-v1` / `qa-v1` |
 | `skip` | 纯概念解释、一次性问答、命令流水、重复验证 | 不写，最多在报告里列一句 |
 
@@ -77,10 +72,10 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 
 **主题属于谁，就放谁那里**，不按会话所在仓库：
 
-- 部署/现场 → `Deployment/.opencode/`；
-- 某服务代码 → 对应仓库 `.opencode/`；
+- 部署/现场 → 工作区 README 指定的部署根；
+- 某服务代码 → 工作区 `memory/<repo>/`（服务仓无项目记忆层）；
 - 跨仓主题 → 工作区 `.opencode/memory/`；
-- 单仓知识 → `<repo>/.opencode/memory/`；
+- 单仓知识 → 工作区 `.opencode/memory/<repo>/`（例外根写本仓 `memory/`）；
 - 判断不了 → 标“待确认”，问用户。
 - 提案前先读目标仓 `MEMORY.md` + `TOPICS.md`；没读目标仓索引，不能给高置信度。
 
@@ -108,9 +103,9 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 ```markdown
 | # | topic | 类 | 归属 | 依据 | 聚合 | 动作 | 目标 | 标题 | 证据锚点 | 置信度 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | nacos-config | 主题笔记 | Deployment | config/nacos/ | 文档 | 新建 | tracking/nacos-config.md | Nacos 配置中心（草稿） | ses_xxx #12–#18 | 高 |
-| 2 | 171-release | 任务 | Deployment | 1.7.1 发布阻塞 | 文档 | 新建 | tracking/171-release.md | 1.7.1 发布阻塞项 | ses_xxx #5–#9 | 高 |
-| 3 | nacos-auth | 成熟主题 | Deployment | memory/nacos.md 已有鉴权章节 | 章节 | 追加 | Deployment/.opencode/memory/nacos.md#鉴权 | Nacos 鉴权 | ses_xxx #20 | 中 |
+| 1 | nacos-config | 主题笔记 | `<deployment-root>` | config/nacos/ | 文档 | 新建 | tracking/nacos-config.md | Nacos 配置中心（草稿） | ses_xxx #12–#18 | 高 |
+| 2 | 171-release | 任务 | `<deployment-root>` | 1.7.1 发布阻塞 | 文档 | 新建 | tracking/171-release.md | 1.7.1 发布阻塞项 | ses_xxx #5–#9 | 高 |
+| 3 | nacos-auth | 成熟主题 | `<deployment-root>` | memory/nacos.md 已有鉴权章节 | 章节 | 追加 | `<deployment-root>/.opencode/memory/nacos.md#鉴权` | Nacos 鉴权 | ses_xxx #20 | 中 |
 ```
 
 字段：
@@ -137,8 +132,8 @@ description: 会话提取/分析：把当前会话按 topic 拆分，生成任�
 
 ### 8.1 新建
 
-- 模板：`task-v2` / `topic-note-v1` / `topic-v1` / `howto-v1` / `qa-v1`；
-- 必填 frontmatter：`title/type/topic/status/date/updated/repo/summary/template`；
+- 模板：`task-v2` / `note-v1` / `topic-note-v1` / `topic-v1` / `howto-v1` / `qa-v1`（骨架参考，章节不再强制）；
+- 必填 frontmatter：`title/type/date/repo`；其余字段可选。
 - 来源写正文：`## 来源`（task/note）或 `## 验证与来源`（topic/howto）；
 - note 默认 `status: 探索中`；topic 默认 `status: 现行`。
 

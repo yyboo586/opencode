@@ -1,9 +1,4 @@
----
-name: local-session
-description: 读取本机 opencode 会话（opencode.db）：按标题/日期定位，默认输出人话摘要（轮次/步数/工具/结论），按需下钻单轮、单步（请求快照）或某条原文。触发：读取本地会话 / 读 session / 看会话 / session 记录 / 上次会话 / 昨天那个会话 / opencode.db 会话
----
-
-# local-session — 读取本机 opencode 会话
+# 读取本机 opencode 会话（read 模式）
 
 ## 核心原则
 
@@ -27,7 +22,7 @@ description: 读取本机 opencode 会话（opencode.db）：按标题/日期定
 脚本（不要手写 SQL/curl，统一走它）：
 
 ```bash
-S=~/.config/opencode/skills/local-session/scripts/session.py
+S=~/.config/opencode/skills/session/scripts/session.py
 ```
 
 ## 命令
@@ -68,7 +63,7 @@ python3 "$S" raw <session-id> <messageID> [--full]
 
 - 脚本报 `viewer 不可用`：
   - 先确认 7788 是否在跑：`curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7788/api/meta`
-  - 启动（本机）：`cd /mnt/d/platform/Practice/session-viewer && ./bin/session-viewer >/tmp/opencode/session-viewer.log 2>&1 &`
+  - 启动：按本机实际安装路径启动 viewer，或设置 `VIEWER_URL`；`list` / `raw` 在 viewer 不可用时自动走 SQLite。
   - 或设置 `VIEWER_URL` 指向其它实例
 - `list` / `raw` 在 viewer 不可用时自动走 SQLite，无需干预
 - 找不到会话：换关键词或 `--date`；仍找不到就列最近 10 条让用户选

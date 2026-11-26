@@ -5,7 +5,7 @@ description: 代码审核流程与清单：范围界定、双审模式、reviewe
 
 # code-review — 双审流程
 
-> 不变量见全局 `AGENTS.md` §3「代码审核」；本 skill 是流程、模板、清单的唯一真相源。
+> 工程实践原则见 `engineering-practices` skill；本 skill 是流程、模板、清单、审核不变量的唯一真相源。
 > 审核者人设与模型在 `~/.config/opencode/agents/reviewer-a.md` / `reviewer-b.md`，本 skill 只负责调度。
 
 ## 触发
@@ -15,6 +15,8 @@ description: 代码审核流程与清单：范围界定、双审模式、reviewe
 - 只是问“这段代码什么意思”不走本 skill；本 skill 用于找问题、定级、裁决。
 
 ## 0. 前置
+
+- 工程实践原则：先加载 `engineering-practices` skill；测试相关再加载 `tdd`。
 
 1. **定范围**：单仓还是跨仓；审 `staged`、某个 commit、working tree，还是包含未跟踪文件。
 2. **列清单**：`git status --porcelain`、`git diff --cached --stat`、`git diff --stat`；记录文件数和增删行。把 `git status --porcelain` 原文存到 `/tmp/opencode/review-<id>.status.before`，审核后对比。
@@ -45,6 +47,7 @@ description: 代码审核流程与清单：范围界定、双审模式、reviewe
 审核范围：<repo / commit / staged / working tree；文件清单；diff 路径>
 变更主题：<3–5 条>
 审核重点：<从审核清单选 3–5 项>
+工程实践：先加载 engineering-practices skill，按其中原则判断。
 只读：禁止改文件、git 写、DDL/DML；只允许 SELECT 元数据。
 独立性：不要读取任何其他审核者的报告。
 输出：P0–P3，每条 file:line、问题、证据（命令/输出/代码引用）、影响、已证实/推测；
@@ -127,10 +130,12 @@ description: 代码审核流程与清单：范围界定、双审模式、reviewe
 
 ## 7. 审核清单
 
+> 原则定义见 `engineering-practices` skill；本表只列审核检查点。
+
 | 类别 | 检查点 |
 |---|---|
 | 正确性与边界 | nil/空值、越界、并发、资源泄漏、错误分支、幂等 |
-| 契约与注释 | 注释/spec/CHANGELOG 与实现一致；no-op/哨兵/错误语义；不把 bug 写成契约 |
+| 注释与契约 | 注释/示例与代码一致；公开 API/spec/协议兑现；no-op/哨兵/错误语义；不把 bug 写成契约 |
 | 错误处理 | err 是否返回/包装；是否吞错；是否用日志代替返回；哨兵用 `errors.Is` |
 | 测试有效性 | 防恒真断言/假测试/只测子路径；是否覆盖生产参数形态；KnownBug 是否有 tracking |
 | 配置/部署/迁移 | 单源、版本/镜像 tag、账号/owner、回滚路径、干净机器安装 |
@@ -154,9 +159,10 @@ description: 代码审核流程与清单：范围界定、双审模式、reviewe
 
 | 文档 | 职责 |
 |---|---|
-| `AGENTS.md` §3 | 不变量：双审、只读、裁决、修复交接 |
+| `engineering-practices` skill | 工程实践原则（错误不吞 / 依赖注入 / 标准库优先 / 封装 / 契约） |
+| `AGENTS.md` §3 | 触发加载 `engineering-practices` / `tdd` / 本 skill |
 | `reviewer-a.md` / `reviewer-b.md` | 审核者人设 + 模型 + 权限 |
-| 本 skill | 流程、模式、prompt、清单、报告格式 |
+| 本 skill | 流程、模式、prompt、清单、报告格式、审核不变量 |
 | `tdd` skill | 测试有效性判定 |
 | `git-commit` skill | 提交信息与版本 |
 

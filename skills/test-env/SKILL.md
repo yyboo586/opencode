@@ -236,11 +236,11 @@ ogsql() {
 
 ## 与外部命令的边界
 
-- `db-query` 命令只读取本 skill 的 `references/connection-info.md` 和 `scripts/status.sh`，负责“只读查询”；不复制启动、初始化、健康检查逻辑。
-- `build-test --with-db` 只检查 `opengauss`/`txsql` 容器是否运行；未就绪时停止并提示回到本 skill，不自行 `compose up`。
-- `poll-until` 只做通用重复执行/超时/输出收敛，不启动或停止任何组件。
-- 环境生命周期仍由本 skill 负责；外部命令不得另写一套容器名、端口、密码或健康检查。
+- 只读查询由 agent 按本 skill 的 `references/connection-info.md` 执行；不复制启动、初始化、健康检查逻辑。
+- 构建 / 测试需要 DB 时，按本 skill 的容器状态检查；未就绪时停止并提示回到本 skill，不自行 `compose up`。
+- `poll-until` 脚本只做通用重复执行 / 超时 / 输出收敛，不启动或停止任何组件。
+- 环境生命周期仍由本 skill 负责；外部工具不得另写一套容器名、端口、密码或健康检查。
 
 ## 敏感信息规则
 
-连接信息（含密码）仅在当前 test-env 输出中使用，不写入调查报告、Q-A 文件或其他持久化文档。`db-query` 输出中的密码统一显示为 `***`。
+连接信息（含密码）仅在当前 test-env 输出中使用，不写入调查报告、Q-A 文件或其他持久化文档。查询输出中的密码统一显示为 `***`。

@@ -1,13 +1,14 @@
 # 文档协作机制（document-collaboration）
 
-> 2026-11-04 定稿。本文是**给人看的说明**；面向大模型的操作规则见 `../skills/memory/SKILL.md`，目录与 Git 事实见 `../README.md`。
-> 当前状态：机制、模板、lint、插件、`memory` / `session-distill` skill 已落地；除 Practice 外均已迁入工作区，剩余 active/blocked/note 继续跟踪。
+> 2026-11-04 定稿。本文是**给人看的说明**；面向大模型的操作规则见 `../skills/memory/SKILL.md`，目录与 Git 事实见 `<工作区根>/README.md` 的「记忆层」。示例中的仓库名/路径来自当前工作区，不作为通用规则。
+> 2026-11-24 同步简化规则：必填仅 `title/type/date/repo`，模板只作骨架参考。
+> 当前状态：机制、模板、lint、插件、`memory` / `session` skill 已落地；各工作区的迁移状态见 `<工作区根>/README.md` 的「记忆层」。
 
 ## 1. 解决什么问题
 
 以前的文档容易出四类问题：
 
-1. **放错仓库**：部署问题写在 rblogserver，代码分析写在会话所在的仓库。
+1. **放错仓库**：部署问题写在服务代码仓，代码分析写在会话所在的仓库。
 2. **同主题散落**：一个主题的想法、决策、结论分散在多篇文档里，过一段时间找不到哪个是现行。
 3. **草稿污染长期记忆**：还没想清楚的内容直接进 `memory/`，和已确认事实混在一起。
 4. **任务文档不结束**：做完的任务一直留在 `tracking/`，索引越来越长。
@@ -25,7 +26,7 @@ flowchart LR
   C -->|内容过时| D[已过时 / 已被取代]
 ```
 
-| 阶段 | 位置 | type | status | template | 用途 |
+| 阶段 | 位置 | type | status | 建议模板 | 用途 |
 |---|---|---|---|---|---|
 | 任务 | `tracking/` | `task` | 未开始 / 进行中 / 受阻 | `task-v2` | 有交付物、会结束的事 |
 | 主题笔记 | `tracking/` | `note` | 探索中 | `topic-note-v1` | 随笔、初步分析、想法/决策候选 |
@@ -33,7 +34,7 @@ flowchart LR
 | 终态任务 | `archive/tracking/` | `task` | 已完成 / 已放弃 / 已被取代 | `task-v2` | 冷存储 |
 | 终态笔记 | `archive/tracking/` 或 `/tmp` | `note` | 已放弃 / 已被取代 | `topic-note-v1` | 有历史价值就归档，纯草稿移 `/tmp` |
 
-> 2026-11-04 起（`date >= 2026-11-04`）新建任务必须 `task-v2`、新建主题笔记必须 `topic-note-v1`；更早的存量保留 `task-v1` / 旧模板。lint 对“新文档声明旧模板”报 `template_version_mismatch`。
+> 2026-11-24 起模板只作骨架参考：新文档建议声明 `task-v2` / `topic-note-v1` / `topic-v1` 等模板，但 lint 不再校验模板文件、版本或章节是否齐全；存量文档不追溯。
 
 **“有眉目”的判定**：
 
@@ -54,10 +55,11 @@ flowchart LR
 
 | 内容 | 放哪 |
 |---|---|
-| 1.7.1 部署、现场故障、部署包 | `Deployment/.opencode/` |
-| rblogserver 消费引擎、查询接口 | `rblogserver/.opencode/` |
-| 四仓 DDL 风格统一 | 工作区 `memory/`，或主仓 canonical + 其他仓链接 |
-| rbstorage 被四仓共用 | `rbstorage/.opencode/memory/`，其他仓只放链接 |
+| 部署、现场故障、部署包 | 工作区 README 指定的部署根 |
+| 某服务代码 / 接口 | 工作区 `memory/<repo>/` |
+| 多仓共享规范 | 工作区 `memory/`，或主仓 canonical + 其他仓链接 |
+| 共享库被多仓共用 | 工作区 `memory/<repo>/`，其他仓只放链接 |
+| 服务仓单仓事实 / 手册 | 工作区 `memory/<repo>/` |
 | 跨仓流程（部署、迁移） | 工作区 `memory/` 或流程主责仓库 |
 | 判断不了 | 问用户，不猜 |
 
@@ -69,10 +71,12 @@ flowchart LR
 
 ### 3.1 仓库记忆入口
 
-- 工作区 `MEMORY.md` 的 `## 仓库记忆入口` 是项目记忆发现层：只列各仓 `MEMORY.md` 链接与范围，不复制项目条目。
-- cwd 在工作区根且任务涉及仓库时，先按入口加载目标仓 `MEMORY.md` + `TOPICS.md`；跨仓任务加载全部相关仓。
-- cwd 在仓库时，先读本仓 `MEMORY.md` + `TOPICS.md`，再读工作区 `MEMORY.md`（tracking / 跨仓事实）。
-- 单仓 memory 仍是项目事实源；工作区 memory 只放跨仓事实。
+- 服务仓不再有项目记忆索引；工作区 `MEMORY.md` 按工作区 README 指定的索引分组列出 `memory/<repo>/` 文档，是唯一入口。
+- 工作区 `MEMORY.md` 的入口标题（由工作区 README 指定）只保留例外根的本仓 `MEMORY.md` 链接。
+- cwd 在工作区根：读工作区 `MEMORY.md` + `TOPICS.md`；例外根任务再读本仓 `MEMORY.md` + `TOPICS.md`。
+- cwd 在服务仓：直接读工作区 `MEMORY.md` + `TOPICS.md`。
+- cwd 在例外根：先读本仓 `MEMORY.md` + `TOPICS.md`，再读工作区 `MEMORY.md`（tracking / 跨仓事实）。
+- 单仓 memory 文档物理存工作区 `memory/<repo>/`；例外根存本仓 `memory/`。
 - 归属字段：`repo` 写归属仓库或 `workspace`；`related_repos` 写只读/依赖/涉及的其它仓库（可选）。
 
 ## 4. 三种主要文档
@@ -155,8 +159,8 @@ flowchart LR
 
 | topic | 聚合层级 | canonical | 归属 | 阶段 | 更新时间 |
 |---|---|---|---|---|---|
-| `nacos-config` | 文档 | `tracking/nacos-config-note.md` | Deployment | 探索中 | 2026-11-04 |
-| `nacos-auth` | 章节 | `memory/nacos.md#鉴权` | Deployment | 现行 | 2026-10-28 |
+| `nacos-config` | 文档 | `tracking/nacos-config-note.md` | `<deployment-root>` | 探索中 | 2026-11-04 |
+| `nacos-auth` | 章节 | `memory/nacos.md#鉴权` | `<deployment-root>` | 现行 | 2026-10-28 |
 ```
 
 规则：
@@ -227,7 +231,7 @@ flowchart TD
 
 ## 9. 会话分析怎么写
 
-流程（`session-distill` skill）：
+流程（`session` skill 的 distill 模式）：
 
 ```mermaid
 flowchart TD
@@ -238,12 +242,12 @@ flowchart TD
   D -- 选中 --> F[写入 + 更新 TOPICS.md / MEMORY.md + lint]
 ```
 
-`session-distill` skill 已创建；触发词为“会话提取 / 会话分析 / 整理会话 / 从会话沉淀 / 把这次讨论写进文档”。它仍然不会自动写，必须先提案、由你勾选。
+`session` skill 的 distill 模式已创建；触发词为“会话提取 / 会话分析 / 整理会话 / 从会话沉淀 / 把这次讨论写进文档”。它仍然不会自动写，必须先提案、由你勾选。
 
 ## 10. 当前状态与下一步
 
-- 已完成：机制、模板、lint、插件、入口文档、`session-distill` skill。
-- 已完成：Practice 15 篇、工作区历史/终态文档迁移；Deployment 已迁入工作区；各记忆根 `TOPICS.md` 已按需创建。
+- 已完成：机制、模板、lint、插件、入口文档、`session` skill 的 distill 模式。
+- 迁移状态：见 `<工作区根>/README.md` 的「记忆层」；各记忆根 `TOPICS.md` 按需创建。
 - 继续跟踪：工作区 active/blocked/note，不强行迁移。
 - 存量 `design / analysis / debug / reference` 文档不再批量改写；后续遇到时按“一篇一篇、用户确认”处理。
 

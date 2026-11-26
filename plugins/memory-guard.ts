@@ -201,7 +201,7 @@ function violationText(res: LintResult): string {
     `[memory-guard] 记忆文档写入被拒绝：新增 ${res.new_errors ?? 0} 个错误，已回滚 MEMORY.md / TOPICS.md / 直接写入目标；shell 的 mv/rm 不在回滚范围，文件需手动修正。\n` +
     list +
     `\n修复后再写；历史欠账见 .opencode/${BASELINE}。` +
-    `\n规则：tracking 放任务与探索中的主题笔记（note）；memory 放成熟主题（knowledge/howto）；终态任务/笔记移 archive/tracking/ 或 /tmp；frontmatter 必填 title/type/topic/status/date/updated/repo/summary；同一 topic 只留 1 篇 active task + 1 篇 active note。`
+    `\n规则：tracking 放任务与探索中的主题笔记（note）；memory 放成熟主题（knowledge/howto）；终态任务/笔记移 archive/tracking/ 或 /tmp；frontmatter 必填 title/type/date/repo；同一 topic 只留 1 篇 active task + 1 篇 active note。`
   );
 }
 
