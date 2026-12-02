@@ -1,26 +1,21 @@
----
-name: 回溯组装 tracking
-description: 从多个历史会话回溯组装 tracking 文档（发版复盘/过程记录/问题台账）：先列来源会话，再由只读子代理提取过程事实，主会话按日期/决策/踩坑组装，最后按 memory 规则写盘并同步索引。触发：记录tracking文档 / 回溯记录tracking / 从会话组装tracking / 整理tracking（回溯） / 把这段发版过程整理成tracking。注意：「直接写tracking」不走本 skill，按 memory 模板直接写。
----
-
 # 回溯组装 tracking
 
-> 适用：把多篇历史会话里的过程事实，组装成一篇 tracking 文档（发版复盘、故障过程、问题台账）。
-> 不适用：当前会话即时沉淀（用 `session` skill 的 distill）、直接写当前结论（用 `memory` skill）、代码审核。
+> 所有 tracking 文档的新建与更新都走本流程；不再有“直接写 tracking”分支。
+> 默认只查当天相关会话；用户可指定最近 N 天，或指定具体会话 ID。
+> 适用：发版复盘、故障过程、问题台账、现场记录。
+> 不适用：当前会话的纯摘要/提炼（用 `session` skill 的 distill）、代码审核。
 > 写盘规则以 `memory` skill 为准；读会话以 `session` skill 的 read 模式为准。
-> 样例（Deployment 仓，若存在）：`.opencode/archive/tracking/边缘服务器-1.7.1发版.md`（note-v1；14 篇直接会话 + 3 篇间接素材）。
+> 样例（Deployment 仓，若存在）：`.opencode/archive/tracking/边缘服务器-1.7.1发版.md`（note-v1）。
 
-## 0. 模式判定
+## 0. 触发与范围
 
-| 用户说法 | 模式 | 动作 |
-|---|---|---|
-| `记录tracking文档` | 回溯组装 | 本 skill：列会话 → 子代理提取 → 主会话组装 |
-| `直接写tracking` | 直接写 | `memory` skill：按 task/note 模板写当前结论 |
-| `整理这次会话` / `会话沉淀` | 当前会话 distill | `session` skill distill 模式 |
-| 不明确 | 先问 | “直接写当前结论，还是从历史会话回溯组装？” |
-
-- 用户说 `记录tracking文档` 但上下文明显只是记一条当前结论时，先问一句是否改走 `直接写tracking`；不要默认扫全库。
-- 回溯组装成本高（子代理 + 多会话），范围不明确时先停在“列来源清单”，不要直接读全量会话。
+- **触发**：用户说“记录/整理/写一篇 tracking”“把这段过程整理成 tracking”“回溯记录”等，统一按本流程。
+- **默认范围**：当天 `00:00–24:00`（本机时区）的相关会话；不要默认扫全库，也不要默认扩到最近 7 天。
+- **指定天数**：用户说“最近三天”“回溯 3 天”等，按 `N` 天处理，范围为今天 + 前 `N-1` 天（`N=3` 即今天、昨天、前天）。
+- **指定会话**：用户给出具体 session id（本机通常形如 `ses_...`，用户也可能写 `sess-xx`）时，只读这些会话；不要按日期扩大范围。
+- **同时指定天数与会话**：以显式会话为准；除非用户明确说“会话 + 最近 N 天都看”。
+- **当天没有相关会话**：列出检索条件和结果后停下，问用户是否扩大天数/换关键词；禁止静默扫全库。
+- **范围不清且成本高**：先停在“列来源清单”，不要先读全量会话。
 
 ## 1. 开工确认（写前）
 
@@ -30,8 +25,8 @@ description: 从多个历史会话回溯组装 tracking 文档（发版复盘/�
 |---|---|
 | 主题 | 发版 / 故障 / 现场 / 其他；一句话目标 |
 | 目标文档 | 新建还是更新；路径在 `tracking/` 还是 `archive/tracking/` |
-| 时间范围 | 从哪天到哪天；默认最近 7 天，不默认全库 |
-| 来源会话 | 直接相关 / 间接素材；先列清单给用户确认 |
+| 时间范围 | 默认当天；用户指定 `N` 天或具体 session id 时按指定值 |
+| 来源会话 | 先列清单给用户确认；直接相关 / 间接素材分开 |
 | 类型 | 仍在推进 → `task`（task-v2）；已完成复盘 → `note`（note-v1 时间线） |
 
 - 已有文档先读一遍，建立“已记录”基线；不要重复它已有的事实。
@@ -40,8 +35,9 @@ description: 从多个历史会话回溯组装 tracking 文档（发版复盘/�
 ## 2. 列来源会话
 
 - 用 `session` skill 的脚本，不手写 SQL：
-  - `python3 ~/.config/opencode/skills/session/scripts/session.py list <关键词> [--date YYYY-MM-DD]`
-  - `summary <id>` / `turn <id> <轮次>` / `raw <id> <messageID>`（viewer 不可用时用 `list` / `raw` 的 SQLite 兜底）
+  - 当天：`python3 ~/.config/opencode/skills/session/scripts/session.py list <关键词> --date $(date +%F)`
+  - 最近 `N` 天：对今天到前 `N-1` 天逐天执行 `list --date`；或只读 SQLite 按 `time_updated` 过滤同一区间
+  - 具体会话：`summary <session-id>` / `turn <session-id> <轮次>` / `raw <session-id> <messageID>`；ID 不存在时直接问用户，不猜
 - viewer 不可用且要批量读时：在 `/tmp/opencode/` 写只读 dump 脚本，只读 `opencode.db`，按 `session_id` 取 user/assistant 文本；不修改 DB，不 `SELECT *` 全表扫。
 - 先按关键词、标题、日期筛；不要扫全库。
 - 输出一张清单给用户确认：
@@ -116,6 +112,7 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 ## 6. 质量门禁
 
 - [ ] 来源清单列了直接/间接会话 ID？
+- [ ] 默认只查当天；指定天数/会话时范围正确？
 - [ ] 每条过程事实有时间或来源？
 - [ ] 包内 README/CONFIG/CHANGELOG 已有的事实没有重复？
 - [ ] 改口没有被抹平，旧说法可追溯？
@@ -126,8 +123,10 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 
 ## 7. 反例
 
-- 用户说 `记录tracking文档`，直接套模板写当前上下文，不读会话。
-- 扫全库、把所有会话都读一遍。
+- 未指定范围就扫全库、把所有会话都读一遍。
+- 默认扩到最近 7 天或更久，而不是当天。
+- 用户给了具体 session id 还按日期扩大范围。
+- 不读会话，直接套模板写当前上下文。
 - 把原始会话/工具输出贴进文档。
 - 把端口/IP/配置值/镜像 tag 从包内文档再抄一遍。
 - 把矛盾说法抹平，只留最后结论。

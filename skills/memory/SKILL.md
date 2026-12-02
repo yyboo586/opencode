@@ -1,6 +1,6 @@
 ---
 name: memory
-description: 记忆协同机制与文档写入规则：分层路由、tracking/memory 状态机、frontmatter/模板、TOPICS/MEMORY 索引、关联资产、写入授权与归档。触发：写/改/归档记忆 / 新建或更新 MEMORY、TOPICS、tracking、memory / 关联资产 / 记录结论 / 归档任务 / 主题提升 / 记忆机制。
+description: 记忆协同机制与文档写入规则：分层路由、tracking/memory 状态机、frontmatter/模板、TOPICS/MEMORY 索引、关联资产、写入授权与归档。所有 tracking 新建/更新统一走回溯组装（默认当天会话，可指定最近 N 天或具体会话），细则见 references/tracking-retro.md。触发：写/改/归档记忆 / 新建或更新 MEMORY、TOPICS、tracking、memory / 关联资产 / 记录tracking文档 / 整理tracking / 回溯记录 / 记录结论 / 归档任务 / 主题提升 / 索引同步 / 记忆机制。
 ---
 
 # memory — 记忆协同机制
@@ -18,7 +18,19 @@ description: 记忆协同机制与文档写入规则：分层路由、tracking/m
 - 写 / 改 / 归档 / 移动任何记忆根（`MEMORY.md` / `TOPICS.md` / `memory/` / `tracking/` / `archive/`）前先加载本 skill；只读检索按 `MEMORY.md` / `TOPICS.md` 直接读，不强制加载。
 - 默认不写；没有用户要求，不新建、不修改任何记忆文档（§3）。
 - 写入前按 §3 自检；写完后同步索引并跑 `memory-lint`（§4）。
+- **Tracking 写入**：所有 tracking 新建/更新统一走 `references/tracking-retro.md`（回溯组装）；默认只看当天相关会话，用户可指定最近 N 天或具体 session id。不要再“直接套模板写当前结论”。
 - 会话提取/分析用 `session` skill 的 distill 模式；本 skill 只提供规则，不负责提取。
+- **索引同步**：新增 / 移动 / 归档 / 删除 / 合并记忆文档时，按 `references/index-sync.md` 执行；本文件只留原则。
+
+### 0.1 规则地图（谁负责什么）
+
+| 文件 | 角色 | 只放 | 不放 |
+|---|---|---|---|
+| 本 skill | 机制唯一源 | 状态机、模板、索引、授权、同步流程 | 具体记忆根、仓级文档格式 |
+| 工作区 `README.md`「记忆层」 | 参数事实源 | 记忆根、例外仓库、Git 透明、工具路径 | 行为规则（指向本 skill） |
+| 仓 `AGENTS.md` | 仓级差异 | 本仓文档格式、判定矩阵、案例 | 通用机制（指向本 skill） |
+| `~/.config/opencode/docs/document-collaboration.md` | 人读说明 | 背景、示例、FAQ | 规范性规则（指向本 skill） |
+| `memory-lint` / `memory-guard` | 执行层 | 校验规则、基线、回滚 | 规则解释（注释引用本 skill） |
 
 ## 1. 分层与路由
 
@@ -71,7 +83,7 @@ description: 记忆协同机制与文档写入规则：分层路由、tracking/m
 - 终态只能从活跃态进入：`task` 从 未开始/进行中/受阻 进入终态；`note` 从 探索中 进入终态。
 - `已完成` 需验收通过（实现完没验证只能记「受阻 + blocker」）；`已放弃` 需用户拍板；`已被取代` 必须写 `superseded_by`。
 - 「待决策 / 待实测 / 待板测 / 等现场」不是状态，是受阻原因，写进 `blocker`；`note` 的待验证内容写进正文 `## 待验证`。
-- 进终态在同一次操作内完成（授权见 §3）：改 status → `mv` 到所在根的 `archive/tracking/<repo>/`（部署域根为 `<deployment-root>/.opencode/archive/tracking/`）→ 索引条目移入该根 `archive/MEMORY-ARCHIVE.md` → 同步工作区全量清单。
+- 进终态在同一次操作内完成（授权见 §3）：改 status → `mv` 到所在根 `archive/tracking/<repo>/`（部署域为 `<deployment-root>/.opencode/archive/tracking/`）→ 移索引条目 → 同步工作区清单；完整顺序见 `references/index-sync.md`。
 - 终态文档不压缩过程记录，归档就是冷存储；只有新闭环的文档按「决策 + 现状」写。
 - 归档不删除。删除唯一场景：内容 100% 被另一篇覆盖且无引用 → 用户确认后 `mv` 到 `/tmp`（禁止 `rm`）。
 - `note` 提升为成熟主题时：按 `topic-v1` 重写 → 改 `type` 为 `knowledge`/`howto`、`status` 为 `现行` → 移到工作区 `memory/<repo>/`（例外根移到本仓 `memory/`）→ 更新 `TOPICS.md` / `MEMORY.md`。旧 note 归档或在索引里留一行指针。
@@ -138,10 +150,13 @@ template: topic-note-v1
 - 建议：任务用 `task-v2`、主题笔记用 `topic-note-v1`、成熟主题用 `topic-v1`、纯操作型用 `howto-v1`、月度 Q&A 用 `qa-v1`。
 - `template: note-v1` 的时间线仍强制：至少一条 `### YYYY-MM-DD`，按日期升序。
 - 改模板升版本，只对新文档生效，存量不追溯。
+- `topic-v1` 写法：`## 现状` 只写当前真相；`## 决策台账` 只追加；旧决策标“已被 Dn 取代”；未验证想法放 `## 未决问题`；`## 验证与来源` 写可复跑命令、最后验证日期、来源会话。
 
 ### 索引
 
 `MEMORY.md` 继续做**位置索引**：服务仓不维护项目索引；工作区索引列跨仓事实、平铺的 `tracking/` 与 `memory/<repo>/` 条目，并在 Tracking 节汇总其它根的活跃条目；例外根索引只列本仓 `memory/` 条目。
+
+> 新增 / 移动 / 归档 / 删除 / 合并时改哪些索引、按什么顺序，见 `references/index-sync.md`。
 
 ```markdown
 ## Memory — 成熟主题
@@ -201,6 +216,7 @@ template: topic-note-v1
 - 新建前先 `memory-lint --search <topic>` 并读 `TOPICS.md` 查重；命中就追加 `## 阶段 YYYY-MM` 或更新既有 note，不新建文件。
 - 同一 topic 的成熟主题只能有一篇 canonical；出现多篇时按 §2 `TOPICS.md` 合并规则处理。
 - 旧篇进终态后，新篇用 `superseded_by` 单向指向旧篇。
+- 提升为 `topic-v1` 前先过“有眉目”四条：能写稳定「现状」；关键决策（选了什么 / 没选什么 / 为什么）有记录；证据可验证；用户确认提升。
 
 ## 3. 写入时机（用户授权制）
 
@@ -217,7 +233,7 @@ template: topic-note-v1
 - 代码审核、方案裁决、逐条 finding、命令输出默认只回话；有未闭环整改项时同样先问。
 - compaction 前不自动落检查点，只提示「有未落盘结论」并询问是否记录。
 - 维护类改动（改 status / 移 `archive/tracking/` / 提升 note / 同步索引）同样受此门控：属于用户已批准的写入，或单独询问。
-- **移动 / 删除 / 批量改记忆文档**：必须在一次操作内同时更新源 / 目标 `MEMORY.md` 与 `TOPICS.md`、同步工作区全量清单，并对工作区 README 列出的全部记忆根跑 `memory-lint`；禁止裸 `mv` / `rm` 后分步修索引。`memory-guard` 只回滚 `MEMORY.md` / `TOPICS.md` 和直接写入目标，不撤销 shell 的 `mv` / `rm`。
+- **移动 / 删除 / 批量改记忆文档**：文件动作与索引更新必须同一次完成；同步工作区全量清单，并对工作区 README 列出的全部记忆根跑 `memory-lint`；禁止裸 `mv` / `rm` 后分步修索引。`memory-guard` 只回滚索引和直接写入目标，不撤销 shell 的 `mv` / `rm`。操作清单见 `references/index-sync.md`。
 - **主题提升**：`note` → `knowledge/howto` 必须用户确认；满足“方向明确 + 现状可写 + 证据齐全”时由 AI 提议，不自动提升。
 - **任务收尾**：`task` 完成后的 archive / `/tmp` 处置、以及“长期结论抽到 note/topic”必须用户确认。
 - 不写：读了文件、跑了命令、中间失败但未排除假设、重复验证、命令输出原文。
@@ -243,10 +259,12 @@ template: topic-note-v1
 - 子命令：`--search` 检索、`--stats` 统计、`--write-index` 重建 `MEMORY.md` / 归档索引（仅工作区 README 标记为「有本仓索引」的根；服务仓无项目索引，不要跑）、`--write-baseline` 收缩基线（先开再清理：欠账写对应根的 `.opencode/memory-lint-baseline.json`）。
 - 检索：会话开始读工作区 `MEMORY.md`（服务仓唯一入口）；例外根先读本仓 `MEMORY.md`。查主题先读工作区 `TOPICS.md`，再用 `--search` 匹配 topic / 标题 / 文件名 / 正文，active 优先。归档文档照样过 lint。工作区 `--search` 覆盖工作区 tracking/archive + 所有服务仓 memory + 跨仓 memory；例外根单独 `--search` 才覆盖本仓 tracking/archive/memory。
 - `--stats` 的类型 / 状态分布用于每 20 篇或每月 review 一次，决定「改模板 / 合并文档 / 清账」；`note` 的 `探索中` 计入 active。
-- `TOPICS.md` 由人工或 `session` skill 的 distill 模式更新；索引条目的 canonical 与文档路径/标题必须同步。`--write-index` 只重建 `MEMORY.md` 与归档索引，不重建 `TOPICS.md`。
+- `TOPICS.md` 由人工或 `session` skill 的 distill 模式更新；索引条目的 canonical 与文档路径/标题必须同步。`--write-index` 只重建 `MEMORY.md` 与归档索引，不重建 `TOPICS.md`。同步步骤见 `references/index-sync.md`。
 
 ## 5. 边界
 
+- **项目记忆隔离**：项目记忆永不进入全局配置仓库；全局 skill / docs 不引用具体项目记忆路径。
+- **tracking 写入**：所有新建/更新走 `references/tracking-retro.md`，默认当天会话，可指定最近 N 天或具体 session id；不存在“直接写当前结论”的旁路。
 - 排查 / 根因 / 决策（无代码改动或未定案）：部署域 → 工作区 README 指定的部署根 `tracking/`，其余 → 工作区 `tracking/` 的 task 或 note，且须经 §3 授权。
 - **审核不自动落盘**：代码审核 / 方案裁决的结论默认只在会话里回答；有代码改动的部分归 openspec change，未闭环整改项按 §3 先问后写。审核本身不构成建 tracking 文档的理由。
 - 完成后 `status` 引用 openspec archive 作证据；openspec 记「改了什么」，tracking 记「为什么」。

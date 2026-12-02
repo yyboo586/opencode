@@ -1,8 +1,8 @@
 # 文档协作机制（document-collaboration）
 
-> 2026-11-04 定稿。本文是**给人看的说明**；面向大模型的操作规则见 `../skills/memory/SKILL.md`，目录与 Git 事实见 `<工作区根>/README.md` 的「记忆层」。示例中的仓库名/路径来自当前工作区，不作为通用规则。
-> 2026-11-24 同步简化规则：必填仅 `title/type/date/repo`，模板只作骨架参考。
-> 当前状态：机制、模板、lint、插件、`memory` / `session` skill 已落地；各工作区的迁移状态见 `<工作区根>/README.md` 的「记忆层」。
+> 本文是教程，不是规则源；规则以 `../skills/memory/SKILL.md` 为准。本文只保留背景、例子、FAQ。
+> 目录与 Git 事实见 `<工作区根>/README.md` 的「记忆层」。
+> 2026-11-04 定稿；2026-12-02 去重：规则表改为指向 skill，保留教程内容。
 
 ## 1. 解决什么问题
 
@@ -26,122 +26,33 @@ flowchart LR
   C -->|内容过时| D[已过时 / 已被取代]
 ```
 
-| 阶段 | 位置 | type | status | 建议模板 | 用途 |
-|---|---|---|---|---|---|
-| 任务 | `tracking/` | `task` | 未开始 / 进行中 / 受阻 | `task-v2` | 有交付物、会结束的事 |
-| 主题笔记 | `tracking/` | `note` | 探索中 | `topic-note-v1` | 随笔、初步分析、想法/决策候选 |
-| 成熟主题 | `memory/` | `knowledge` / `howto` | 现行 / 已过时 / 已被取代 | `topic-v1` / `howto-v1` | 方向明确、可持续维护的知识 |
-| 终态任务 | `archive/tracking/` | `task` | 已完成 / 已放弃 / 已被取代 | `task-v2` | 冷存储 |
-| 终态笔记 | `archive/tracking/` 或 `/tmp` | `note` | 已放弃 / 已被取代 | `topic-note-v1` | 有历史价值就归档，纯草稿移 `/tmp` |
+- 任务和主题笔记都从 `tracking/` 开始；成熟后进 `memory/`；成熟主题不归档，只标过时 / 被取代。
+- 状态、位置、模板见 skill §2；提升标准见 skill §2 `topic`。
 
-> 2026-11-24 起模板只作骨架参考：新文档建议声明 `task-v2` / `topic-note-v1` / `topic-v1` 等模板，但 lint 不再校验模板文件、版本或章节是否齐全；存量文档不追溯。
+## 3. 文档放哪
 
-**“有眉目”的判定**：
+判断句：**主题属于谁，就放谁那里，不看这次会话在哪个仓库。**
 
-- 能写出一段稳定的“现状”；
-- 关键决策有记录：选了什么、没选什么、为什么；
-- 证据/来源可验证；
-- 用户确认可以提升。
+例子：
 
-不满足就继续留在 `tracking/` 当 `note`，不要急着进 `memory/`。
+- 部署、现场故障、部署包 → 工作区 README 指定的部署根。
+- 某服务代码 / 接口 → 工作区 `memory/<repo>/`。
+- 多仓共享规范 → 工作区 `memory/`。
 
-### 2.1 文件名
-
-- 文件名要能看出内容，不用 `deploy-prep` / `run-local` / `notes` / `misc` / `tmp` / `todo` / `draft` 等泛词。
-- `tracking/` 平铺后 basename 必须唯一；冲突时加 `<repo>-` 前缀。
-- `memory-lint` 校验：`duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch`。
-
-## 3. 文档放哪：按主题归属，不按会话位置
-
-| 内容 | 放哪 |
-|---|---|
-| 部署、现场故障、部署包 | 工作区 README 指定的部署根 |
-| 某服务代码 / 接口 | 工作区 `memory/<repo>/` |
-| 多仓共享规范 | 工作区 `memory/`，或主仓 canonical + 其他仓链接 |
-| 共享库被多仓共用 | 工作区 `memory/<repo>/`，其他仓只放链接 |
-| 服务仓单仓事实 / 手册 | 工作区 `memory/<repo>/` |
-| 跨仓流程（部署、迁移） | 工作区 `memory/` 或流程主责仓库 |
-| 判断不了 | 问用户，不猜 |
-
-规则：
-
-- **主题属于谁，就放谁那里**，不看这次会话在哪个仓库。
-- 跨仓主题只保留一个 canonical；其他仓库放链接，不复制全文。
-- `repo` 字段写**主题归属仓库**，不是会话所在仓库。
-
-### 3.1 仓库记忆入口
-
-- 服务仓不再有项目记忆索引；工作区 `MEMORY.md` 按工作区 README 指定的索引分组列出 `memory/<repo>/` 文档，是唯一入口。
-- 工作区 `MEMORY.md` 的入口标题（由工作区 README 指定）只保留例外根的本仓 `MEMORY.md` 链接。
-- cwd 在工作区根：读工作区 `MEMORY.md` + `TOPICS.md`；例外根任务再读本仓 `MEMORY.md` + `TOPICS.md`。
-- cwd 在服务仓：直接读工作区 `MEMORY.md` + `TOPICS.md`。
-- cwd 在例外根：先读本仓 `MEMORY.md` + `TOPICS.md`，再读工作区 `MEMORY.md`（tracking / 跨仓事实）。
-- 单仓 memory 文档物理存工作区 `memory/<repo>/`；例外根存本仓 `memory/`。
-- 归属字段：`repo` 写归属仓库或 `workspace`；`related_repos` 写只读/依赖/涉及的其它仓库（可选）。
+完整路由和例外根见 skill §1。
 
 ## 4. 三种主要文档
 
-### 4.1 任务：`task-v2`
+| 类型 | 放哪 | 模板 | 用途 |
+|---|---|---|---|
+| 任务 `task` | `tracking/` | `task-v2` | 有交付物、会结束 |
+| 主题笔记 `note` | `tracking/` | `topic-note-v1` | 随笔、初步分析、方向未定 |
+| 成熟主题 `knowledge/howto` | `memory/` | `topic-v1` / `howto-v1` | 方向明确、长期维护 |
 
-适用：有明确交付物、验收标准、会结束的工作。
-
-```markdown
-## 目标
-## 验收标准
-## 决策台账
-## 排查路径
-## 结果
-## 遗留 / 下一步
-## 来源
-```
-
-完成时：
-
-- 有决策/证据/教训 → 归档到 `archive/tracking/`；
-- 长期结论 → 先抽到主题笔记或成熟主题；
-- 纯临时清单 → 移到 `/tmp/opencode/trash/`，不 `rm`。
-
-### 4.2 主题笔记：`topic-note-v1`
-
-适用：随笔、初步分析、想法/决策候选，方向还没定。
-
-```markdown
-## 当前理解
-## 想法与线索
-## 决策候选
-## 证据 / 代码位置
-## 待验证
-## 来源
-```
-
-特点：允许不确定；不写“现状”，避免草稿被当成事实。同一 topic 只保留一篇 canonical note，新内容追加，不新建。
-
-出口：note 只用于“方向未定”。一旦有明确决定就必须离开 note：决定做 → 转 `task`；决定不做 / 暂不做 → 转 `knowledge`（写“现状 + 决策台账 + 触发条件”）；放弃 / 被取代 → 归档。“暂不实施”不是“探索中”。
-
-### 4.3 成熟主题：`topic-v1`
-
-适用：已经有明确方向、需要长期维护的主题。
-
-```markdown
-## 现状
-## 关键事实
-## 决策台账
-## 边界与坑
-## 未决问题
-## 验证与来源
-```
-
-核心规则：
-
-- `## 现状` 是当前真相，每次变化都更新。
-- `## 决策台账` 只追加：选了什么、没选什么、为什么、失效条件。
-- 旧决策被取代时标“已被 Dn 取代”，不删除。
-- 未验证的想法放 `## 未决问题`，不写进“现状”。
-- `## 验证与来源` 写可复跑命令、最后验证日期、来源会话。
-
-纯操作型主题可以用 `howto-v1`：适用场景 / 前置条件 / 步骤 / 验证 / 失败处理。
-
-月度 Q&A 合集用 `qa-v1`：只要求一个 `## 索引`，正文保留原 Q 章节；主题聚合按章节登记到 `TOPICS.md`。
+- 模板在 `~/.config/opencode/templates/memory/`；章节只是骨架，lint 不校验。
+- 任务完成：有历史价值归档，纯草稿移 `/tmp`；长期结论先抽到主题文档。
+- `note` 只用于“还没有结论”；一旦有决定就转 `task` 或 `knowledge`，不能一直挂“探索中”。
+- 详细写法见 skill §2 `模板` / `topic`。
 
 ## 5. 主题聚合：文档级 + 章节级
 
@@ -152,43 +63,27 @@ flowchart LR
 | `MEMORY.md` | 文档放在哪 | 按位置列 Memory / Tracking / 归档 |
 | `TOPICS.md` | 这个主题去哪看 | 按 topic 列 canonical 文档或章节 |
 
-`TOPICS.md` 示例：
+例子：`nacos` → `memory/nacos.md`（整篇）；`nacos-cipher` → `memory/nacos.md#边界与坑`（章节）。
 
-```markdown
-# TOPICS.md — 主题索引
-
-| topic | 聚合层级 | canonical | 归属 | 阶段 | 更新时间 |
-|---|---|---|---|---|---|
-| `nacos-config` | 文档 | `tracking/nacos-config-note.md` | `<deployment-root>` | 探索中 | 2026-11-04 |
-| `nacos-auth` | 章节 | `memory/nacos.md#鉴权` | `<deployment-root>` | 现行 | 2026-10-28 |
-```
-
-规则：
-
-- 一个 topic 只能有一个 canonical。
-- 整篇文档讲一个主题 → 文档级；一篇文档里多个主题 → 章节级，用 `path#heading`。
-- 章节锚点用 **GitHub slug**：小写、空格转 `-`、去掉标点（如 `# 缓存/Redis` → `#缓存redis`）。`memory-lint` 会把锚点和标题都规范化后匹配，写 slug 或标题原文都能命中；canonical 统一写 slug。
-- `memory-lint` 校验 TOPICS：canonical 文件存在、锚点存在、同根 topic 唯一、每篇 `memory/` 文档都已登记。
-- 文档 frontmatter 的 `topic` 记主主题；章节级主题登记在 `TOPICS.md`。
-- 同一主题出现多篇 → 先出合并计划（canonical 选哪篇、哪些段落合并、旧文档留指针还是归档），用户确认后才动。
-- 合并只搬差异，不复制全文；旧文档留一行 `> 已合并到 <path>`，避免断链。
-- 跨仓主题：工作区 `TOPICS.md` 持有 canonical，仓库索引只放链接。
+- 一个 topic 只能有一个 canonical；章节级主题用 `path#heading`。
+- `memory-lint` 校验 canonical 文件 / 锚点是否存在、topic 是否唯一、memory 文档是否登记。
+- 新增 / 移动 / 删除时怎么同步索引，见 skill `references/index-sync.md`；规则见 skill §2 `索引`。
 
 ## 6. 文档生命周期
 
-| 对象 | 开始 | 更新 | 结束 |
-|---|---|---|---|
-| 任务 | `tracking/` 新建 `task` | 改 status、补决策/结果 | 归档或移 `/tmp`；长期结论先抽出 |
-| 主题笔记 | `tracking/` 新建 `note` | 追加想法、决策候选、待验证 | 成熟 → 提升到 `memory/`；已决策暂不实施 → 转 `knowledge`；放弃 → 归档 |
-| 成熟主题 | `memory/` 新建 `topic` | 更新现状、追加决策、标过时 | 不归档；过时标 `已过时` / `已被取代` |
+- 任务：`tracking/` → 完成 / 放弃 / 被取代 → `archive/tracking/`。
+- 主题笔记：`tracking/` → 成熟 → `memory/`；放弃 → `archive/tracking/` 或 `/tmp`。
+- 成熟主题：留在 `memory/`，只标 `已过时` / `已被取代`，不归档。
 
-提升动作不是简单移动文件，而是**按 `topic-v1` 重写**：
+提升不是简单移动文件，而是按 `topic-v1` 重写：
 
 | 笔记阶段 | 成熟阶段 |
 |---|---|
 | `## 当前理解` | `## 现状` |
 | `## 想法与线索` / `## 决策候选` | `## 决策台账` |
 | `## 待验证` | `## 未决问题` / `## 验证与来源` |
+
+状态机、归档顺序见 skill §2 `状态与位置`。
 
 ## 7. 写入授权：默认不写
 
@@ -204,14 +99,9 @@ flowchart TD
   E -- 选中 --> F[写入 + 更新索引 + memory-lint]
 ```
 
-允许写入只有两种情形：
-
-1. 用户明确要求：“记一下”“写进 tracking”“更新记忆”“分析这次会话”。
-2. AI 判断值得留存，先问一句；用户同意后才写。
-
-维护类操作也一样：改 status、归档、提升 note、合并文档、更新索引，都要用户确认。
-
-批量 / 跨根移动记忆文档时，必须在一次操作内同时更新源 / 目标 `MEMORY.md` 与 `TOPICS.md`，并跑两个记忆根的 `memory-lint`；`memory-guard` 只回滚索引和直接写入目标，不撤销 shell 的 `mv` / `rm`。
+- 允许写入：用户明确要求，或 AI 先问、用户同意。
+- 维护类操作（改 status、归档、提升、合并、更新索引）同样要确认。
+- 移动 / 删除 / 批量改：文件动作与索引更新同一次完成；见 skill §3 和 `references/index-sync.md`。
 
 ## 8. 什么时候写、什么时候不写
 
@@ -242,28 +132,28 @@ flowchart TD
   D -- 选中 --> F[写入 + 更新 TOPICS.md / MEMORY.md + lint]
 ```
 
-`session` skill 的 distill 模式已创建；触发词为“会话提取 / 会话分析 / 整理会话 / 从会话沉淀 / 把这次讨论写进文档”。它仍然不会自动写，必须先提案、由你勾选。
+`session` skill 的 distill 模式已创建；触发词为“会话提取 / 会话分析 / 整理会话 / 从会话沉淀 / 把这次讨论写进文档”。它不会自动写，先提案、由你勾选。
 
 ## 10. 当前状态与下一步
 
 - 已完成：机制、模板、lint、插件、入口文档、`session` skill 的 distill 模式。
 - 迁移状态：见 `<工作区根>/README.md` 的「记忆层」；各记忆根 `TOPICS.md` 按需创建。
 - 继续跟踪：工作区 active/blocked/note，不强行迁移。
-- 存量 `design / analysis / debug / reference` 文档不再批量改写；后续遇到时按“一篇一篇、用户确认”处理。
+- 存量 `design / analysis / debug / reference` 文档不再批量改写；后续按“一篇一篇、用户确认”处理。
 
 ## 11. FAQ
 
 **Q：我说“记一下”，你会直接写吗？**  
-A：会按模板写，但先确认“写什么 / 放哪 / 为什么”；不会在你没表态时自动写。
+A：不会直接写；先确认“写什么 / 放哪 / 为什么”，规则见 skill §3。
 
 **Q：同一主题已经有文档了怎么办？**  
-A：追加或更新既有 canonical，不新建；如果已经散成多篇，先出合并计划。
+A：追加或更新既有 canonical，不新建；已经散成多篇时，先出合并计划（skill §2 `topic`）。
 
 **Q：任务完成后文档怎么办？**  
-A：有历史价值就归档；纯草稿移 `/tmp`；长期结论先抽到主题文档。
+A：有历史价值就归档；纯草稿移 `/tmp`；长期结论先抽到主题文档。规则见 skill §2 `状态与位置`。
 
 **Q：文档过时了怎么办？**  
-A：更新 `## 现状`；旧决策保留在台账里，标“已被取代”；整篇不用了标 `已过时`。
+A：更新 `## 现状`；旧决策保留在台账里，标“已被取代”；整篇不用了标 `已过时`。写法见 skill §2 `模板`。
 
 **Q：为什么要有 `MEMORY.md` 和 `TOPICS.md` 两个索引？**  
 A：`MEMORY.md` 回答“文档在哪”，`TOPICS.md` 回答“这个主题去哪看”。一个按位置，一个按主题。
