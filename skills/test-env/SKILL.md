@@ -8,6 +8,8 @@ description: 部署/启动/停止/查看 MySQL、openGauss、TiDB、Mongo、Redi
 > 目录自包含：Compose、SQL、配置、JAR、安装脚本全部位于本目录的 `assets/`。脚本调用一律走 `SCRIPT_DIR/../assets/...`，**不依赖仓库根 `06-数据库/`、`22-Redis/`、`25-Nacos/`、`26-EMQX/`**。
 >
 > **部署规则**：每个组件只部署一个容器，容器名固定（`mysql` / `opengauss` / `tidb` / `mongo` / `redis` / `nacos` / `emqx`），端口用默认值。同名容器已运行 → 跳过；已停止 → `docker start` 复用；不存在 → 新建。配置/初始化脚本通过主机目录挂载注入。
+>
+> **宿主目录约定**：容器需要持久化时，宿主目录一律放 `~/local/<组件>/`（`LOCAL_ROOT` 可覆盖），不得散落在 `~/nacos-logs`、`/tmp/logs` 等位置；`~/local` 总占用上限 **2G**，部署脚本启动前检查，超限拒绝启动并提示清理（`ALLOW_OVER_QUOTA=1` 仅供排障）。当前默认**无宿主持久化**：Nacos/Redis 日志均留在容器内。
 
 ## 触发方式
 
@@ -101,6 +103,8 @@ bash .opencode/skills/test-env/scripts/nacos.sh
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建。启动后 90s 内轮询 `/nacos/v1/console/health/readiness` → 验证 server/state 端点。
 
+日志留在容器内（`/home/nacos/logs`），不做宿主日志挂载；Redis 同理。
+
 **前置检查**：调用 Nacos 安装脚本前，先运行 `bash .opencode/skills/test-env/scripts/precheck-nacos.sh` 确认：
 1. openGauss 容器已运行
 2. Nacos 方言插件存在（`assets/nacos/plugins/*.jar`）
@@ -173,7 +177,7 @@ bash .opencode/skills/test-env/scripts/mock.sh down / status
 
 确认后运行 `bash .opencode/skills/test-env/scripts/down.sh`。
 
-> 数据库数据卷会删除，下次启动重新初始化。Redis 和 Nacos 无持久化卷，仅停止容器。Mock 容器（mock-endpoint / mock-http / mock-device-sim）一并清理。
+> 本 skill 默认无宿主持久化：数据库数据在容器层，删除容器即清空；Redis/Nacos 日志留在容器内。`~/local` 仅用于显式持久化（当前无），见「宿主目录与容量约定」。
 
 ## 部署后访问（docker exec）
 
@@ -233,6 +237,20 @@ ogsql() {
 > 业务库 `rb_log` / `rb_edge` / `rb_iot` 使用 `rb_app` / `Test@1234`；上面的 `ogsql` 默认 `test_user`，连业务库时需显式改 `-U rb_app`（或另写一个 helper）。
 
 > 容器内已配 `opengauss` 镜像的 `omm` 超级用户；如果用 `docker exec -u omm ...` 切到 `omm`，命令相同，仅权限更宽（建库/改配置）。
+
+## 宿主目录与容量约定
+
+- **持久化根**：容器需要持久化时，宿主目录一律映射到 `$LOCAL_ROOT/<组件>/`，默认 `~/local`；禁止在 `~/`、`/tmp` 等其他位置新建映射目录。
+- **上限 2G**：`~/local` 总占用不得超过 2G。所有部署脚本（db / mongo / txsql / redis / nacos / emqx / jaeger / mock）在启动容器前调用 `local_guard`；`status.sh` 会显示当前占用。
+- **超限行为**：打印占用 Top 5 并**拒绝启动**，提示先清理；仅排障可用 `ALLOW_OVER_QUOTA=1 bash <脚本>` 临时绕过。
+- **清理**：
+
+  ```bash
+  du -h --max-depth=1 ~/local | sort -rh | head
+  ```
+
+  删除不再需要的子目录后重试。
+- **现状**：当前无宿主持久化；Nacos/Redis 日志都在容器内，数据库数据在容器层。
 
 ## 与外部命令的边界
 

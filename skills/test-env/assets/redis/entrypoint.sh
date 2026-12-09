@@ -17,7 +17,7 @@ for i in $(seq 1 $MAX_RETRY); do
     fi
 
     # 检查最近日志是否包含 AOF 中间损坏特征
-    if tail -20 /tmp/logs/redis.log 2>/dev/null | grep -q "Bad file format reading the append"; then
+    if tail -20 /tmp/redis.log 2>/dev/null | grep -q "Bad file format reading the append"; then
         echo "[entrypoint] 检测到 AOF 中间损坏，尝试修复..."
         yes | redis-check-aof --fix /var/lib/redis/appendonlydir/appendonly.aof.manifest 2>&1
         echo "[entrypoint] fix 完成，重新尝试启动"

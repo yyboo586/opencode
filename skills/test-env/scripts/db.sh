@@ -12,6 +12,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 DB_DIR="$SCRIPT_DIR/../assets/database"
 COMPOSE_FILE="$DB_DIR/docker-compose.yml"
 
@@ -77,6 +78,7 @@ action=$1
 
 case $action in
     up)
+        local_guard
         if [ $# -eq 1 ]; then
             echo "=========================================="
             echo "  启动全部数据库"

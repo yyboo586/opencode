@@ -2,44 +2,45 @@
 
 ## 核心原则
 
-**默认摘要，全文按需下钻。** 一个 89 步的会话全文约 100 万字节（20 万 tokens 量级），
-且 90% 是工具输出噪声。先给轮次摘要，用户点名某一轮/某一步再读细节。
+**默认摘要，全文按需下钻。** 一个 80+ 步的会话全文可能上百万字节，90% 是工具输出噪声。
+先给轮次摘要，用户点名某一轮/某一步再读细节。
 
-| 情况 | 动作 |
-|---|---|
-| 用户只说"看看 X 会话" | `list` 定位 → `summary` → 问要看哪一轮 |
-| 会话 ≤ 20 条消息且 ≤ 100KB | 可直接 `turn` 逐轮读全 |
-| 用户说"某一步/某次调用" | `step <session> <index>` |
-| 用户说"原文/完整内容" | `raw <session> <messageID> --full` |
-| 用户没给 session id | 先 `list <关键词>` 或 `list --date YYYY-MM-DD` |
+**SQLite 是默认数据源，不依赖 viewer。** `session.py` 直接只读
+`~/.local/share/opencode/opencode.db`；viewer / workbench 只负责人类浏览，
+不是读会话的前置条件。
 
 ## 数据源
 
-- 优先：viewer API `http://127.0.0.1:7788`（已实现 v1/v2 双代、timeline、request 快照）
-- 兜底：`~/.local/share/opencode/opencode.db`（只读；仅 `list` / `raw`）
-- 环境变量：`VIEWER_URL`、`OPENCODE_DB`
+- 默认：`~/.local/share/opencode/opencode.db`（只读）
+- 环境变量：`OPENCODE_DB` 可覆盖 DB 路径
+- 可选：workbench `http://127.0.0.1:7799` 是人类 UI；当前 `session.py`
+  不调用它。需要请求快照/系统提示分段时另议，不要为读摘要去启动 7788。
 
-脚本（不要手写 SQL/curl，统一走它）：
+## 命令
 
 ```bash
 S=~/.config/opencode/skills/session/scripts/session.py
 ```
 
-## 命令
-
 ```bash
 python3 "$S" list [关键词] [--date 2026-10-21] [--limit 10]
 python3 "$S" summary <session-id>
-python3 "$S" turn <session-id> <轮次>
-python3 "$S" step <session-id> <消息序号> [--system] [--full]
-python3 "$S" raw <session-id> <messageID> [--full]
+python3 "$S" turn <session-id> <轮次> [--full]
+python3 "$S" step <session-id> <消息序号|msg_id> [--full] [--system]
+python3 "$S" context <session-id> [--max-bytes 12000] [--recent 3]
+python3 "$S" audit [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top 10] [--exclude ses_...] [--json]
+python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 ```
 
-- `summary` 的 `#` 是轮次（0 基），`起始消息` 列同时给出 `messageID` 和消息序号
-- `turn` 的 `<轮次>` 来自 `summary` 的 `#`
-- `step` 的 `<消息序号>` 来自 `summary` 的 `起始消息 (#N)` 或 `turn` 输出里的 `#N`
-- `--system` 展开系统提示分段全文；`--full` 关闭工具输出截断
-- 轮次超出范围时脚本会报错并给出有效范围
+- `summary` 的 `#` 是轮次（0 基），`起始消息` 同时给出 `messageID` 和消息序号。
+- `turn` 的 `<轮次>` 来自 `summary` 的 `#`。
+- `step` 的 `<消息序号>` 来自 `summary` 的 `起始消息 (#N)` 或 `turn` 里的 `#N`；
+  也接受 `msg_...`。
+- `context` 是接手摘要：最后结论 + 用户请求 + 改过文件 + 工具统计 + 最近 N 轮。
+- `audit` 是只读效率审计：长轮、重复文件、shell `cd/workdir` 比例；`--exclude` 可排除当前会话。
+- `--full` 关闭文字/工具输出截断；`--system` 仅为兼容保留，SQLite 模式
+  没有请求快照，会明确提示。
+- `raw` 默认截断工具输出；用户没要全文就不要加 `--full`。
 
 ## 读取层级
 
@@ -48,30 +49,43 @@ python3 "$S" raw <session-id> <messageID> [--full]
 | L0 | `list` | 标题 / id / 时间 / 消息数 | 1–10 行 |
 | L1 | `summary` | 总览 + 每轮：问题/步数/工具/结论/ctx | 1–3KB |
 | L2 | `turn` | 该轮用户原话 + AI 文字 + 工具名/首行 | 2–10KB |
-| L3 | `step` | 系统提示分段 + 历史清单 + 实际 tokens + 返回 | 3–15KB |
-| L4 | `raw` | 单条消息原文（工具输出默认截断 2KB） | 按需 |
+| L3 | `step` | tokens + parts（文字/思考/工具） | 3–15KB |
+| L4 | `raw` | 单条消息原文 | 按需 |
+| 接手 | `context` | 最后结论 + 用户请求 + 改过文件 | 默认 ≤12KB |
+| 审计 | `audit` | 长轮 / 重复文件 / shell 模式 | 按窗口 |
+
+## context 的边界
+
+- `context` 是接手摘要，不是审计报告；不要用它替代 `summary`。
+- `context` 只当索引入口：要引用关键结论时，先用 `summary` 找到轮次，
+  再 `turn` / `step` / `raw` 核对。
+- `summary` 有每轮 `messageID`；`context` 只有 session id 和轮次号，
+  不能单独作为证据锚点。
+- `context` 与原始消息冲突时，以 `raw` / `step` 为准。
 
 ## 输出约定
 
-- 直接转述脚本结果，**不要原样 dump JSON**
-- 引用数字时保留口径：tokens / 字节 / 次
-- 摘要里必须保留 `messageID` 和 `#序号`，否则无法下钻
-- 工具输出默认截断；用户没要全文就不要加 `--full`
-- 会话可能含真实凭据（密码、内网 IP）。**不要在回复里复述**，用 `***` 代替
+- 直接转述脚本结果，**不要原样 dump JSON**。
+- 引用数字时保留口径：tokens / 字节 / 次。
+- 摘要里必须保留 `messageID` 和 `#序号`，否则无法下钻。
+- 工具输出默认截断；用户没要全文就不要加 `--full`。
+- 会话可能含真实凭据（密码、内网 IP）。**不要在回复里复述**，用 `***` 代替。
+- SQLite 模式没有“发出去的请求”快照；`step` 只给实际 tokens 和 parts，
+  不要声称看到了系统提示全文。
 
 ## 失败处理
 
-- 脚本报 `viewer 不可用`：
-  - 先确认 7788 是否在跑：`curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7788/api/meta`
-  - 启动：按本机实际安装路径启动 viewer，或设置 `VIEWER_URL`；`list` / `raw` 在 viewer 不可用时自动走 SQLite。
-  - 或设置 `VIEWER_URL` 指向其它实例
-- `list` / `raw` 在 viewer 不可用时自动走 SQLite，无需干预
-- 找不到会话：换关键词或 `--date`；仍找不到就列最近 10 条让用户选
-- 消息 id 不存在：先 `summary` 确认 id，不要猜
+- 脚本报 `找不到 opencode.db`：确认 `OPENCODE_DB` 或默认路径，不要猜。
+- 找不到会话：换关键词或 `--date`；仍找不到就列最近 10 条让用户选。
+- 消息序号不存在：先 `summary` 确认范围，不要猜。
+- 大会话（上千条消息）`summary` 仍应是亚秒级；如果明显变慢，先看是否
+  误用了 `turn --full` / `step --full`。
+- `viewer 7788` 不可用与读会话无关，不要启动它；需要富快照时用 workbench 7799。
 
 ## 禁止
 
-- 不要 `SELECT *` 全表扫 7GB 的库；脚本已按会话过滤
-- 不要默认读全文/全轮；先摘要
-- 不要把整个会话贴进回复；只贴用户问的那一段
-- 不要修改 opencode.db（脚本以只读模式打开）
+- 不要 `SELECT *` 全表扫 3GB 的库；脚本已按会话过滤。
+- 不要默认读全文/全轮；先摘要。
+- 不要把整个会话贴进回复；只贴用户问的那一段。
+- 不要修改 `opencode.db`（脚本以只读模式打开）。
+- 不要为了绕过脚本手写 SQL/schema 查询；先检查脚本是否缺命令，缺了再补。

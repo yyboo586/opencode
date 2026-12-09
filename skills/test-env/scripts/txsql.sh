@@ -14,6 +14,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 CONTAINER_NAME="txsql"
 PORT="${TXSQL_PORT:-3307}"
 ROOT_PWD="Test@1234"
@@ -35,6 +36,8 @@ if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "✅ TXSQL 已在运行（容器 $CONTAINER_NAME，端口 $PORT），跳过"
     exit 0
 fi
+
+local_guard
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "启动已存在的 TXSQL 容器 $CONTAINER_NAME..."

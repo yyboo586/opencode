@@ -2,6 +2,7 @@
 # nacos.sh — Nacos 2.4.3 + openGauss 部署（自包含）
 # 规则：单容器，固定名 nacos、默认端口 8848/9848；已运行则跳过，已停止则 docker start 复用，不存在则创建。
 # 配置挂载：assets/nacos/plugins（openGauss 方言 jar）+ custom-application.properties
+# 日志留在容器内（/home/nacos/logs），不做宿主挂载；持久化统一放 ~/local。
 # 前置条件:
 #   1. opengauss 容器在跑, 0.0.0.0:5432 端口已开
 #   2. omm 密码已设为 Password@1234 (否则 nacos_config 库初始化失败)
@@ -10,8 +11,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 NACOS_DIR="$SCRIPT_DIR/../assets/nacos"
-LOG_DIR="${LOG_DIR:-$HOME/nacos-logs}"
 PLUGINS_DIR="$NACOS_DIR/plugins"
 APP_PROPS="$NACOS_DIR/custom-application.properties"
 NACOS_IMAGE="nacos/nacos-server:v2.4.3"
@@ -31,6 +32,8 @@ if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "✅ Nacos 已在运行（容器 $CONTAINER_NAME，HTTP $NACOS_SERVER_PORT / gRPC $NACOS_GRPC_PORT），跳过"
     exit 0
 fi
+
+local_guard
 
 # 前置检查
 if [[ ! -d "$PLUGINS_DIR" ]] || ! ls "$PLUGINS_DIR"/*.jar &>/dev/null; then
@@ -52,11 +55,9 @@ if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "启动已存在的 Nacos 容器 $CONTAINER_NAME..."
     docker start "$CONTAINER_NAME" >/dev/null
 else
-    mkdir -p "$LOG_DIR"
     echo "创建 Nacos 容器 $CONTAINER_NAME（HTTP $NACOS_SERVER_PORT / gRPC $NACOS_GRPC_PORT）..."
     docker run -d --name "$CONTAINER_NAME" \
         -v /etc/localtime:/etc/localtime \
-        -v "$LOG_DIR":/home/nacos/logs \
         -v "$PLUGINS_DIR":/home/nacos/plugins:ro \
         -v "$APP_PROPS":/home/nacos/conf/application.properties:ro \
         -e MODE=standalone \

@@ -10,6 +10,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 MOCK_DIR="$SCRIPT_DIR/../assets/mock"
 BIN_DIR="$MOCK_DIR/bin"
 ALL_TARGETS="endpoint http device-sim"
@@ -88,6 +89,7 @@ start_one() {
 }
 
 cmd_up() {
+    local_guard
     if [ "${#TARGETS[@]}" -eq 0 ]; then
         TARGETS=(endpoint http)
     fi

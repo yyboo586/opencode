@@ -5,6 +5,8 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 CONTAINER_NAME="emqx"
 IMAGE="emqx/emqx:5.2.0"
 MQTT_PORT="${EMQX_MQTT_PORT:-1883}"
@@ -17,6 +19,8 @@ if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "✅ EMQX 已在运行（容器 $CONTAINER_NAME），跳过"
     exit 0
 fi
+
+local_guard
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "启动已存在的 EMQX 容器 $CONTAINER_NAME..."

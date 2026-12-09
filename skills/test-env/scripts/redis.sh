@@ -2,10 +2,12 @@
 # redis.sh — Redis 测试环境部署（自包含）
 # 规则：单容器，固定名 redis、默认端口 6379；已运行则跳过，已停止则 docker start 复用，不存在则创建。
 # 配置挂载：assets/redis/redis.conf + entrypoint.sh（AOF 自愈 wrapper）；密码 Test@1234，脚本校验无密码访问被拒
+# 日志写容器内 /tmp/redis.log，不落宿主（持久化统一放 ~/local）。
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 REDIS_DIR="$SCRIPT_DIR/../assets/redis"
 CONTAINER_NAME="redis"
 REDIS_PORT="${REDIS_PORT:-6379}"
@@ -30,6 +32,8 @@ if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     exit 0
 fi
 
+local_guard
+
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "启动已存在的 Redis 容器 $CONTAINER_NAME..."
     docker start "$CONTAINER_NAME" >/dev/null
@@ -40,7 +44,6 @@ else
         -p "$REDIS_PORT":6379 \
         -v "$REDIS_DIR/redis.conf":/etc/redis/redis.conf \
         -v "$REDIS_DIR/entrypoint.sh":/usr/local/bin/entrypoint.sh:ro \
-        -v /tmp/logs:/tmp/logs \
         redis:7.4 /usr/local/bin/entrypoint.sh >/dev/null
 fi
 

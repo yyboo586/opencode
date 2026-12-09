@@ -7,6 +7,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
 CONTAINER_NAME="jaeger"
 IMAGE="${JAEGER_IMAGE:-jaegertracing/all-in-one:1.62.0}"
 OTLP_GRPC_PORT="${JAEGER_OTLP_GRPC_PORT:-4317}"
@@ -17,6 +18,8 @@ if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "✅ Jaeger 已在运行（容器 $CONTAINER_NAME，UI http://localhost:$UI_PORT），跳过"
     exit 0
 fi
+
+local_guard
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "启动已存在的 Jaeger 容器 $CONTAINER_NAME..."

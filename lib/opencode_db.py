@@ -78,6 +78,25 @@ class Part:
 
 
 @dataclass
+class PartSummary:
+    """轻量 part：只带 summary/turn 需要的字段，不解析工具输出。
+
+    工具输出经常是几百 KB，summary 只需要名字/命令/文件，不需要正文。
+    """
+
+    message_id: str
+    type: str
+    tool: Optional[str]
+    text: str
+    command: str
+    file_path: str
+    path: str
+    pattern: str
+    status: str
+    workdir: str
+
+
+@dataclass
 class ToolCall:
     session_id: str
     message_id: str
@@ -268,6 +287,22 @@ class DB:
         for row in rows:
             yield self._session_from_row(row)
 
+    def get_session(self, session_id: str) -> Optional[Session]:
+        """按 id 取单个会话；V2 / V1 两边都找，避免调用方自己拼表名。"""
+        tables = [self.layout.sessions_table]
+        for table in ("session_v2", "session"):
+            if table not in tables:
+                tables.append(table)
+        for table in tables:
+            if not _table_exists(self.con, table):
+                continue
+            row = self.con.execute(
+                f"SELECT * FROM {table} WHERE id=? LIMIT 1", (session_id,)
+            ).fetchone()
+            if row:
+                return self._session_from_row(dict(row))
+        return None
+
     @staticmethod
     def _session_from_row(row: dict) -> Session:
         return Session(
@@ -358,6 +393,147 @@ class DB:
                 if limit and count >= limit:
                     return
 
+    def iter_part_summaries(self, session_id: str) -> Iterator[PartSummary]:
+        """轻量读取 part，不把工具输出解析进 Python。
+
+        summary/turn/context 只需要 type、tool、text、命令和文件路径；
+        工具输出留给 step/raw 按 message_id 单条读取。
+        兼容三种存储：part、session_part、session_message.data.content。
+        """
+        sql = """
+            SELECT message_id,
+                   json_extract(data, '$.type') AS ptype,
+                   COALESCE(
+                       json_extract(data, '$.tool'),
+                       json_extract(data, '$.name')
+                   ) AS ptool,
+                   substr(json_extract(data, '$.text'), 1, 8000) AS ptext,
+                   json_extract(data, '$.state.input.command') AS pcommand,
+                   json_extract(data, '$.state.input.filePath') AS pfile,
+                   json_extract(data, '$.state.input.path') AS ppath,
+                   json_extract(data, '$.state.input.pattern') AS ppattern,
+                   json_extract(data, '$.state.status') AS pstatus,
+                   json_extract(data, '$.state.input.workdir') AS pworkdir
+            FROM {table}
+            WHERE session_id=?
+            ORDER BY {order}
+        """
+        seen = set()
+        for table in self._part_sources():
+            if not _table_exists(self.con, table):
+                continue
+            order = "ordinal" if table == "session_part" else "time_created, id"
+            rows = self.con.execute(sql.format(table=table, order=order), (session_id,)).fetchall()
+            for row in rows:
+                summary = PartSummary(
+                    message_id=row["message_id"],
+                    type=row["ptype"] or "",
+                    tool=row["ptool"],
+                    text=row["ptext"] or "",
+                    command=row["pcommand"] or "",
+                    file_path=row["pfile"] or "",
+                    path=row["ppath"] or "",
+                    pattern=row["ppattern"] or "",
+                    status=row["pstatus"] or "",
+                    workdir=row["pworkdir"] or "",
+                )
+                summary_key = self._part_summary_key(summary)
+                if summary_key in seen:
+                    continue
+                seen.add(summary_key)
+                yield summary
+
+        # 同一会话可能一边落 session_part、一边落内联 content；
+        # 按 part 级 key 去重，不能按 message 跳过（否则会丢同消息里的 tool）。
+        if _table_exists(self.con, "session_message"):
+            for part in self._iter_inline_part_summaries(session_id, seen):
+                yield part
+
+    @staticmethod
+    def _part_summary_key(part: PartSummary) -> tuple:
+        return (
+            part.message_id,
+            part.type,
+            part.tool or "",
+            part.text,
+            part.command,
+            part.file_path,
+            part.path,
+            part.pattern,
+            part.status,
+            part.workdir,
+        )
+
+    def _iter_inline_part_summaries(
+        self, session_id: str, skip_keys: set[tuple]
+    ) -> Iterator[PartSummary]:
+        sql = """
+            SELECT m.id AS message_id,
+                   json_extract(j.value, '$.type') AS ptype,
+                   COALESCE(
+                       json_extract(j.value, '$.tool'),
+                       json_extract(j.value, '$.name')
+                   ) AS ptool,
+                   substr(json_extract(j.value, '$.text'), 1, 8000) AS ptext,
+                   json_extract(j.value, '$.state.input.command') AS pcommand,
+                   json_extract(j.value, '$.state.input.filePath') AS pfile,
+                   json_extract(j.value, '$.state.input.path') AS ppath,
+                   json_extract(j.value, '$.state.input.pattern') AS ppattern,
+                   json_extract(j.value, '$.state.status') AS pstatus,
+                   json_extract(j.value, '$.state.input.workdir') AS pworkdir
+            FROM session_message m, json_each(m.data, '$.content') j
+            WHERE m.session_id=? AND m.type='assistant'
+            ORDER BY m.seq
+        """
+        for row in self.con.execute(sql, (session_id,)):
+            summary = PartSummary(
+                message_id=row["message_id"],
+                type=row["ptype"] or "",
+                tool=row["ptool"],
+                text=row["ptext"] or "",
+                command=row["pcommand"] or "",
+                file_path=row["pfile"] or "",
+                path=row["ppath"] or "",
+                pattern=row["ppattern"] or "",
+                status=row["pstatus"] or "",
+                workdir=row["pworkdir"] or "",
+            )
+            if self._part_summary_key(summary) in skip_keys:
+                continue
+            yield summary
+
+    def iter_message_parts(self, message_id: str) -> Iterator[Part]:
+        """单个消息的完整 parts；step/raw 用，避免扫整场。"""
+        for table in self._part_sources():
+            if not _table_exists(self.con, table):
+                continue
+            order = "ordinal" if table == "session_part" else "time_created, id"
+            rows = self.con.execute(
+                f"SELECT * FROM {table} WHERE message_id=? ORDER BY {order}", (message_id,)
+            ).fetchall()
+            if not rows:
+                continue
+            for row in rows:
+                yield self._part_from_row(dict(row), row["session_id"])
+            return
+
+        # 内联 parts：session_message.data.content[]
+        row = self.con.execute(
+            "SELECT id, session_id, time_created, data FROM session_message WHERE id=?",
+            (message_id,),
+        ).fetchone()
+        if not row:
+            return
+        data, err = _loads(row["data"] or "{}")
+        if err:
+            self.parse_errors += 1
+        content = data.get("content")
+        if not isinstance(content, list):
+            return
+        for index, item in enumerate(content):
+            if isinstance(item, dict):
+                yield self._part_from_inline_item(dict(row), item, index)
+
     def _part_sources(self) -> tuple[str, ...]:
         if self.layout.parts_table == "part":
             return ("part", "session_part")
@@ -378,13 +554,46 @@ class DB:
             message_id=row.get("message_id", ""),
             session_id=row.get("session_id", session_id),
             type=data.get("type") or row.get("type") or "",
-            tool=data.get("tool"),
-            call_id=data.get("callID") or row.get("call_id"),
+            # V2 的 tool part 把工具名放在 name，call id 放在 id；
+            # V1 则用 tool / callID。两种布局都要认。
+            tool=data.get("tool") or data.get("name"),
+            call_id=data.get("callID") or data.get("id") or row.get("call_id"),
             state=state,
             time_created=int(row.get("time_created") or 0),
             time_start=int(time_info["start"]) if time_info.get("start") else None,
             time_end=int(time_info["end"]) if time_info.get("end") else None,
             raw={**data, **({"_parse_error": err} if err else {})},
+        )
+
+    def _part_from_inline_item(self, row: dict, item: dict, index: int) -> Part:
+        item_type = item.get("type") or ""
+        state = item.get("state") or {}
+        item_time = item.get("time") or {}
+        if not isinstance(state, dict):
+            state = {}
+        if not isinstance(item_time, dict):
+            item_time = {}
+        state_time = state.get("time") or {}
+        if not isinstance(state_time, dict):
+            state_time = {}
+        start = state_time.get("start") or item_time.get("created")
+        end = (
+            state_time.get("end")
+            or item_time.get("completed")
+            or item_time.get("streamed")
+        )
+        return Part(
+            id=item.get("id") or f"{row.get('id')}:{index}",
+            message_id=row.get("id", ""),
+            session_id=row.get("session_id", ""),
+            type=item_type,
+            tool=item.get("name") if item_type == "tool" else None,
+            call_id=item.get("id") if item_type == "tool" else None,
+            state=state,
+            time_created=int(item_time.get("created") or row.get("time_created") or 0),
+            time_start=int(start) if start else None,
+            time_end=int(end) if end else None,
+            raw=item,
         )
 
     def _iter_inline_parts(self, session_id: str) -> Iterator[Part]:
@@ -402,39 +611,8 @@ class DB:
             if not isinstance(content, list):
                 continue
             for index, item in enumerate(content):
-                if not isinstance(item, dict):
-                    continue
-                item_type = item.get("type") or ""
-                state = item.get("state") or {}
-                item_time = item.get("time") or {}
-                if not isinstance(state, dict):
-                    state = {}
-                if not isinstance(item_time, dict):
-                    item_time = {}
-                state_time = state.get("time") or {}
-                if not isinstance(state_time, dict):
-                    state_time = {}
-                start = state_time.get("start") or item_time.get("created")
-                end = (
-                    state_time.get("end")
-                    or item_time.get("completed")
-                    or item_time.get("streamed")
-                )
-                yield Part(
-                    id=item.get("id") or f"{row.get('id')}:{index}",
-                    message_id=row.get("id", ""),
-                    session_id=row.get("session_id", session_id),
-                    type=item_type,
-                    tool=item.get("name") if item_type == "tool" else None,
-                    call_id=item.get("id") if item_type == "tool" else None,
-                    state=state,
-                    time_created=int(
-                        item_time.get("created") or row.get("time_created") or 0
-                    ),
-                    time_start=int(start) if start else None,
-                    time_end=int(end) if end else None,
-                    raw=item,
-                )
+                if isinstance(item, dict):
+                    yield self._part_from_inline_item(row, item, index)
 
     def _iter_part_rows(self, table: str, session_id: str) -> Iterator[dict]:
         order = "ordinal" if table == "session_part" else "time_created, id"

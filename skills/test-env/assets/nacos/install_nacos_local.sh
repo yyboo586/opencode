@@ -2,7 +2,7 @@
 # install_nacos_local.sh — Nacos 2.4.3 + openGauss 本地开发环境一键启动
 #
 # 与 deploy/1.7.0/sh/install_nacos.sh 的差异（针对 WSL2 / Docker Desktop 本地调试）:
-#   - 日志目录用 $HOME/nacos-logs  (替代 /userdata/local/nacos/logs, 无需 sudo)
+#   - 日志留在容器内 /home/nacos/logs（不挂宿主机，持久化统一放 ~/local）
 #   - 端口绑 0.0.0.0               (替代 127.0.0.1, WSL2 浏览器能通过 eth0 IP 访问)
 #   - 不连 rbnetwork               (用 Docker 默认 bridge, 走 host.docker.internal 找 openGauss)
 #   - JDBC URL 指向 host.docker.internal:5432  (替代容器名 opengauss:5432)
@@ -27,7 +27,6 @@ set -euo pipefail
 CONTAINER_NAME="nacos"
 OLD_CONTAINER_NAME="nacos-derby-test"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-LOG_DIR="${LOG_DIR:-$HOME/nacos-logs}"
 PLUGINS_DIR="$SCRIPT_DIR/plugins"
 APP_PROPS="$SCRIPT_DIR/custom-application.properties"
 NACOS_IMAGE="nacos/nacos-server:v2.4.3"
@@ -80,20 +79,13 @@ if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
 fi
 
 # ============================================================
-# 2. 准备日志目录
-# ============================================================
-mkdir -p "$LOG_DIR"
-
-# ============================================================
-# 3. 启动 Nacos
+# 2. 启动 Nacos
 # ============================================================
 echo "🚀 启动 $CONTAINER_NAME ($NACOS_IMAGE)"
-echo "   日志目录:    $LOG_DIR"
 echo "   openGauss:   $NACOS_OPENGauss_HOST:$NACOS_OPENGauss_PORT/nacos_config"
 
 docker run -d --name "$CONTAINER_NAME" \
     -v /etc/localtime:/etc/localtime \
-    -v "$LOG_DIR":/home/nacos/logs \
     -v "$PLUGINS_DIR":/home/nacos/plugins:ro \
     -v "$APP_PROPS":/home/nacos/conf/application.properties:ro \
     -e MODE=standalone \
@@ -109,7 +101,7 @@ docker run -d --name "$CONTAINER_NAME" \
     "$NACOS_IMAGE"
 
 # ============================================================
-# 4. 等待 Nacos 就绪
+# 3. 等待 Nacos 就绪
 # ============================================================
 echo "⏳ 等待 Nacos 启动..."
 NACOS_URL="http://127.0.0.1:${NACOS_SERVER_PORT}"
@@ -131,7 +123,7 @@ if [[ "$READY" -ne 1 ]]; then
 fi
 
 # ============================================================
-# 5. 验证 server/state 端点 (这是修复目标, 必须 < 2s)
+# 4. 验证 server/state 端点 (这是修复目标, 必须 < 2s)
 # ============================================================
 echo "🔍 验证 server/state 端点..."
 START=$(date +%s%3N)
@@ -151,7 +143,7 @@ if [[ "$HTTP_CODE" == "000" ]]; then
 fi
 
 # ============================================================
-# 6. 输出访问信息
+# 5. 输出访问信息
 # ============================================================
 WSL_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [[ -z "$WSL_IP" ]] && WSL_IP="127.0.0.1"
@@ -170,7 +162,7 @@ echo ""
 echo "后端 (openGauss):"
 echo "  容器:       $NACOS_OPENGauss_HOST:$NACOS_OPENGauss_PORT/nacos_config"
 echo "  库/表数:   1 库 / 12 表"
-echo "  日志:       $LOG_DIR"
+echo "  日志:       容器内 /home/nacos/logs（docker exec $CONTAINER_NAME ls /home/nacos/logs）"
 echo ""
 echo "API 探活:"
 echo "  健康检查:   curl -sS http://127.0.0.1:${NACOS_SERVER_PORT}/nacos/actuator/health"
