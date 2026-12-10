@@ -207,6 +207,7 @@ template: topic-note-v1
 - 命名：用工具名或主题词（`dnsserver`、`2026-11-16-preprod-deploy`），不用泛词；同名冲突加前缀。
 - 每个资产目录一份 `README.md`：用途 / 文件清单 / 关联文档 / 安装与启动 / 限制。资产 README **不是记忆文档**：不写 frontmatter、不登记 `TOPICS.md`、不进 `memory-lint` 扫描。
 - 关联：文档正文用相对路径链接资产 README（`memory/`、`tracking/` 下写 `../assets/<资产名>/README.md`）；`MEMORY.md` 的 `## Assets` 只列资产 README，不列单个文件。
+- 证据优先：有现场/运行态结论的文档，应先把截图、命令输出、哈希或日志片段作为证据；图片复制到资产目录并在正文嵌入，临时路径/外链只作来源，不作唯一证据。
 - 生命周期：资产不随文档归档而移动；文档进 `archive/tracking/` 时资产留在 `.opencode/assets/`，文档内链接改为 `../../assets/<资产名>/`。资产废弃由用户确认后 `mv` 到 `/tmp`（禁止 `rm`）。
 - Git：按项目 Git 规则追踪；二进制入库需用户拍板。
 

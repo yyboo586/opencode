@@ -117,6 +117,9 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 - [ ] 包内 README/CONFIG/CHANGELOG 已有的事实没有重复？
 - [ ] 改口没有被抹平，旧说法可追溯？
 - [ ] 没有原始对话/命令流水/凭据？
+- [ ] 现场/运行态结论是否附证据（截图/命令/哈希/日志片段）？
+- [ ] 图片是否已复制到 `.opencode/assets/<主题>/` 并用相对路径嵌入？
+- [ ] 是否避免微信临时路径、绝对路径或外链作为唯一证据？
 - [ ] frontmatter、MEMORY/TOPICS、memory-lint 都过？
 - [ ] 文档名描述现象，不描述根因？
 - [ ] 目标路径/类型经用户确认？

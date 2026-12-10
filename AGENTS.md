@@ -111,6 +111,14 @@
 - **版本控制**
    - 禁止自动 `git commit`, 禁止 `git push` / `git stash` 操作，除非得到用户显式同意。
 
+### Git 发版（个人偏好）
+
+- **默认 FF-first**：`git merge --ff-only <开发线>`；禁止 `--no-ff`，master 不产生 merge 节点。
+- **FF 不可用**（master 有开发线没有的提交）→ 停下说明；只有用户明确授权才 `git rebase master <开发线>`（会重写开发线，需 force push，共享分支慎用）。
+- **tag**：annotated `v<version>`，打在 FF tip；tag 打了不移动，发现问题追加 patch 版本。
+- **push**：默认禁止；用户明确授权后按显式 refspec 推送（上游名不同时写 `本地:远端`）。
+- **优先级**：仓库级 `git-release` skill 明确写了其他合并策略的，以仓库级为准。
+
 ### 命令超时（强约定）
 
 > 任何 shell / 脚本 / 外部命令都必须有上限；超时是控制点，不是失败。
