@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "issues": [
+    "doc_frontmatter|.opencode/memory/rbEdgeServer/rblog模块设计缺陷分析.md|.opencode/memory/rbEdgeServer/rblog模块设计缺陷分析.md",
+    "doc_frontmatter|.opencode/memory/rbEdgeServer/run-local.md|.opencode/memory/rbEdgeServer/run-local.md",
+    "doc_frontmatter|.opencode/memory/rbIotDataserver/local-run.md|.opencode/memory/rbIotDataserver/local-run.md",
+    "doc_frontmatter|.opencode/memory/rbIotDataserver/test-env-mongo.md|.opencode/memory/rbIotDataserver/test-env-mongo.md",
+    "doc_frontmatter|.opencode/memory/rbiotserver/MQTT消息处理逻辑.md|.opencode/memory/rbiotserver/MQTT消息处理逻辑.md",
+    "doc_frontmatter|.opencode/memory/rbiotserver/mqtt-hook处理链路.md|.opencode/memory/rbiotserver/mqtt-hook处理链路.md",
+    "doc_frontmatter|.opencode/memory/rbiotserver/run-local.md|.opencode/memory/rbiotserver/run-local.md",
+    "doc_frontmatter|.opencode/memory/rbiotserver/存储机制与collection业务.md|.opencode/memory/rbiotserver/存储机制与collection业务.md",
+    "doc_frontmatter|.opencode/memory/rbiotserver/架构与消息流.md|.opencode/memory/rbiotserver/架构与消息流.md",
+    "doc_frontmatter|.opencode/memory/rbruleserver/run-local.md|.opencode/memory/rbruleserver/run-local.md"
+  ]
+}

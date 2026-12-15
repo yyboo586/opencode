@@ -1,0 +1,14 @@
+# 依赖与本地依赖清单（运行时安装，不入库）
+node_modules/
+package.json
+package-lock.json
+bun.lock
+
+# relay：机器本地 bootstrap，不入库（内容见全局仓 workspaces/platform/README.md）
+opencode.json
+
+# assets 里的 mock 编译产物（由 main.go 重建）
+assets/gw-mqtt-test/gw-mqtt-test
+
+# 记忆层自 2026-12-14 起随本仓 Git 追踪：
+# MEMORY.md / TOPICS.md / memory/ / tracking/ / archive/ / assets/ / commands/ / memory-lint-baseline.json

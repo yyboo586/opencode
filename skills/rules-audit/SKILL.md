@@ -18,7 +18,7 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 范围（只扫这些路径，不在 9p 工作区根全树 find）：
 
 - 全局：`~/.config/opencode/AGENTS.md` + `skills/*/SKILL.md` + `docs/*.md`（人读说明，只做规则归属对照，不计常驻）
-- 工作区：`<workspace>/AGENTS.md` + `README.md`（事实源）
+- 工作区：`~/.config/opencode/workspaces/AGENTS.md` + `README.md`（事实源；工作区根 `.opencode/opencode.json` 是 relay）
 - 项目：各仓 `AGENTS.md` / `CLAUDE.md` + 仓内 `.opencode/skills/`
 
 每个文件记：行数、字符数、估算 token。口径：
@@ -83,7 +83,7 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
   - 同源副本：全局为唯一源，项目副本删除或同步；本仓特化必须在文件头写明差异。
   - 无全局源的跨项目副本（如 `anti-fake-test`）：考虑提升为全局 skill，或明确各仓为何不同。
   - 边界重叠（DB 引擎 / 环境启动 / 评审原则）：保留分工，启动类命令单源到 `test-env`。
-- **规则归属检查**：对每个机制型 skill，列它的规则段落，和 `docs/`、工作区 `README.md`、仓 `AGENTS.md` 对照；区分规则源 / 参数事实 / 仓级差异 / 教程 / 执行层。
+- **规则归属检查**：对每个机制型 skill，列它的规则段落，和 `docs/`、工作区文档 `README.md`、仓 `AGENTS.md` 对照；区分规则源 / 参数事实 / 仓级差异 / 教程 / 执行层。
 - 重点看“同一规则换一种说法”：标题和触发词不同，grep 抓不到；必须读规则段落。
 - 报告：SAME / DIFF / 无全局源 三类，不直接改。
 

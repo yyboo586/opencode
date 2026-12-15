@@ -1,0 +1,107 @@
+# 工作区行为规则（platform）
+
+> 目录职责见同目录 `README.md`（唯一真相源）；本文件只写行为规则，不重复目录表。
+> 全局规则见 `~/.config/opencode/AGENTS.md`；本文件是工作区级规则，仓库级规则见各仓 `AGENTS.md`。
+> 位置：本文件与 `README.md` 在全局配置仓 `~/.config/opencode/workspaces/`（2026-12-14 从工作区根迁入）；由 `<工作区根>/.opencode/opencode.json` 的 `instructions` 注入。
+
+## 规则层级与加载
+
+- 本文件是工作区级规则，适用于工作区内所有仓库；仓库 `AGENTS.md` 更具体，优先于本文件。
+- 本文件由 relay 自动注入，工作区内任意子目录起会话都生效；若未见本文件内容，先读 `<工作区根>/.opencode/opencode.json`，再显式加载本文件。
+- 从工作区根启动时，OpenCode 已加载全局 + 本文件；进仓前先 `read <repo>/AGENTS.md`，不靠工具探索触发懒加载。
+- 仓库 `AGENTS.md` 修改后开新会话，避免旧指令残留。
+
+## 记忆入口
+
+- 记忆根、索引、例外仓库的事实见 `README.md`「记忆层」；工作区记忆根 = `~/.config/opencode/workspaces/.opencode/`（2026-12-15 迁入，随全局仓 Git）。本文件只写加载顺序。
+- 每次会话先读记忆根 `MEMORY.md`（当前 `~/.config/opencode/workspaces/.opencode/MEMORY.md`）；主题定位读 `TOPICS.md`；涉及仓库时按 README 分组，Deployment/Practice 读本仓索引。
+- 写 / 改 / 归档 / 移动前加载 `memory` skill；分层、路由、模板以该 skill 为准。
+- 工作区 `.opencode/` 只保留 relay（`opencode.json`）、`commands/`、依赖；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`memory/`、`archive/`、`MEMORY.md`、`TOPICS.md`）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
+
+## 写入路由
+
+| 内容 | 放哪里 |
+|------|--------|
+| 代码、配置源文件、可编辑工程 | 对应仓库；不放 `z_archive/` |
+| 跨服务黑盒测试 | `z_pytest/<服务>/` |
+| 单仓测试 | 对应仓库的测试目录 |
+| 记忆（事实 / 任务 / 主题） | 按全局 `memory` skill：单仓 `memory/<repo>/`（服务仓项目 `.opencode/` 不再有记忆层），跨仓 / 代码域 `.opencode/`，部署域 `Deployment/.opencode/`（例外） |
+| 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs / source） |
+| 图表产物、现场证据 | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README |
+| 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |
+| 刷机 / 固件 | `z_刷机/`；不放 `Deployment/` 或 `z_archive/packages/` |
+| 临时文件、脚本、日志 | `/tmp/opencode/`；不散落在工作区根或仓库根 |
+
+## 目录边界
+
+- `z_archive/` 只放非代码资产；需要继续编辑的工程不要放进去。
+- 记忆根 `archive/`（全局仓 `workspaces/.opencode/archive/`）只放记忆文档归档；不要与根 `z_archive/` 混用。
+- `z_archive/envs/` 是历史快照，脚本不保证可运行；恢复前先修路径。
+- `z_archive/packages/` 只增不改；同一版本不覆盖，新增用日期/后缀区分。
+- 根目录不新建 `artifacts/`、`backup/`、`local/`、`output/` 等平行目录；非主仓/资产目录统一 `z_` 前缀（`z_rb/`、`z_archive/`、`z_pytest/`、`z_刷机/`）。
+
+## 代码搜索
+
+> `/mnt/d` 是 9p 机械盘，全树搜索会打满磁盘；本节优先于全局「工具选型」。
+
+- 从工作区根启动时，先按全局「跨仓库引用约定」定位仓库并 `cd`；搜索路径只能是具体仓库/子目录，禁止 `.`、工作区根绝对路径、`..`。grep/glob 工具必须带 `path`。
+- 仓内优先 `git grep -n '<pattern>'`；非 git 或未跟踪文件用 grep 工具（带 `path`）或 `rg`（带路径+排除）；shell `grep -r` 不作为入口。
+- 禁止 `rg --hidden`；禁止在工作区根跑 `rg`/`grep -r`/`find`；跨仓搜索先说明范围，无法确定仓库时逐仓 `git grep`。
+- `rg`/`grep` 必须排除：`.git`、`node_modules`、`vendor`、`.venv`、`bin`、`dist`、`cache`、`logs`、`z_刷机`、`z_archive`、`local`、`cmd/replay/data`、`*.iso`、`*.img`、`*.tar*`、`*.jsonl`。
+- 单次搜索 >60s 无结果先停并缩小范围；单次命令时限不替代全局「工具预算」。
+
+## 本地运行（AI 执行）
+
+- 起服务前先读记忆根 `memory/<repo>/run-local.md`（全局仓 `workspaces/.opencode/memory/<repo>/run-local.md`；唯一 runbook：入口/依赖/端口/成功判据/已知坑）；不存在时先问，不裸跑。
+- 按 runbook 入口执行；已 Docker 化的仓用 `bash scripts/run-local.sh`，不退回 `go run`/裸二进制常驻。
+- 依赖环境用 `test-env` skill 起停，不另写编排。
+- 运行产物落 runbook 指定的仓外目录；未写明时先问，不落仓库根。
+- 启动后按「成功判据」实测，再回报入口命令与验证结果。
+
+## 工程约束
+
+> 工作区级约束；服务仓的启动顺序、DDL、超时细节见各仓 AGENTS 与 runbook，仓库级更具体、优先。
+
+### 配置单源
+
+**定义**：一个值只有一个权威来源；其他位置都是派生或渲染结果，不允许手改。
+
+- 配置项、版本号、超时常量、DDL、字符集/排序规则，各自只能有一个真相源。
+- 派生配置由渲染生成，不把生成物再手改。
+- 文档写明"唯一真源在哪"；部署包不能藏第二份默认值。
+- 环境差异用显式变量或渲染表达，不靠"本地改一份"。
+- 改配置走同一入口，改完校验渲染结果。
+- 自检：同一个 key 全仓 grep 是否多处定义？改一个值要改几个地方（>1 就是双源）？
+
+### 启动 fail-fast
+
+**定义**：关键依赖缺失、非法、结构不匹配时，启动必须失败；不允许带病运行、静默降级、读缓存兜底。
+
+- 必填配置缺失或非法 → 返回 error，`main` 退出，错误写清缺什么、怎么修。
+- 不在启动路径做重活（大表 DDL、全量迁移）；DDL 与启动解耦，单步独立预算。
+- 结构不匹配只读预检查 + fail-fast，不自动 ALTER；错误内联可执行的手工 SQL。
+- 不允许"Nacos 不可用就读本地 cache/明文配置"的兜底。
+- 健康检查要探真实依赖，固定返回 pong 不算。
+- 自检：删一个必填配置，服务是否起不来且报错可操作？启动路径有没有全表扫描、建索引、数据迁移？
+
+### 数据库时间约定
+
+- **时间列一律 `BIGINT` epoch ms（UTC 毫秒）**，禁止 `timestamptz` / `timestamp` / `DATETIME` 列。
+- **禁止 SQL 侧时间函数**：`now()` / `current_date` / `current_timestamp` / `date_trunc` / `to_timestamp`。时间在应用侧计算后以 int64 入参。
+- 例外：一次性迁移脚本读取历史 DATETIME 列时，必须显式锁定会话时区（如 `SET SESSION time_zone='+00:00'`）并在脚本内注明。
+
+## 仓库搬迁 checklist
+
+移动/重命名仓库后，同一次操作内更新：
+
+1. `README.md` 仓库表。
+2. 工作区记忆根 `MEMORY.md`（全局仓 `workspaces/.opencode/MEMORY.md`）对应分组（Deployment/Practice 例外读本仓）。
+3. 各仓 `go.mod` 的 `replace` 相对路径（含 `rbIotDataserver/cmd/verify` 这类深层子模块）。
+4. 启动/构建脚本里的相对路径（`../<repo>`、`/mnt/d/platform/<repo>`）。
+5. 跨仓文档里的绝对路径（`Practice/`、`Deployment/.opencode/`）；历史归档不改。
+
+## 验证与归档
+
+- 搬完先 `ls <新路径>`，再跑受影响模块的 `go list`/`go build`；现行文档不应再有旧路径（历史归档除外）。
+- 记忆改动后按 `memory` skill 跑 `memory-lint`（工作区根 + Deployment/Practice 各一次）。
+- 根 `z_archive/` 的保留策略以 `README.md` 为准；归档不删除，确需清理 `mv` 到 `/tmp/opencode/`，禁止 `rm`。

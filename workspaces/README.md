@@ -1,0 +1,130 @@
+# platform 工作区
+
+> 本文件是工作区目录职责的**唯一真相源**（2026-11-24 建立）。
+> 行为规则（新内容往哪写、仓库怎么搬）见同目录 `AGENTS.md`；全局 `~/.config/opencode/README.md` 关于工作区只保留工作区根探测与指向本文件的指针（全局配置目录事实仍在该文件）。
+> 位置：本文件与 `AGENTS.md` 在全局配置仓 `~/.config/opencode/workspaces/`（2026-12-14 从工作区根迁入），随全局仓 Git 同步；记忆层在同目录 `.opencode/`（2026-12-15 迁入），工作区根只保留代码、非代码资产与 `.opencode/` 的 relay / 命令 / 依赖。
+
+## 工作区根
+
+- WSL：`/mnt/d/platform`
+- Linux 原生：`~/platform`
+- 工作区文档（本文件 + `AGENTS.md`）：`~/.config/opencode/workspaces/`（全局仓）
+
+## 代码仓库
+
+| 目录 | 职责 | 备注 |
+|------|------|------|
+| `Deployment/` | 部署包与现场交付（物联网服务器 / 边缘服务器安装包、配置、脚本、现场记录）及 Nacos 升级验证工程（`Nacos/`） | 固件制作 / 刷机工具已移到 `z_刷机/` |
+| `Practice/` | 知识库（Go / 网络 / 数据库 / 中间件 / Docker）与 `workbench` 工具 | 未迁仓的记忆存量在本仓 `.opencode/` |
+| `rbEdgeServer/` | 边缘网关 Go 服务 | |
+| `rbiotserver/` | IoT Go 服务 | |
+| `rblogserver/` | 日志 / 链路 Go 服务 | |
+| `rbruleserver/` | 规则引擎 Go 服务 | |
+| `rbIotDataserver/` | IoT 数据服务（gRPC、openGauss） | |
+| `ruibo_bank/` | 银行侧 PHP 应用 | |
+| `z_rb/` | 共享库 / 辅助仓分组（`z_` 前缀使非主仓排序靠后） | 见下表 |
+
+### z_rb/ 下的仓库
+
+| 目录 | 职责 |
+|------|------|
+| `z_rb/rb_log_go/` | 日志上报 / 落盘共享包 |
+| `z_rb/rbstorage/` | 数据库访问模块（openGauss / MySQL 双方言） |
+| `z_rb/tsl/` | TSL 物模型共享包 |
+| `z_rb/visualdevice/` | 可视化设备模型共享包 |
+| `z_rb/rbBypassDataClient/` | 旁路数据客户端 |
+| `z_rb/rbDockerUpgrade/` | Docker 升级服务（DU） |
+| `z_rb/rb-mqtt-server-page/` | MQTT 前端页面 |
+
+## 非代码目录
+
+| 目录 | 职责 | 写入边界 |
+|------|------|----------|
+| `z_archive/` | 工作区唯一的非代码资产库：历史包、产物证据、备份、测试数据、环境快照、归档源码 | 长期保留的非代码资产放这里；结构见下 |
+| `z_刷机/` | 刷机 / 固件制作：ISO、rootfs、firmware、工具、操作手册 | 固件与刷机工具只放这里 |
+| `z_pytest/` | 跨服务黑盒验收测试，按被测服务建子目录，自带 compose 栈 | 测试代码按服务分目录 |
+| `.opencode/` | relay（`opencode.json`）、`commands/`、依赖；记忆层已迁入全局仓 `workspaces/.opencode/` | 记忆目录/索引见下方「记忆层」；行为规则见 `AGENTS.md` 和 `memory` skill |
+| `.opencode/opencode.json` | relay：`instructions` 指向 `~/.config/opencode/workspaces/AGENTS.md`，使工作区内任意目录起会话都加载工作区规则 | 本机 bootstrap，不入库；丢失会导致规则静默不加载，用 `opencode debug config` 自查 |
+| `.playwright-mcp/` | Playwright MCP 运行时日志 | 临时产物，不属于交付物 |
+
+## z_archive/ 结构
+
+| 子目录 | 放什么 | 典型内容 |
+|--------|--------|----------|
+| `z_archive/packages/` | 历史发布包、镜像、厂商交付物 | 成都银行 1.7.1 tar、center/rbiot img、infopublic、rb-common |
+| `z_archive/artifacts/` | 图表产物 + 现场证据（按服务/主题） | archify HTML、diag/field 证据 |
+| `z_archive/backups/` | 数据库 / 应用备份 | workbench-daily PG dump |
+| `z_archive/test-data/` | 测试数据集 | bypass-record、mongo-data |
+| `z_archive/envs/` | 历史环境快照 | `local/`（已失效）、`phpstudy_pro/` |
+| `z_archive/source/` | 归档源码 / 补丁 | rbstorage/rbproxy |
+
+- `z_archive/` 与记忆根 `archive/` 不同：前者放二进制 / 大文件资产，后者只放记忆文档归档。
+- 归档不删除；确需清理时 `mv` 到 `/tmp/opencode/`，禁止 `rm`。
+- `z_archive/artifacts/<服务>/<主题>/` 每个主题保留一份 README（来源、SHA、再生成命令）。
+
+## 记忆层（全局仓 `workspaces/.opencode/`）
+
+> 本段只写事实；行为规则与同步流程见 `memory` skill（§0.1 规则地图）。目录事实供 `memory` / `session-distill` skill 使用。
+> 2026-12-15 起工作区记忆根从 `/mnt/d/platform/.opencode/` 迁入全局仓 `~/.config/opencode/workspaces/.opencode/`，随全局仓 Git；本节路径除特别说明外都相对该记忆根。
+
+### 记忆根
+
+| 根 | 位置 | 索引 | 说明 |
+|----|------|------|------|
+| 工作区 | `~/.config/opencode/workspaces/.opencode/` | `MEMORY.md` / `TOPICS.md` | 跨仓事实 + 各服务仓 `memory/<repo>/` + tracking 总入口；随全局仓 Git |
+| 部署域例外 | `Deployment/.opencode/` | `MEMORY.md` / `TOPICS.md` | 保留 `tracking/`、`archive/`、`memory/`、`assets/`，随 Git 追踪 |
+| 未迁仓例外 | `Practice/.opencode/` | `MEMORY.md` / `TOPICS.md` | 保留项目级 `memory/`、`tracking/`、`archive/`，随 Git 归档 |
+
+### 工作区记忆根
+
+| 条目 | 内容 |
+|------|------|
+| `MEMORY.md` | 统一索引（Memory 含各服务仓 `memory/<repo>/`；Tracking 汇总工作区 / Deployment / Practice 活跃条目） |
+| `TOPICS.md` | 主题索引（服务仓单仓主题 + 跨仓主题；Deployment/Practice 例外见各仓） |
+| `tracking/` | 代码仓与跨仓域的任务 / 探索中主题笔记（平铺；仓库归属看 frontmatter `repo`）；部署域在 `Deployment/.opencode/tracking/` |
+| `archive/tracking/<repo>/` | 上述笔记的终态本体；索引在 `archive/MEMORY-ARCHIVE.md`；部署域归档在 Deployment 仓 |
+| `memory/` | 跨仓事实 + 各服务仓迁入的单仓记忆（`memory/<repo>/`） |
+| `assets/` | 跨仓资产（可选）；单仓资产放各仓 `.opencode/assets/`；结构同项目根 |
+| `memory-lint-baseline.json` | 工作区记忆根的历史欠账基线 |
+| `external-roots.json` | 跨根链接白名单（`/mnt/d/platform`），供 `memory-lint` 校验外链 |
+
+### 工作区 `.opencode/`（非记忆）
+
+- 只保留 `opencode.json`（relay，指向 `AGENTS.md`）、`commands/`（opsx 命令）、`node_modules/` 与 `package*.json`；不再存放记忆文件。
+- 服务仓只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 和运行时产物；`assets/` 可选。记忆目录的位置与例外根见上表，规则见 `memory` skill §1。
+- 已迁仓（2026-11-03；2026-11-24 项目索引与 memory 迁工作区）：`rblogserver` / `rbEdgeServer` / `rbiotserver` / `rbIotDataserver` / `rbruleserver` / `rbstorage` / `rb-mqtt-server-page` / `rb_log_go`。`rbstorage` / `rb_log_go` 在 `z_rb/` 下，`log` 为 `rb_log_go` 的旧名。
+- `Deployment`（2026-11-04）与 `Practice`（未迁仓）按上表保留本仓记忆层；服务仓记忆由工作区 `MEMORY.md` 的 `## Memory — 各仓迁入` 按仓库分组维护。
+
+### 记忆协同机制（事实）
+
+> 行为约束见 `~/.config/opencode/skills/memory/SKILL.md`；此处仅记录归属与 Git 事实。
+
+| 层 | 位置 | 归属 |
+|----|------|------|
+| 索引 `MEMORY.md` | 记忆根 `~/.config/opencode/workspaces/.opencode/`（服务仓唯一入口）+ `Deployment` / `Practice` 本仓 | 工作区 / 项目例外 |
+| 主题索引 `TOPICS.md` | 记忆根（服务仓 + 跨仓）+ `Deployment` / `Practice` 本仓 | 工作区 / 项目例外 |
+| 记忆 `memory/` | 记忆根 `memory/<repo>/`（服务仓单仓 + 跨仓）+ `Deployment` / `Practice` 本仓 | 工作区 / 项目例外 |
+| 关联资产 `assets/` | 工作区/跨仓：记忆根 `assets/<资产名>/`；单仓：`<repo>/.opencode/assets/<资产名>/`（唯一资产根，含归档文档的截图） | 项目 |
+| 任务 / 主题笔记 `tracking/` | 记忆根 `tracking/`（平铺，代码/跨仓域）+ `Deployment/.opencode/tracking/`（部署域） | 工作区 / Deployment |
+| 归档 `archive/` | 记忆根 `archive/tracking/<repo>/` + `Deployment/.opencode/archive/tracking/` | 工作区 / Deployment（终态条目 + 文档本体） |
+
+- 服务仓记忆入口是工作区 `MEMORY.md` 的 `## Memory — 各仓迁入`（按仓库分组）；`Deployment` / `Practice` 仍按 `## 仓库记忆入口` 列本仓 `MEMORY.md` 链接。`## Tracking` 是跨根活跃清单，含 Deployment 与 Practice 存量条目。
+- **Git（2026-12-15 起）**：工作区记忆根随全局仓 `~/.config/opencode` Git 追踪；工作区根 `.opencode/` 只留 relay/命令/依赖。服务仓项目层仍无记忆层（旧 `MEMORY.md` / `TOPICS.md` / `memory/` 忽略规则可保留）。Deployment 的 `tracking/` / `archive/` / `memory/` / `assets/` 随 Deployment 仓追踪；Practice 存量随 Practice 仓追踪。
+- **Practice 是存储策略不是例外**：`storage=git`，记忆层随 Git 归档（2026-08-18 起）；其余仓库维持透明（工作区记忆根例外，见上条）。
+
+### 工具与例外
+
+- `memory-lint` 单一实现：`Practice/workbench/cmd/memory-lint` → 安装到 `~/.config/opencode/bin/memory-lint`；写入门：`~/.config/opencode/plugins/memory-guard.ts`。
+- 校验按记忆根跑：工作区记忆根执行 `memory-lint --repo ~/.config/opencode/workspaces`（目录包含 `.opencode`）；Deployment / Practice 各跑一次；服务仓不单独跑。
+- 跨根链接：记忆根 `.opencode/external-roots.json` 列出允许的出仓根（当前 `/mnt/d/platform`），`memory-lint` 只放行白名单内的绝对/逃逸链接，其余仍报 `absolute_link` / `link_escape`。
+- 全局 `skills/` / `commands/` 是实体目录、所有项目共用；**例外**：`git-commit` 在 7 个存量仓仍有项目级副本（`z_rb/rb_log_go` / `z_rb/tsl` / `z_rb/visualdevice` / `rbEdgeServer` / `rbiotserver` / `rbruleserver` / `z_rb/rb-mqtt-server-page`），改动全局后须同步这 7 份，避免规则漂移。
+
+## 2026-11-24 调整
+
+- `artifacts/`、`backup/` 并入 `z_archive/`：`z_archive/artifacts/`、`z_archive/backups/`。
+- `z_archive/` 顶层发布包移入 `z_archive/packages/`；`local/`、`phpstudy_pro/` 移入 `z_archive/envs/`；`rbstorage/` 移入 `z_archive/source/`。
+- `z_rb/` 收纳共享库与辅助仓：`rb_log_go`、`rbstorage`、`tsl`、`visualdevice`、`rbBypassDataClient`、`rbDockerUpgrade`、`rb-mqtt-server-page`。
+- `刷机/`、`pytest/` 分别更名为 `z_刷机/`、`z_pytest/`；非主仓统一 `z_` 前缀排序靠后。
+- 服务仓（rbEdgeServer / rbiotserver / rblogserver / rbruleserver / rbIotDataserver）的 `memory/` 文档迁入工作区 `.opencode/memory/<repo>/`，项目 `MEMORY.md` / `TOPICS.md` / `memory/` 删除；Deployment / Practice 例外保留本仓记忆层。
+
+> 目录职责变更时，先改本文件，再改 `AGENTS.md` 里的行为规则。

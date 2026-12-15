@@ -1,7 +1,7 @@
 # 文档协作机制（document-collaboration）
 
 > 本文是教程，不是规则源；规则以 `../skills/memory/SKILL.md` 为准。本文只保留背景、例子、FAQ。
-> 目录与 Git 事实见 `<工作区根>/README.md` 的「记忆层」。
+> 目录与 Git 事实见工作区文档 `README.md` 的「记忆层」（`~/.config/opencode/workspaces/<工作区名>/`）。
 > 2026-11-04 定稿；2026-12-02 去重：规则表改为指向 skill，保留教程内容。
 
 ## 1. 解决什么问题
@@ -35,7 +35,7 @@ flowchart LR
 
 例子：
 
-- 部署、现场故障、部署包 → 工作区 README 指定的部署根。
+- 部署、现场故障、部署包 → 工作区文档 README 指定的部署根。
 - 某服务代码 / 接口 → 工作区 `memory/<repo>/`。
 - 多仓共享规范 → 工作区 `memory/`。
 
@@ -137,7 +137,7 @@ flowchart TD
 ## 10. 当前状态与下一步
 
 - 已完成：机制、模板、lint、插件、入口文档、`session` skill 的 distill 模式。
-- 迁移状态：见 `<工作区根>/README.md` 的「记忆层」；各记忆根 `TOPICS.md` 按需创建。
+- 迁移状态：见工作区文档 `README.md` 的「记忆层」；各记忆根 `TOPICS.md` 按需创建。
 - 继续跟踪：工作区 active/blocked/note，不强行迁移。
 - 存量 `design / analysis / debug / reference` 文档不再批量改写；后续按“一篇一篇、用户确认”处理。
 

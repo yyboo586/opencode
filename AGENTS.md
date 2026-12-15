@@ -1,7 +1,7 @@
 # OpenCode 全局 AI 协作规则（用户级 ~/.config/opencode/AGENTS.md）
 
 本文件位于 `~/.config/opencode/AGENTS.md`，对所有项目生效。
-仓库级规则以 `<cwd>/AGENTS.md` 为准，工作区级规则以 `<工作区根>/AGENTS.md` 为准；冲突时以更具体的为准。
+仓库级规则以 `<cwd>/AGENTS.md` 为准，工作区级规则以工作区文档 `AGENTS.md` 为准；冲突时以更具体的为准。
 
 > 目录结构、工作区布局、资源位置等**事实**见同目录 `README.md`。
 > 规则按主题分组：§1 协作基线 / §2 沟通与表达 / §3 工程实践 / §4 工具与操作。一条规则管的是哪个对象，就落在对应主题下；强度用标记区分（强约定 / 一般约定），不用章节区分。
@@ -12,18 +12,20 @@
 
 ### 工作区契约（强约定）
 
-本文件由 harness 注入，跨机器共享；不写具体路径/仓库名，事实由工作区 README / AGENTS 提供。
+本文件由 harness 注入，跨机器共享；不写具体路径/仓库名，事实由工作区文档提供。
 
-- **工作区根**：按 `~/.config/opencode/README.md` 的探测规则确定。
-- **加载顺序**：先读 `<工作区根>/README.md` 和 `<工作区根>/AGENTS.md`；cwd 不在工作区根时叠加 `<cwd>/AGENTS.md`；workspace 以下的仓库 `AGENTS.md` 懒加载，进仓动手前先显式读。
+- **工作区根**：代码与资产目录，按 `~/.config/opencode/README.md` 的探测规则确定。
+- **工作区文档**：`~/.config/opencode/workspaces/`（git 追踪；`README.md` 是目录/记忆事实的唯一真相源，`AGENTS.md` 是工作区规则；`.opencode/` 是工作区记忆根）。
+- **规则注入**：工作区规则由 `<工作区根>/.opencode/opencode.json` 的 `instructions` 自动加载；未见工作区规则时先读该 relay 再显式加载，不要跳过。
+- **加载顺序**：全局 → 工作区规则（relay 注入）→ `<cwd>/AGENTS.md`；workspace 以下的仓库 `AGENTS.md` 懒加载，进仓动手前先显式读。
 - **优先级**：仓库级 > 工作区级 > 全局；OpenCode 合并而非覆盖，这条是行为约定。
-- **工作区 AGENTS 负责**：本机根、目录边界、记忆入口、本地运行、工程约束、搜索排除；目录事实以工作区 README 为准。
+- **工作区文档 AGENTS 负责**：本机根、目录边界、记忆入口、本地运行、工程约束、搜索排除；目录事实以工作区文档 README 为准。
 - **兜底**：未指定时按本文件；不猜路径，不全盘搜索。
 
 ### 记忆（强约定）
 
-- 入口、分层、路由、模板以工作区 AGENTS.md 和 `memory` skill 为准；记忆根、例外仓库、索引与工具路径见工作区 README「记忆层」。
-- 写 / 改 / 归档 / 移动记忆前加载 `memory` skill；只读检索按索引直接读。项目记忆永不进入全局配置仓库。
+- 入口、分层、路由、模板以工作区文档 `AGENTS.md` 和 `memory` skill 为准；记忆根、例外仓库、索引与工具路径见工作区文档 README「记忆层」。
+- 写 / 改 / 归档 / 移动记忆前加载 `memory` skill；只读检索按索引直接读。服务仓项目记忆不进入全局配置仓库；工作区记忆根例外（`workspaces/.opencode/`，随全局仓 Git）。
 - **tracking**：新建/更新统一走 `memory` skill 的 `references/tracking-retro.md`；默认当天相关会话，可指定最近 N 天或 `ses_...`；写前确认路径/类型，不自动 commit。
 
 ### 决策与推进（选择与授权，强约定）
@@ -40,6 +42,7 @@
 - 明确授权（「你定/按推荐来」）执行前复述代选项；推荐只标「建议」+ 理由，不等于已选。
 - 技术判断按「不猜」标证据等级；推断/未知先取证，不进入决策。
 - 回复不是选项（贴日志/反问/新证据）按未决策处理：先分析、更新该项、再问；不改代码。
+- **现场只读阶段不提问**：给用户复制执行的只读检查（巡检 / 采集 / 校验）不升格为决策项，直接给命令 + 块前一行写明假设与分支；只有改服务、破坏性动作、身份不匹配才提问。
 
 **批量与逐项**
 - >3 个决策项：先给索引+推荐摘要，问「批量按推荐 / 逐项」。
@@ -99,15 +102,18 @@
 > 价值观：简单、显式、单源、快速失败；没证据不猜，不提前抽象。
 
 - 写 / 改 / 重构代码前加载 `engineering-practices`；**部署 / 运维 shell 脚本也算代码**；细则以该 skill 为唯一真相源。
-- 配置单源 / 启动 fail-fast / 数据库时间见工作区 AGENTS「工程约束」。
+- 配置单源 / 启动 fail-fast / 数据库时间见工作区文档 AGENTS「工程约束」。
 - 测试走 `tdd`；代码审核走 `code-review`；细则以对应 skill 为唯一真相源。
+- **脚本执行时间**：**落盘脚本**（`sh/*.sh`、补丁脚本、kit 脚本）必须在开头输出 START（`date`），结尾输出 END（`date`）与耗时秒数；失败退出也要输出（优先 `trap ... EXIT`），且不改变脚本退出码。示例：`START_TS=$(date '+%F %T'); START_EPOCH=$(date +%s); echo "START=$START_TS"` → `END_TS=$(date '+%F %T'); echo "END=$END_TS ELAPSED=$((END_EPOCH-START_EPOCH))s"`。
+  - 临时命令块（给用户粘贴的一次性块）只在长操作（备份 / 切换 / 验收 / 观察）加起止时间；短只读块不加。
 
 ## 4. 工具与操作
 
 ### 操作红线（强约定）
 
 - **破坏性操作**
-   - 禁止 `rm` / `DROP` 等任何删除操作, 用 `mv` 代替, 将要删除的文件移动至 `/tmp/` 目录内。
+   - 本地仓库 / 工作区文件：禁止 `rm` / `DROP` 等任何删除操作，用 `mv` 代替，将要删除的文件移动至 `/tmp/` 目录内。
+   - 现场容器 / 镜像 / 数据：不适用 `mv`；必须用户点名授权 + 先归档证据（`docker inspect` / `docker logs` / `docker diff`）+ `docker rm` 不带 `-f`；镜像仍不删。
 - **版本控制**
    - 禁止自动 `git commit`, 禁止 `git push` / `git stash` 操作，除非得到用户显式同意。
 
@@ -129,6 +135,8 @@
 - **防交互卡死**：可能等输入的命令必须非交互（`</dev/null`、`-y/--yes`、`BatchMode=yes`、SQL 用 `-e` 或脚本、git 用 `GIT_TERMINAL_PROMPT=0`）；`timeout` 只兜底，不能替代非交互参数。
 - **超时单独报告**：退出码 124 与业务失败分开；报告"超时 + 时长 + 已产生输出"，不把超时当成功，不盲目重跑。
 - **长任务 / 给用户的命令**：>2 分钟用后台 / 轮询；给用户复制的命令同样带 `timeout`。
+- **不套 timeout 的例外**：shell 内建（`command` / `cd` / `[ ]` 等）与纯管道不套 `timeout`（`timeout 5 command -v` 会报错）。
+- **已有脚本按手册 timeout**：kit / 补丁脚本按手册或脚本头给的 timeout 执行，不自行改小（如 Nacos 升级 `03-upgrade.sh --execute` 必须 900s，改成 60s 会中途截断）。
 
 ### 现场命令与分段执行（强约定）
 
@@ -138,6 +146,7 @@
 - **自包含、可整块复制**：不写"见上一条 / 其余不变"；改后重发整块。
 - **分段交付**：一次一段，改服务的阶段单独一段；每段末尾给成功标记（`STAGE_OK` 等），失败即停。
 - 细则（`docker exec -i` 的 stdin、参数分两步、原子操作不拆、阶段图、超时）见 `field-ops` skill。
+- **禁止注销会话**：命令块在交互登录 shell 里执行，**不得用 `exit` / `set -e` 终止会话**；「失败即停」= 停止给下一段，失败用 `*_FAIL` 标记打出来，由用户决定是否继续。
 
 ### 工具预算与检查点（一般约定）
 
@@ -175,3 +184,11 @@
 - **重复命令**：同一命令重复 >2 次改成循环/模板（如 poll-until），不手工重跑。
 - **保留 shell**：git、构建/测试/lint、docker/compose、DB CLI、服务启停、多步管道、容器/远程命令。
 - **shell 工作目录**：优先用 `workdir` 参数；不要每条命令重复 `cd /mnt/d/platform/<repo>`。远程/容器内命令仍按 `field-ops` 的分段规则。
+
+### 子 agent 并行（强约定）
+
+> 触发：主 agent 需要派发/管理子 agent（文档写入、双审、批量只读检索）。
+
+- 机制（模型池/选择弹框、会话复用/轮换、40K/50K 上下文预算、任务状态、监控/兜底、并发与校验时机）以 `subagent-orchestration` skill 为准；文档写入用 `doc-write` profile，双审用 `review` profile。
+- 只读检索用 `explore`；审核用 `reviewer-a/b`（`code-review` skill）；文档写入用 `general`。
+- 派发前先加载 `subagent-orchestration` skill；业务规则在调用方 skill（`code-review` / `site-records` 等）。

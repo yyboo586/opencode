@@ -1,0 +1,323 @@
+---
+title: Visualdevice 锁对象复制缺陷
+type: note
+topic: visualdevice-lock-copy
+date: 2026-11-05
+updated: 2026-11-05
+repo: rbiotserver
+related_repos: [visualdevice, rbEdgeServer]
+summary: 1 处活锁复制，4 处零值锁复制；含 vd 文件分析
+template: note-v1
+tags: [bug]
+---
+
+# Visualdevice 锁对象复制缺陷
+
+> 2026-11-05 登记。用户要求只记缺陷，不修复；本文保留证据与危害说明，供后续触发时复用。
+> 2026-11-05 转为时间线笔记（note-v1），未完成，保留在 tracking。
+
+## 时间线
+
+### 2026-11-05 10:38 — 背景、go vet 证据与风险分级
+
+#### 目标
+
+记录 `visualdevice/data.Visualdevice` 内嵌 `sync.RWMutex` 被值复制的问题：
+
+- 哪些位置复制了锁；
+- 哪些是“活锁复制”（真正违反 Go 约定）；
+- 哪些只是零值锁复制（`go vet` 报警但当前运行风险低）；
+- 与 `rulego.send ruleserver` 慢链的关系（结论：独立问题，不是 edge 慢链根因）。
+
+#### 排查路径
+
+##### 1. `go vet` 证据
+
+```bash
+cd /mnt/d/platform/rbiotserver
+go vet ./... 2>&1 | grep 'copies lock'
+```
+
+```text
+api/device/device_tsl.go:94:9: range var vsItem copies lock: ...Visualdevice contains sync.RWMutex
+api/device/device_tsl.go:251:27: call of append copies lock value: ...Visualdevice contains sync.RWMutex
+visual/onlinestatus.go:63:24: call of json.Marshal copies lock value: ...Visualdevice contains sync.RWMutex
+visual/onlinestatus.go:74:23: call of json.Marshal copies lock value: ...Visualdevice contains sync.RWMutex
+visual/query.go:74:28: call of append copies lock value: ...Visualdevice contains sync.RWMutex
+```
+
+`rbEdgeServer` 只有测试代码一条：
+
+```text
+visualdevice/visualdevice_test.go:300:44: literal copies lock value from dto: ...Visualdevice contains sync.RWMutex
+```
+
+##### 2. 代码位置与风险分级
+
+| 位置 | 代码 | 分类 | 说明 |
+|---|---|---|---|
+| `rbiotserver/visual/query.go:74` | `result = append(result, *visualdevice)`（`RLock` 内） | **活锁复制** | 复制缓存中已使用的 `RWMutex`；返回值随后被 `json.Marshal`；属于真实违规 |
+| `rbiotserver/api/device/device_tsl.go:94` | `for _, vsItem := range vsList2`，`vsList2` 是 `[]vData.Visualdevice` | 零值锁复制 | 元素由 `getVisualdeviceFromDb` 新建，锁未使用 |
+| `rbiotserver/api/device/device_tsl.go:251` | `result = append(result, tmpVD)` | 零值锁复制 | `tmpVD` 是新建对象，锁未使用 |
+| `rbiotserver/visual/onlinestatus.go:63,74` | `json.Marshal(tmpVD)` | 零值锁复制 | 改 `json.Marshal(&tmpVD)` 即可消除；当前无运行危害 |
+| `rbEdgeServer/visualdevice/visualdevice_test.go:300` | `updateVisualdevice([]vData.Visualdevice{dto})` | 零值锁复制 | 测试专用，锁未使用 |
+
+##### 3. 类型设计背景
+
+`visualdevice/data.Visualdevice` 第一个字段是导出的 `Lock sync.RWMutex`：
+
+```go
+type Visualdevice struct {
+    Lock sync.RWMutex
+    // ...
+}
+```
+
+- `json.Marshal(vDevice)` 会把 `Lock` 序列化成 `"Lock":{}`，现有 `vd/dev001` 文件里可见。
+- `DeepCopy()` 刻意不复制 `Lock`，只复制业务字段；这是正确的。
+- 但任何 `Visualdevice` 值拷贝都会连带复制锁；当前靠“只在新对象上拷贝”的约定避免事故，属于脆弱设计。
+
+### 2026-11-05 10:46 — 决策：只登记，不修复
+
+#### 决策台账
+
+##### D1 只登记缺陷，不修复（2026-11-05，采纳）
+
+依据：用户明确要求“等级为缺陷就可以，不需要修复”；当前优先处理 edge 慢链取证。
+被否：
+
+- 立即改 `QueryVisualdevice` 返回指针/ DTO；
+- 立即重构 `Visualdevice` 的 `Lock` 字段。
+
+失效条件（任一出现时复查）：
+
+- `go vet` 进入 CI 门禁并阻断构建；
+- 出现 `sync: Unlock of unlocked mutex` / `RWMutex` 相关 panic；
+- race detector 命中 `Visualdevice` 锁字段；
+- 需要把 `QueryVisualdevice` 的返回值用于加锁或并发写。
+
+#### 验收标准
+
+- [x] `go vet` 证据与代码行号记录完整。
+- [x] 风险分级明确：活锁复制 vs 零值锁复制。
+- [x] 与 edge 慢链的关系写清，避免误归因。
+- [x] 用户拍板暂不修复，记录决策与复查触发条件。
+
+### 2026-11-05 10:49 — 代码逻辑：安全路径与活锁复制
+
+#### 代码逻辑
+
+```mermaid
+flowchart TD
+  subgraph CACHE["缓存层：只存指针"]
+    M[("visualDeviceCacheMap<br/>sync.Map")]
+    V["*vData.Visualdevice<br/>Lock 已使用"]
+    M -->|"Load / Store"| V
+  end
+
+  subgraph SAFE["安全读取：只复制业务字段"]
+    V -->|"RLock + GetVisualdeviceDto"| DTO["GetVisualDevicesDto<br/>→ []VisualdeviceDto"]
+    V -->|"返回指针"| PTR["GetVisualDevices<br/>→ []*Visualdevice"]
+    V -->|"显式跳过 Lock"| CP["DeepCopy<br/>→ 新对象（新锁）"]
+  end
+
+  subgraph BAD["活锁复制：真实违规"]
+    V -->|"RLock"| Q["QueryVisualdevice"]
+    Q -->|"append(result, *visualdevice)"| APP["[]Visualdevice<br/>复制已使用 RWMutex"]
+    APP -->|"json.Marshal(vd)"| IMPL["QueryVisualdeviceImpl<br/>HTTP 响应含 Lock:{}"]
+  end
+
+  subgraph ZERO["零值锁复制：vet 警告，当前低风险"]
+    DB["getVisualdeviceFromDb<br/>新建 tmpVD"] -->|"append"| SL["[]Visualdevice<br/>零值锁"]
+    SL -->|"range vsList2"| QTSL["queryDeviceTsl<br/>零值锁复制"]
+    NEW["NewVisualDevice2<br/>新建 tmpVD"] -->|"json.Marshal(tmpVD)"| JM["零值锁复制"]
+  end
+
+  subgraph DISK["JSON 边界"]
+    UPD["UpdateVisualDeviceData<br/>Lock → json.Marshal → writeVisualdevice"] -->|"写 vd 文件"| FILE["vd 文件<br/>Lock:{}"]
+    FILE -->|"loadVdtoFromFile<br/>Unmarshal 到零值 tmpVD"| M
+  end
+```
+
+### 2026-11-05 11:55 — 业务链路时序
+
+#### 请求链路（时序）
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant E as rbEdgeServer<br/>newVisualDevice
+  participant R as rbEdgeServer<br/>getRemoteVisualdevice
+  participant H as rbiotserver<br/>queryVisualdevice
+  participant I as QueryVisualdeviceImpl
+  participant Q as visual.QueryVisualdevice
+  participant C as visualDeviceCacheMap
+  participant V as Visualdevice 对象
+  participant J as json.Marshal
+
+  E->>R: 本地 vd 缺失 / 定期刷新
+  R->>H: POST /api/query/visualdevice ["dev001"]
+  H->>I: 转发
+  I->>Q: deviceNames
+  Q->>C: Load("dev001")
+  C-->>Q: *Visualdevice
+  Q->>V: RLock()
+  Q->>Q: append(result, *visualdevice)
+  Note over Q: 复制整个 Visualdevice，包括已使用的 RWMutex
+  Q->>V: RUnlock()
+  Q-->>I: []Visualdevice（含 Lock 副本）
+  I->>J: json.Marshal(vd)
+  J-->>R: JSON（Tsl / LastDataMap / Lock:{}）
+  R->>E: Unmarshal 到 []Visualdevice
+  E->>E: 写 vd 文件 / 更新本地缓存
+```
+
+链路说明：
+
+1. edge 的 `newVisualDevice` 发现本地 `vd` 文件缺失，调用 `getRemoteVisualdevice`。
+2. `getRemoteVisualdevice` 向中央 `POST /api/query/visualdevice`，请求体是设备名数组。
+3. 中央 `queryVisualdevice` 转发到 `QueryVisualdeviceImpl`。
+4. `QueryVisualdeviceImpl` 调 `visual.QueryVisualdevice`。
+5. `QueryVisualdevice` 对每个设备 `visualDeviceCacheMap.Load`，然后 `RLock`。
+6. `append(result, *visualdevice)` 复制整个 `Visualdevice`，**锁复制就发生在这一步**。
+7. `QueryVisualdeviceImpl` 对返回值 `json.Marshal`，响应里包含 `Tsl`、`LastDataMap` 和 `"Lock":{}`。
+8. edge 反序列化为 `[]vData.Visualdevice`，再写本地 `vd` 文件/更新本地缓存。
+
+已知其它消费方：`center-server` 每日批量 100 取 `EdgeServername` 和 `LastData.device_type`；`cmd/replay-verify` 对比 `Tsl`/`Alert`/`LastDataMap`，`Lock` 在黑名单中忽略。
+
+读图要点：
+
+- **安全路径**：缓存里存的是 `*vData.Visualdevice`；`GetVisualDevicesDto` 在 `RLock` 内只复制业务字段到 `VisualdeviceDto`，`GetVisualDevices` 直接返回指针，`DeepCopy` 显式不复制 `Lock`。
+- **活锁复制**：`QueryVisualdeviceImpl → QueryVisualdevice → visualDeviceCacheMap.Load → RLock → append(result, *visualdevice) → RUnlock`；`append` 把缓存中已使用的 `RWMutex` 一起复制进返回值，随后 `QueryVisualdeviceImpl` 只做 `json.Marshal`。
+- **零值锁复制**：`getVisualdeviceFromDb` 新建 `tmpVD` 后 append、`queryDeviceTsl` range `[]Visualdevice`、`NewVisualDevice2` 对 `tmpVD` 做 `json.Marshal`；锁尚未使用，当前运行风险低，但 `go vet` 会报。
+- **JSON 边界**：`Visualdevice.Lock` 是导出字段，`UpdateVisualDeviceData` 在锁内 `json.Marshal` 后写 `vd` 文件，文件里会出现 `"Lock":{}`；`loadVdtoFromFile` 目前反序列化到零值 `tmpVD`，所以没有把锁状态写回活对象。
+
+### 2026-11-05 11:59 — 本地 vd 文件分析
+
+#### 本地 vd 分析
+
+`vd` 是 edge 本地的 visualdevice 设备模型缓存目录，不是权威数据源：
+
+- 常量：`rbEdgeServer/data/dir.go` → `VisualdeviceDtoDirName = "vd"`
+- 容器路径：`/usr/local/edgeserver/vd/<设备名>`
+- 仓库本地路径：`rbEdgeServer/vd/`
+- 每设备一个 JSON 文件，内容基本是完整的 `vData.Visualdevice`：`Tsl`、`LastData`、`LastDataMap`、`Alert`、`Status`、`EdgeServername` 等；当前还会带 `"Lock":{}`。
+
+```mermaid
+flowchart LR
+  C["中央 /api/query/visualdevice"] --> R["getRemoteVisualdevice"]
+  R --> N["newVisualDevice"]
+  N -->|"首次/缺失时写"| W["writeVisualdevice"]
+  U["UpdateVisualDeviceData<br/>持设备锁 + 每条数据"] -->|"json.Marshal 整个对象"| W
+  P["updateDevcieVdtoFromRemote<br/>定期刷新"] --> W
+  W --> V[("vd 文件<br/>每设备一个")]
+  V -->|"启动扫描"| L["loadVdtoFromFile"]
+  L -->|"TSL 非空才加载"| M[("visualDeviceCacheMap")]
+```
+
+##### 文件内容与作用
+
+| 内容 | 作用 | 当前写入频率 |
+|---|---|---|
+| `Tsl`（物模型） | edge 解析/路由设备消息所需；新设备首次从中央拉取 | 每条数据都随整个对象重写 |
+| `ProductOwner` / `GatewayDevicename` / `Type` | 设备归属、网关、类型 | 每条数据都写 |
+| `LastData` / `LastDataMap` | 最近一次上报数据；重启后可恢复最近值 | 每条数据都写 |
+| `Status` / `LastOnlineTime` | 运行状态；`loadVdtoFromFile` 加载后会强制改成离线 | 每条数据都写 |
+| `Alert` / `MoniterProperies` | 告警/监控属性定义 | 每条数据都写 |
+| `Lock` | 业务不需要，序列化成 `"Lock":{}` | 每条数据都写 |
+
+##### 为什么写文件
+
+1. **重启恢复**：`loadVdtoFromFile` 启动时扫描 `vd/`，把模型加载回 `visualDeviceCacheMap`，避免每台设备都等中央接口。
+2. **中央不可用兜底**：`getRemoteVisualdevice` 只有 1.5s 超时；本地有 `vd` 可先解析/路由设备消息。
+3. **新设备只远程拉一次**：`newVisualDevice` 先查 `vd/<device>`，没有有效 TSL 才调中央。
+4. **最近数据快照**：`LastData` / `LastDataMap` 写回后，重启能恢复最近值。
+
+##### 为什么每条数据都写
+
+当前实现是：
+
+```text
+UpdateVisualDeviceData
+  → 持设备锁
+  → SetLastData
+  → json.Marshal(vDevice)   // 整个对象，含 Tsl
+  → writeVisualdevice       // 覆盖写 vd/<device>
+  → 解锁
+```
+
+这带来两个问题：
+
+- `Tsl` 基本不变，却每条数据都重写整个文件；
+- 文件写在设备锁内，磁盘慢/满时会拉长锁持有时间，进而阻塞 `GetVisualDevicesDto` 的 lookup。这是慢链的候选原因之一。
+
+##### 它算缓存吗
+
+算“本地缓存/快照”，但不是普通缓存：
+
+- 没有 TTL、没有淘汰；
+- 删除设备时不会主动删 `vd` 文件，可能残留；
+- `writeVisualdevice` 是 `O_TRUNC` 后直接写，不是原子替换；崩溃可能留下半截 JSON，启动时该文件会被跳过；
+- 当前边缘 1.7.0 的 `install_edge.sh` 只挂载 `configs`、`logs`、`last-read-position.txt`，**没有挂 `vd`**；容器重建后 `vd` 会丢，和 Dockerfile 注释的“应 volume 挂载”不一致。
+
+### 2026-11-05 14:28 — vd 与锁复制/慢链的关系
+
+#### 与锁复制/慢链的关系
+
+- `vd` 文件里的 `"Lock":{}` 是 `Visualdevice.Lock` 导出字段被 JSON 序列化的结果；`loadVdtoFromFile` 目前反序列化到零值 `tmpVD`，所以没有把锁状态写回活对象。
+- `UpdateVisualDeviceData` 在设备锁内写 `vd`，是慢链候选 C（文件写/磁盘）的落点。
+- 如果要减少锁持有时间，方向不是“删掉 vd”，而是把模型写与最近数据写拆开，并移出设备锁；这需要先确认 `LastData` 是否真的需要重启恢复。
+
+### 2026-11-05 14:29 — 结果、危害与遗留
+
+#### 结果
+
+##### 已确认
+
+- 生产代码有 5 处 `go vet` copylocks 警告：4 处在 `rbiotserver`，1 处在 `rbEdgeServer` 测试。
+- 其中唯一“复制已使用锁”的是 `rbiotserver/visual/query.go:74`。
+- `rbEdgeServer` 慢链路径（`GetVisualDevicesDto` / `SendDeviceStateChangeSSEEvent` / `VisualdeviceHeart`）全部通过 `*vData.Visualdevice` 指针访问缓存，没有复制活锁。
+- `rbiotserver` 是中央服务独立进程，锁复制问题不解释 edge 的 `rulego.send` pre-RPC gap。
+
+##### 危害说明
+
+`sync.Mutex` / `sync.RWMutex` 在第一次使用后禁止复制，因为复制会带走内部状态（等待队列、信号量、reader 计数等）：
+
+1. **互斥失效**：原锁和副本各自独立，两个 goroutine 可能同时进入本应互斥的临界区，导致数据竞争或结构损坏。
+2. **复制时状态不一致**：在 `RLock` 期间复制，副本可能带着非零 reader 计数；如果之后对副本 `Lock`，可能永久阻塞；对副本 `Unlock` 可能触发 `sync: Unlock of unlocked mutex`。
+3. **数据竞争**：复制 `atomic.Int32` 等字段时若其他 goroutine 正在增减 reader 计数，race detector 会报竞争。
+4. **死锁/锁泄漏**：副本的等待者与原锁状态脱节，可能出现原锁永不释放或唤醒错误等待者。
+5. **序列化污染**：导出的 `Lock` 字段被写进 JSON（`"Lock":{}`）；若反序列化到活对象，会把锁清零，后果与复制相同。
+6. **CI 噪声**：`go vet` copylocks 警告；若进入门禁会阻断构建。
+
+具体到 `QueryVisualdevice`：
+
+- 复制发生在 `RLock` 内，副本带着已使用的 `RWMutex` 状态；随后只做 `json.Marshal`，没有对副本加锁，所以**当前直接 panic/死锁概率低**；
+- 但复制本身是数据竞争风险（reader 计数可能被其他 goroutine 修改），且返回值一旦被用于加锁就是明确的未定义行为；
+- 正确做法是返回 `[]*vData.Visualdevice` 或在锁内构造 DTO；本轮不修。
+
+零值锁复制（`device_tsl` / `onlinestatus` / 测试）：
+
+- 复制发生在锁第一次使用之前，按 Go 文档技术上可用；
+- 当前主要危害是 `go vet` 噪声与“以后有人拿副本加锁”的潜在风险；
+- `json.Marshal(tmpVD)` 改成 `&tmpVD` 可消除警告，但本轮不修。
+
+#### 遗留 / 下一步
+
+- 不修复；按 D1 决策保留，未完成，继续跟踪复查触发条件。
+- 复查触发条件见 D1 失效条件。
+- 若未来要修，优先顺序：
+  1. `QueryVisualdevice` 返回指针或 DTO（最小改动，消除唯一活锁复制）。
+  2. `Visualdevice.Lock` 加 `json:"-"`，避免锁字段进入 vd 文件。
+  3. 评估是否把 `Lock` 改为未导出字段 + 方法封装（影响面大，单独任务）。
+
+#### 来源
+
+- `go vet ./...`（2026-11-05，rbiotserver 工作区）
+- `rbiotserver/visual/query.go:63-78`
+- `rbiotserver/api/device/device_tsl.go:89-98, 237-252`
+- `rbiotserver/visual/onlinestatus.go:41-82`
+- `rbEdgeServer/visualdevice/visualdevice_test.go:294-300`
+- `visualdevice/data/visualdevice.go:10-68`（`Visualdevice` / `DeepCopy`）
+- Go `sync` 包文档：Mutex/RWMutex 不得在首次使用后复制
+- 关联但独立：`tracking/rulego-send-ruleserver-慢链取证.md`
