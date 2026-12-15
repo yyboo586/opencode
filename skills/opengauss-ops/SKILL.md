@@ -29,9 +29,9 @@ description: openGauss 日常操作知识（容器部署/建库/授权/账号易
 
 ### 部署容器（非 root + 目录挂载）
 
-> 独立持久化实例：数据落宿主目录，容器可重建。日常测试环境走 `test-env` skill（容器名 `opengauss`、端口 5432 相同，二者互斥；部署前先停并改名旧容器）。镜像 `opengauss:7.0.0`（本地已有；无则先 pull/load）。
+> 独立持久化实例：数据落宿主目录，容器可重建。日常测试环境走 `run-local` skill（容器名 `opengauss`、端口 5432 相同，二者互斥；部署前先停并改名旧容器）。镜像 `opengauss:7.0.0`（本地已有；无则先 pull/load）。
 
-**前提**：`opengauss` 已被 test-env 实例占用时，停并改名（不删，保留原数据；该实例无卷，删了即丢）：
+**前提**：`opengauss` 已被 run-local 实例占用时，停并改名（不删，保留原数据；该实例无卷，删了即丢）：
 
 ```bash
 docker stop opengauss && docker rename opengauss opengauss-old

@@ -56,13 +56,13 @@ docker save rbedgeserver:v<version>_<arch> -o rbedgeserver_v<version>_<arch>.tar
 make test -v        # = go test -v ./storage/...
 ```
 
-- 测试库：默认 DSN `...localhost:5432/test_db_pg`（对齐 test-env `init.opengauss.sql` 的 PG 兼容库；2026-09-21 修正——原默认 `test_db` 只由 integration-test 独立 compose 创建，test-env 容器没有该库，导致 `make test`/`scripts/build.sh` 必失败）。换库用 `TEST_DATABASE_DSN` 覆盖。
+- 测试库：默认 DSN `...localhost:5432/test_db_pg`（对齐 run-local `init.opengauss.sql` 的 PG 兼容库；2026-09-21 修正——原默认 `test_db` 只由 integration-test 独立 compose 创建，run-local 容器没有该库，导致 `make test`/`scripts/build.sh` 必失败）。换库用 `TEST_DATABASE_DSN` 覆盖。
 - `make test` 只覆盖 `./storage/...`。其他包（`visualdevice`/`license`/`exhook` 等）是历史代码：init 时硬读 `configs/config.yml`、绑 udp:123 等，未做测试治理；需要时单独 `go test ./xxx/...`，不纳入 `make test`。
 - 2026-09-24 起：`logevent/` `tracing/` `data/`（tracing 配置）`localEmqxClient/`（tracing + rule_job）`worker/`（rulego_job）`rulego/client/` 等新代码带单测，均不纳入 `make test`，需单独 `go test ./xxx/...`；`.golangci.yml` 已升 v2 格式并收窄 storage 豁免，新代码保持全量 lint。
 
 ## 本地启动（Nacos 主线）
 
-> 环境由 test-env skill 负责（`db.sh` / `nacos.sh` / `emqx.sh`）；Nacos 播种自 2026-09-23 起并入 `scripts/run-local.sh`（每次启动覆盖发布 `configs/run.yaml`，文件即真源），test-env `nacos-seed.sh` 组 4 随之移除。2026-11-02 起同时播种 `configs/platform-base.yaml` → `DEFAULT_GROUP/cipher-aes-platform-base.yaml`（DB 连接参数唯一来源，对齐 rblogserver）。
+> 环境由 run-local skill 负责（`db.sh` / `nacos.sh` / `emqx.sh`）；Nacos 播种自 2026-09-23 起并入 `scripts/run-local.sh`（每次启动覆盖发布 `configs/run.yaml`，文件即真源），run-local `nacos-seed.sh` 组 4 随之移除。2026-11-02 起同时播种 `configs/platform-base.yaml` → `DEFAULT_GROUP/cipher-aes-platform-base.yaml`（DB 连接参数唯一来源，对齐 rblogserver）。
 > `configs/run.yaml` 与生产种子 `Deployment/边缘服务器/<ver>/config/nacos/rbEdgeServer/run.yaml` **顶层字段集完全一致（仅值本地化）**，所以本地种子的维护不涉及生产配置字段/升级流程；生产种子仍由 Deployment 仓单独维护。
 > endpoint/http 两个 mock 与 compose 一键形态已归档到 `/mnt/d/platform/z_archive/envs/local/`（2026-09-18 从 Deployment/local 迁出；compose 形态由其 `run.sh seed_edge` 从同一文件播种；该目录脚本仍按旧根路径编写，未验证可运行）。
 > 运行时数据全部落 `$HOME/local/rbEdgeServer`（`RBEDGE_STATE_DIR` 可覆盖）：`licenses/ vd/ alerts/ tsls/ logs/` + `last-read-position.txt`；仓库根不再生成运行目录。容器名 `rbedgeserver-local`、镜像 `rbedgeserver:local`，`SKIP_BUILD=1` 可跳过编译/构建。
@@ -71,7 +71,7 @@ make test -v        # = go test -v ./storage/...
 
 | 依赖 | 端口 | 用途 | 缺失后果 |
 |---|---|---|---|
-| openGauss | 5432 | 主库 `rb_edge`/统一账号 `rb_app`/口令见 test-env（表启动自建于 schema `edge`；本地 test-env 的 `rb_edge`/`rb_log` 均使用 `rb_app`，库/schema owner 迁移由运维手工处理） | 启动 fail-fast |
+| openGauss | 5432 | 主库 `rb_edge`/统一账号 `rb_app`/口令见 run-local（表启动自建于 schema `edge`；本地 run-local 的 `rb_edge`/`rb_log` 均使用 `rb_app`，库/schema owner 迁移由运维手工处理） | 启动 fail-fast |
 | Nacos | 8848 | 业务配置 `rbEdgeServer/run.yaml`（种子真源=仓 `configs/run.yaml`）+ 平台共享连接配置 `DEFAULT_GROUP/cipher-aes-platform-base.yaml`（种子真源=仓 `configs/platform-base.yaml`），`scripts/run-local.sh` 启动前覆盖发布 | 配置零值 → 下游 panic |
 | EMQX | 1883 | 本地 + 远端 MQTT（本地播种均指向它） | 连接重试，消息链路不可用 |
 | endpoint mock | 9096 | 替代 rbendpoint（gRPC） | `endpoint-port` 空/"0" → 启动 panic（`endPointClient/client.go:23`）；mock 未起 → 启动可过、转发报错重试 |
@@ -82,8 +82,8 @@ make test -v        # = go test -v ./storage/...
 
 ### 启动步骤
 
-1. 起环境（test-env）：`db.sh up opengauss` + `nacos.sh` + `emqx.sh`
-2. 起 mock（test-env）：`mock.sh up`（endpoint:9096 + http:9999；源码在 skill `assets/mock/`）
+1. 起环境（run-local）：`db.sh up opengauss` + `nacos.sh` + `emqx.sh`
+2. 起 mock（run-local）：`mock.sh up`（endpoint:9096 + http:9999；源码在 skill `assets/mock/`）
 3. 资产检查：`$HOME/local/rbEdgeServer/licenses/dev001`（缺则 `cd tools && RBEDGE_STATE_DIR=$HOME/local/rbEdgeServer go run gen_lic.go dev001`；license 工具/密钥在仓根 `tools/`+`configs/`）；`vd/ alerts/ tsls/` 由脚本首启自动建目录
 4. 构建 + 启动：`bash scripts/run-local.sh`（探活 Nacos → 覆盖发布 `configs/run.yaml` + `configs/platform-base.yaml` → 端口预检 → 编译 `bin/rbEdgeServer_<arch>` → `docker build` → `docker run --rm --network host`）
 5. EMQX exhook 注册（EMQX/edge 重启后需重做）：`bash scripts/run-local.sh exhook`（等价手动命令见下）
@@ -105,7 +105,7 @@ make test -v        # = go test -v ./storage/...
 
    判据：`edge.iot_message` 行数 +1（schema `edge`）；endpoint mock 打印 `type=FORWARD_DATA`；日志出现"转发消息成功"
 
-   > 设备模拟：test-env `mock.sh up device-sim` 可持续上报（`-interval`，默认 5s）并订阅 `rpc`/`attributes` 打印收到的指令；`attributes` 下行需中心返回 visualdevice 类型（本地 http mock 返回空），演示用 `rpc` 路径。
+   > 设备模拟：run-local `mock.sh up device-sim` 可持续上报（`-interval`，默认 5s）并订阅 `rpc`/`attributes` 打印收到的指令；`attributes` 下行需中心返回 visualdevice 类型（本地 http mock 返回空），演示用 `rpc` 路径。
 
 ### 成功判据（启动段）
 
@@ -116,7 +116,7 @@ make test -v        # = go test -v ./storage/...
 
 ### 已知坑
 
-- **本地 test-env 账号**：`rb_edge` / `rb_log` 均使用统一账号 `rb_app`（2026-11-02 起）；沿用旧容器时需由运维手工执行 `ALTER DATABASE <db> OWNER TO rb_app` + 在目标库内 `REASSIGN OWNED BY <旧账号> TO rb_app`。服务代码不处理 owner，启动期只做 `current_schema()`/权限检测并 fail-fast。
+- **本地 run-local 账号**：`rb_edge` / `rb_log` 均使用统一账号 `rb_app`（2026-11-02 起）；沿用旧容器时需由运维手工执行 `ALTER DATABASE <db> OWNER TO rb_app` + 在目标库内 `REASSIGN OWNED BY <旧账号> TO rb_app`。服务代码不处理 owner，启动期只做 `current_schema()`/权限检测并 fail-fast。
 - **仓根启动约束（仅裸跑）**：`configs/config.yml` 按 `os.Getwd()` 读取（`config/config.go:27`）；Docker 运行已固定在 `/usr/local/edgeserver`，手工裸跑仍必须仓根
 - **运行目录已外迁**：`licenses/vd/tsls/alerts/logs` 在 `$HOME/local/rbEdgeServer`；改 license/vd 后需重启容器（启动时灌内存），仓库根不应再出现这些目录
 - **endpoint-port 不可置 0/空**：HEAD 上直接 panic（`client.go:23`），"跳过 endpoint"旧做法已失效——用 9096 mock 顶

@@ -28,10 +28,10 @@ description: TDSQL（TXSQL 内核）操作与 MySQL 系方言坑速查（容器�
 
 ## 场景速查
 
-### txsql 容器连接（test-env）
+### txsql 容器连接（run-local）
 
 ```bash
-bash .opencode/skills/test-env/scripts/txsql.sh        # 起容器（3307；用本机 txsql-mysql:8.0.30，缺镜像时 TXSQL_IMG 指定 img）
+bash ~/.config/opencode/skills/run-local/scripts/txsql.sh        # 起容器（3307；用本机 txsql-mysql:8.0.30，缺镜像时 TXSQL_IMG 指定 img）
 # 交互连接一律用宿主机客户端（容器内 mysql 带 TTY 必崩，见下）：
 mysql -h127.0.0.1 -P3307 -uroot -p'Test@1234' test_db
 # 只能在容器内时：单次执行 / 降级交互（TERM=emacs 走 dumb 分支绕过崩溃，无行编辑补全）：

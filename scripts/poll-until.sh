@@ -18,7 +18,7 @@
 #
 # 设计约束:
 #   - 只做“重复执行 + 条件判断 + 输出收敛”，不启动/停止任何服务。
-#   - 需要起 DB/服务时先走 test-env skill；本脚本不实现 compose/健康检查。
+#   - 需要起 DB/服务时先走 run-local skill；本脚本不实现 compose/健康检查。
 #   - 每轮输出写临时文件，最终只回显末尾 max-output 字节，避免 N 轮输出进上下文。
 
 set -uo pipefail

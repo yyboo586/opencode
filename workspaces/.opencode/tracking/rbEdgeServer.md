@@ -365,7 +365,7 @@ MQTT 层没有丢包，也没有 QoS0 降级；网关对两条命令都 PUBACK�
 - Go 模拟：`../assets/gw-ack-race/README.md`；
 - 网关直连测试：`../assets/gw-mqtt-test/README.md`；
 - A/B 对比：`/mnt/d/platform/z_archive/artifacts/rbEdgeServer/command-dispatch-scheme-compare/README.md`；
-- 网关设备档案：`../memory/网关设备-CE18ADB08289.md`；
+- 网关设备档案：`../memory/rbEdgeServer/网关设备-CE18ADB08289.md`；
 - QoS 关联：本文 T4。
 
 ##### 关键轮次

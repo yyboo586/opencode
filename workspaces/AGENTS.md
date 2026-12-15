@@ -52,9 +52,9 @@
 
 ## 本地运行（AI 执行）
 
-- 起服务前先读记忆根 `memory/<repo>/run-local.md`（全局仓 `workspaces/.opencode/memory/<repo>/run-local.md`；唯一 runbook：入口/依赖/端口/成功判据/已知坑）；不存在时先问，不裸跑。
+- 起服务前先加载 `run-local` skill，按服务入口指针表读记忆根 `memory/<repo>/run-local.md`（全局仓 `workspaces/.opencode/memory/<repo>/run-local.md`；唯一 runbook：入口/依赖/端口/成功判据/已知坑）；不存在时先问，不裸跑。
 - 按 runbook 入口执行；已 Docker 化的仓用 `bash scripts/run-local.sh`，不退回 `go run`/裸二进制常驻。
-- 依赖环境用 `test-env` skill 起停，不另写编排。
+- 依赖环境用 `run-local` skill 起停，不另写编排。
 - 运行产物落 runbook 指定的仓外目录；未写明时先问，不落仓库根。
 - 启动后按「成功判据」实测，再回报入口命令与验证结果。
 

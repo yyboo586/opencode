@@ -162,7 +162,7 @@ nacosClientLogLevel: "warn"
 - **Deployment 包未集成 v1.5.3**：`边缘服务器/1.7.1` 仍为 `rbedgeserver:v1.4.7-arm64`；需替换镜像 tar + `sh/install_edge.sh` 版本号（并可选在生产种子补 `tracing` 节）。1.7.0 images 目录出现 `rbedgeserver_v1.5.2_arm64.tar`（疑似为下一版铺路），集成时以实际产物为准。
 - **1.7.0 包内 edge 镜像必须同步升级**（2026-11-02）：`rbEdgeServer/run.yaml` 已删除 `database` 节，DB 连接参数改由 `DEFAULT_GROUP/cipher-aes-platform-base.yaml` 提供（统一账号 `rb_app`）；包内现为 `rbedgeserver_v1.5.2_arm64.tar`（旧代码仍读 run.yaml database），必须替换为含 platform connector 的新镜像后再启用该 run.yaml，否则 storage 拿到零值配置启动失败
 - **本仓 CHANGELOG 停在 1.4.5**（2026-05-12），1.4.6~1.5.3 的部署面变化均未补记
-- **`configs/run.yaml`（本地种子）与 `scripts/run-local.sh` 已入库**（2026-09-23 随 tracing commit `961a4f2` amend 合入）；test-env `nacos-seed.sh` 组 4 同时移除，本地播种改由 `scripts/run-local.sh` 启动前覆盖发布
+- **`configs/run.yaml`（本地种子）与 `scripts/run-local.sh` 已入库**（2026-09-23 随 tracing commit `961a4f2` amend 合入）；run-local `nacos-seed.sh` 组 4 同时移除，本地播种改由 `scripts/run-local.sh` 启动前覆盖发布
 - **rbstorage 锁伪版本**（2026-11-02）：`v0.1.0` tag 无 `Open(Config)/ConnConfig` API，暂锁 `20261102062651` 伪版本；上游打 tag 后应尽快对齐（伪版本可读性差，上游一 tag 即漂移）
 - **MySQL 方言分区路径不可用**（第 4 节第 3 点，已知缺陷，未计划修复）
 - `Dockerfile` EXPOSE 9500 与生产 `exhook-server=:9020` 不一致（历史遗留，建议对齐）

@@ -1,19 +1,37 @@
 ---
-name: test-env
-description: 部署/启动/停止/查看 MySQL、openGauss、TiDB、Mongo、Redis、Nacos、EMQX、Jaeger 测试环境，以及本地 mock（endpoint/http/device-sim）。资源全部在 assets/，目录自包含。触发：起环境 / 部署测试环境 / 启动 mysql / 启动 nacos / 启动 redis / 启动 opengauss / 启动 tidb / 启动 mongo / 启动 emqx / 启动 jaeger / 链路追踪环境 / 启动 mock / 起 endpoint mock / 起 http mock / device-sim / 设备模拟器 / 环境状态 / 停环境
+name: run-local
+description: 本地环境与本地服务运行入口：部署/启动/停止/查看 MySQL、openGauss、TXSQL、TiDB、Mongo、Redis、Nacos、EMQX、Jaeger 依赖环境，以及本地 mock（endpoint/http/device-sim）；并指向各服务 run-local.md。资源全部在 assets/，目录自包含。触发：本地运行 / 启动服务 / 起服务 / 本地联调 / 跑起来 / run-local / run-local.sh / 启动 rbEdgeServer / 启动 rbiotserver / 启动 rblogserver / 启动 rbruleserver / 启动 rbIotDataserver / 启动 edge / 启动 rule / 启动 log / 启动 iot / 启动 dataserver / 起环境 / 部署测试环境 / 启动 mysql / 启动 opengauss / 启动 txsql / 启动 tidb / 启动 mongo / 启动 redis / 启动 nacos / 启动 emqx / 启动 jaeger / 链路追踪环境 / 启动 mock / 起 endpoint mock / 起 http mock / device-sim / 设备模拟器 / 环境状态 / 停环境 / test-env
 ---
 
-# test-env
+# run-local
 
+> 原 `test-env` skill 更名；职责 = 本地依赖环境（容器/mock）+ 本地服务运行入口。
+>
 > 目录自包含：Compose、SQL、配置、JAR、安装脚本全部位于本目录的 `assets/`。脚本调用一律走 `SCRIPT_DIR/../assets/...`，**不依赖仓库根 `06-数据库/`、`22-Redis/`、`25-Nacos/`、`26-EMQX/`**。
 >
 > **部署规则**：每个组件只部署一个容器，容器名固定（`mysql` / `opengauss` / `tidb` / `mongo` / `redis` / `nacos` / `emqx`），端口用默认值。同名容器已运行 → 跳过；已停止 → `docker start` 复用；不存在 → 新建。配置/初始化脚本通过主机目录挂载注入。
 >
 > **宿主目录约定**：容器需要持久化时，宿主目录一律放 `~/local/<组件>/`（`LOCAL_ROOT` 可覆盖），不得散落在 `~/nacos-logs`、`/tmp/logs` 等位置；`~/local` 总占用上限 **2G**，部署脚本启动前检查，超限拒绝启动并提示清理（`ALLOW_OVER_QUOTA=1` 仅供排障）。当前默认**无宿主持久化**：Nacos/Redis 日志均留在容器内。
 
+## 服务本地运行入口
+
+> 用户要本地启动/联调某个服务时：先按本表读对应服务的 `run-local.md`（依赖、配置链、启动步骤、成功判据、已知坑以它为准），再用本 skill 起停依赖容器。runbook 在全局配置仓记忆根，本 skill 只维护入口指针，不复制内容。
+>
+> 各服务本地启动脚本：业务仓根 `scripts/run-local.sh`。
+
+| 服务 | 本地运行 runbook | 必需依赖 |
+|---|---|---|
+| rbEdgeServer | `~/.config/opencode/workspaces/.opencode/memory/rbEdgeServer/run-local.md` | openGauss 5432、Nacos 8848、EMQX 1883、endpoint mock 9096、http mock 9999 |
+| rbiotserver | `~/.config/opencode/workspaces/.opencode/memory/rbiotserver/run-local.md` | openGauss 5432、Nacos 8848、EMQX 1883、cert/；可选 rbIotDataserver 9090、rulego 9527、powermeter 9528 |
+| rblogserver | `~/.config/opencode/workspaces/.opencode/memory/rblogserver/run-local.md` | openGauss 5432（`rb_log`）、Nacos 8848、Redis 6379 |
+| rbruleserver | `~/.config/opencode/workspaces/.opencode/memory/rbruleserver/run-local.md` | EMQX 1883（无 DB / Redis / Nacos） |
+| rbIotDataserver | `~/.config/opencode/workspaces/.opencode/memory/rbIotDataserver/run-local.md` | openGauss 5432、Nacos 8848、Mongo 27017；EMQX 按 mqtt_forward 配置可选 |
+
+> 依赖容器起停脚本见下方 Step 2；具体端口/账号/DSN 见 `references/connection-info.md`。
+
 ## 触发方式
 
-用户表达"需要测试环境"意图时由 LLM 隐式加载。典型场景：
+用户表达"需要测试环境"或"本地运行/启动/联调服务"意图时由 LLM 隐式加载。典型场景：
 
 | 用户意图 | 动作 |
 |----------|------|
@@ -29,6 +47,7 @@ description: 部署/启动/停止/查看 MySQL、openGauss、TiDB、Mongo、Redi
 | "环境状态" / "看看环境" | 运行 `scripts/status.sh` 查看所有组件 |
 | "停环境" / "关环境" | 确认后运行 `scripts/down.sh`（只停本脚本部署的实例，不碰用户已有容器） |
 | "起环境" / 未指定组件 | 启动全部组件（数据库 + Redis + Nacos + EMQX + Jaeger） |
+| "本地运行 / 启动 / 联调 <服务>" | 按上方服务入口指针表读对应 `run-local.md`，用本 skill 起依赖后按 runbook 启动 |
 
 > **组件详情**（端口、用户名、密码、DSN、输出模板）见 `references/connection-info.md`，仅在需要输出连接信息时才加载。
 
@@ -62,11 +81,11 @@ Step 4: 输出连接信息 — 按 `references/connection-info.md` 中的模板�
 ### 数据库
 
 ```
-bash .opencode/skills/test-env/scripts/db.sh up opengauss
-bash .opencode/skills/test-env/scripts/db.sh up mysql
-bash .opencode/skills/test-env/scripts/db.sh up tidb
-bash .opencode/skills/test-env/scripts/db.sh up mongo
-bash .opencode/skills/test-env/scripts/db.sh up          # 全部
+bash ~/.config/opencode/skills/run-local/scripts/db.sh up opengauss
+bash ~/.config/opencode/skills/run-local/scripts/db.sh up mysql
+bash ~/.config/opencode/skills/run-local/scripts/db.sh up tidb
+bash ~/.config/opencode/skills/run-local/scripts/db.sh up mongo
+bash ~/.config/opencode/skills/run-local/scripts/db.sh up          # 全部
 ```
 
 `db.sh` 已封装：docker compose up -d + 健康检查轮询（MySQL/TiDB/Mongo 60-90s，openGauss 180s）+ 初始化。AI 不重复实现健康检查。
@@ -76,7 +95,7 @@ bash .opencode/skills/test-env/scripts/db.sh up          # 全部
 ### TXSQL（TDSQL 内核替身）
 
 ```
-bash .opencode/skills/test-env/scripts/txsql.sh
+bash ~/.config/opencode/skills/run-local/scripts/txsql.sh
 ```
 
 脚本内置：镜像缺省使用本机 `txsql-mysql:8.0.30`；本机无镜像时用 `TXSQL_IMG` 指定 `docker save` 产物路径（工作区不再保留固定 img）。已运行则跳过；已停止则复用；不存在则创建（固定容器名 txsql、端口 3307）。90s 内轮询 mysqladmin ping。root=Test@1234，首次启动自动兜底建 test_db（utf8mb4）。
@@ -90,7 +109,7 @@ bash .opencode/skills/test-env/scripts/txsql.sh
 ### Redis
 
 ```
-bash .opencode/skills/test-env/scripts/redis.sh
+bash ~/.config/opencode/skills/run-local/scripts/redis.sh
 ```
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则按默认端口创建。密码 `Test@1234`（挂载 `assets/redis/redis.conf`），并校验无密码访问被拒（复用旧容器时同样生效）。
@@ -98,14 +117,14 @@ bash .opencode/skills/test-env/scripts/redis.sh
 ### Nacos
 
 ```
-bash .opencode/skills/test-env/scripts/nacos.sh
+bash ~/.config/opencode/skills/run-local/scripts/nacos.sh
 ```
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建。启动后 90s 内轮询 `/nacos/v1/console/health/readiness` → 验证 server/state 端点。
 
 日志留在容器内（`/home/nacos/logs`），不做宿主日志挂载；Redis 同理。
 
-**前置检查**：调用 Nacos 安装脚本前，先运行 `bash .opencode/skills/test-env/scripts/precheck-nacos.sh` 确认：
+**前置检查**：调用 Nacos 安装脚本前，先运行 `bash ~/.config/opencode/skills/run-local/scripts/precheck-nacos.sh` 确认：
 1. openGauss 容器已运行
 2. Nacos 方言插件存在（`assets/nacos/plugins/*.jar`）
 3. `assets/nacos/custom-application.properties` 存在
@@ -115,8 +134,8 @@ bash .opencode/skills/test-env/scripts/nacos.sh
 ### Mongo
 
 ```
-bash .opencode/skills/test-env/scripts/mongo.sh
-# 或走 db.sh：bash .opencode/skills/test-env/scripts/db.sh up mongo
+bash ~/.config/opencode/skills/run-local/scripts/mongo.sh
+# 或走 db.sh：bash ~/.config/opencode/skills/run-local/scripts/db.sh up mongo
 ```
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建（固定容器名 mongo、端口 27017）。init-mongo.js 挂载到 `/docker-entrypoint-initdb.d/`（仅首次初始化执行）。root=admin/Test@12345678，业务=test_user/Test@12345678（rbiot 库）。
@@ -124,17 +143,17 @@ bash .opencode/skills/test-env/scripts/mongo.sh
 ### EMQX
 
 ```
-bash .opencode/skills/test-env/scripts/emqx.sh
+bash ~/.config/opencode/skills/run-local/scripts/emqx.sh
 ```
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建（bridge 网络，端口 1883/8883/8083/8084/18083）。启动后 90s 内轮询 `/api/v5/status`（EMQX 5.x 默认凭据 `admin/public`）。
 
-无前置依赖，与其他组件互不耦合。Docker 镜像为 `emqx/emqx:5.2.0`，端口配置参考 Deployment 仓库 `1.7.1/sh/install_emqx.sh`，区别仅在去掉 `rbnetwork` 自定义网络，改用 `localhost` 直连以适配 test-env 跨组件场景。
+无前置依赖，与其他组件互不耦合。Docker 镜像为 `emqx/emqx:5.2.0`，端口配置参考 Deployment 仓库 `1.7.1/sh/install_emqx.sh`，区别仅在去掉 `rbnetwork` 自定义网络，改用 `localhost` 直连以适配 run-local 跨组件场景。
 
 ### Jaeger
 
 ```
-bash .opencode/skills/test-env/scripts/jaeger.sh
+bash ~/.config/opencode/skills/run-local/scripts/jaeger.sh
 ```
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建（固定容器名 jaeger，OTLP gRPC 4317 / OTLP HTTP 4318 / UI 16686）。启动后 60s 内轮询 `/api/services`。
@@ -144,11 +163,11 @@ bash .opencode/skills/test-env/scripts/jaeger.sh
 ### 本地 Mock 服务（endpoint / http / device-sim）
 
 ```
-bash .opencode/skills/test-env/scripts/mock.sh up                        # endpoint :9096 + http :9999（默认）
-bash .opencode/skills/test-env/scripts/mock.sh up device-sim             # 设备模拟器（连 EMQX，需 emqx.sh 已起）
-bash .opencode/skills/test-env/scripts/mock.sh up device-sim -- -interval 1s -devices 10
-bash .opencode/skills/test-env/scripts/mock.sh up --force                # 源码改动后重建容器
-bash .opencode/skills/test-env/scripts/mock.sh down / status
+bash ~/.config/opencode/skills/run-local/scripts/mock.sh up                        # endpoint :9096 + http :9999（默认）
+bash ~/.config/opencode/skills/run-local/scripts/mock.sh up device-sim             # 设备模拟器（连 EMQX，需 emqx.sh 已起）
+bash ~/.config/opencode/skills/run-local/scripts/mock.sh up device-sim -- -interval 1s -devices 10
+bash ~/.config/opencode/skills/run-local/scripts/mock.sh up --force                # 源码改动后重建容器
+bash ~/.config/opencode/skills/run-local/scripts/mock.sh down / status
 ```
 
 - 源码在 `assets/mock/`（说明见其 `README.md`）：endpoint 替代 rbendpoint、http 替代 DU + 远端 IoT、device-sim 模拟设备上报/收指令。
@@ -169,13 +188,13 @@ bash .opencode/skills/test-env/scripts/mock.sh down / status
 
 ### 查看状态
 
-运行 `bash .opencode/skills/test-env/scripts/status.sh`，输出表格：组件 | 容器 | 状态 | 端口（含 Mock 容器）。
+运行 `bash ~/.config/opencode/skills/run-local/scripts/status.sh`，输出表格：组件 | 容器 | 状态 | 端口（含 Mock 容器）。
 
 ### 停止环境
 
 执行前向用户确认：「将停止所有测试环境容器并清理数据卷。确认？(y/n)」
 
-确认后运行 `bash .opencode/skills/test-env/scripts/down.sh`。
+确认后运行 `bash ~/.config/opencode/skills/run-local/scripts/down.sh`。
 
 > 本 skill 默认无宿主持久化：数据库数据在容器层，删除容器即清空；Redis/Nacos 日志留在容器内。`~/local` 仅用于显式持久化（当前无），见「宿主目录与容量约定」。
 
@@ -224,7 +243,7 @@ docker exec -it opengauss bash -c "LD_LIBRARY_PATH=/usr/local/opengauss/lib /usr
 如需反复执行，可定义 shell 函数（贴到 `~/.bashrc`）：
 
 ```bash
-# test-env: openGauss 容器内 gsql
+# run-local: openGauss 容器内 gsql
 ogsql() {
     local db="${1:-test_db_oracle}"
     local sql="${2:-SELECT 1;}"
@@ -261,4 +280,4 @@ ogsql() {
 
 ## 敏感信息规则
 
-连接信息（含密码）仅在当前 test-env 输出中使用，不写入调查报告、Q-A 文件或其他持久化文档。查询输出中的密码统一显示为 `***`。
+连接信息（含密码）仅在当前 run-local 输出中使用，不写入调查报告、Q-A 文件或其他持久化文档。查询输出中的密码统一显示为 `***`。

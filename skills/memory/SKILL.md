@@ -263,7 +263,7 @@ template: topic-note-v1
 
 ## 5. 边界
 
-- **项目记忆隔离**：服务仓项目记忆不进入全局配置仓库；工作区记忆根例外（2026-12-15 起在 `workspaces/.opencode/`，随全局仓 Git）。全局 skill / docs 不引用具体项目记忆路径。
+- **项目记忆隔离**：服务仓项目记忆不进入全局配置仓库；工作区记忆根例外（2026-12-15 起在 `workspaces/.opencode/`，随全局仓 Git）。全局 skill / docs 不引用具体业务仓库路径。
 - **tracking 写入**：所有新建/更新走 `references/tracking-retro.md`，默认当天会话，可指定最近 N 天或具体 session id；不存在“直接写当前结论”的旁路。
 - 排查 / 根因 / 决策（无代码改动或未定案）：部署域 → 工作区文档 README 指定的部署根 `tracking/`，其余 → 工作区 `tracking/` 的 task 或 note，且须经 §3 授权。
 - **审核不自动落盘**：代码审核 / 方案裁决的结论默认只在会话里回答；有代码改动的部分归 openspec change，未闭环整改项按 §3 先问后写。审核本身不构成建 tracking 文档的理由。

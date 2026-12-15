@@ -115,7 +115,7 @@ tags: [debug]
 
 #### 决策台账
 
-##### D1 先在本机 test-env 取证（2026-11-05，采纳）
+##### D1 先在本机 run-local 取证（2026-11-05，采纳）
 
 依据：本地可跑 run-local 全栈，pprof 与 trace 都可控；现场只保留短抓 pprof，不部署诊断 build。
 被否：
@@ -157,12 +157,12 @@ tags: [debug]
 依据：本地复现只能证明机制，生产根因仍需现场栈；`:6264` 已由 `install_edge.sh:64` 映射到 `127.0.0.1:6264`，`rbEdgeServer.go:7` 已导入 `net/http/pprof`。
 约束：只在慢链出现时抓，单次 ≤5 分钟，用完关闭；不常驻。
 
-##### D6 慢 endpoint 用 test-env mock 副本加 `-delay`（2026-11-05，采纳）
+##### D6 慢 endpoint 用 run-local mock 副本加 `-delay`（2026-11-05，采纳）
 
-依据：复用现有 `RbIotMessage` gRPC 契约，最小改动；不修改全局 `~/.config/opencode/skills/test-env`，复制到 `/tmp/opencode/diag/mock-endpoint` 后加延迟。
+依据：复用现有 `RbIotMessage` gRPC 契约，最小改动；不修改全局 `~/.config/opencode/skills/run-local`，复制到 `/tmp/opencode/diag/mock-endpoint` 后加延迟。
 被否：
 
-- 修改全局 test-env 资产（会污染其他会话）。
+- 修改全局 run-local 资产（会污染其他会话）。
 - 用 `tc netem` 延迟整个 loopback（会同时影响 DB/Nacos）。
 
 失效条件：mock 副本无法复用 pb 生成物。
@@ -329,7 +329,7 @@ ORDER BY pre_rpc_ms DESC LIMIT 20;
 - `memory/rblogserver/run-local.md`
 - `memory/rblogserver/trace-sql-playbook.md`
 - `/mnt/d/platform/Deployment/.opencode/tracking/opengauss-disk-full-recovery.md`
-- test-env skill：`assets/mock/{endpoint,http,device-sim}`、`scripts/{nacos,emqx,jaeger,mock}.sh`
+- run-local skill：`assets/mock/{endpoint,http,device-sim}`、`scripts/{nacos,emqx,jaeger,mock}.sh`
 
 ### 2026-11-05 10:23 — 可视化
 

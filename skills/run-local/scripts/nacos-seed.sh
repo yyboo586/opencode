@@ -29,10 +29,10 @@
 #   本脚本不再持有该配置副本。
 #
 # 幂等策略：先 GET 判断，已存在则跳过（--force 覆盖）
-# API：Nacos OpenAPI v1，鉴权关闭（test-env custom-application.properties）
+# API：Nacos OpenAPI v1，鉴权关闭（run-local custom-application.properties）
 #
 # 前置条件：
-#   1. Nacos 已由 test-env/scripts/nacos.sh 部署并探活
+#   1. Nacos 已由 run-local/scripts/nacos.sh 部署并探活
 #
 # 用法：
 #   ./nacos-seed.sh          # 幂等：存在跳过
@@ -56,7 +56,7 @@ BASE_URL="http://${NACOS_HOST}:${NACOS_PORT}/nacos/v1/cs/configs"
 
 # ---------- 探活 ----------
 if ! curl -sf "http://${NACOS_HOST}:${NACOS_PORT}/nacos/actuator/health" >/dev/null 2>&1; then
-    echo "❌ Nacos (${NACOS_HOST}:${NACOS_PORT}) 不可达，先运行 test-env nacos.sh" >&2
+    echo "❌ Nacos (${NACOS_HOST}:${NACOS_PORT}) 不可达，先运行 run-local nacos.sh" >&2
     exit 1
 fi
 echo "Nacos 探活 OK"
@@ -82,7 +82,7 @@ forwardhost: "127.0.0.1"
 forwardhttp: "http://"'
 
 # 平台共享连接配置（2026-11-02 起）：DB/Redis 连接参数唯一来源。
-# 本地默认 pgx + test-env openGauss；业务服务固定库名 rb_iot / rb_log / rb_edge。
+# 本地默认 pgx + run-local openGauss；业务服务固定库名 rb_iot / rb_log / rb_edge。
 PLATFORM_BASE_CONTENT='db:
   driver: pgx
   host: 127.0.0.1

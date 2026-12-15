@@ -395,10 +395,10 @@ UpdateVisualDeviceData
 
 ## 相关 tracking 文档
 
-- [rbEdgeServer 服务待办与问题台账](rb_edge.md)
+- [rbEdgeServer 服务待办与问题台账](rbEdgeServer.md)
 - [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)
 
 ## 来源
 
-- 原 `tracking/rbiotserver-visualdevice-lock-copy.md`（2026-11-05，改名为 `tracking/rb_iot.md` 并作为 T1 待办事项）
+- 原 `tracking/rbiotserver-visualdevice-lock-copy.md`（2026-11-05，改名为 `tracking/rbiotserver.md` 并作为 T1 待办事项）
 - 原 `tracking/txsql字符序冲突.md`（2026-11-04，内容已并入 T2，原文档删除）

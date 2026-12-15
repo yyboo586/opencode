@@ -1,15 +1,15 @@
 # 本地启动服务（rbiotserver）
 
 > 项目事实：本地把 rbiotserver 跑起来需要什么、配置链怎么走、哪里会炸。
-> 播种与环境部署由 test-env skill 负责（nacos-seed.sh / nacos.sh / emqx.sh / db.sh），本文不重复其内容。
+> 播种与环境部署由 run-local skill 负责（nacos-seed.sh / nacos.sh / emqx.sh / db.sh），本文不重复其内容。
 > 本地推荐 Docker（`bash scripts/run-local.sh`）；手工裸跑仅用于排查。
-> 对齐 rbIotDataserver 的 local-run.md（见 `memory/rbIotDataserver/local-run.md`）。
+> 对齐 rbIotDataserver 的 run-local.md（见 `memory/rbIotDataserver/run-local.md`）。
 
 ## 前置依赖
 
 | 依赖 | 端口 | 用途 | 缺失后果 |
 |---|---|---|---|
-| openGauss | 5432 | 主库（test_user/<test-env 口令>/test_db_pg；14 表 EnsureSchema 启动自建） | MustInitExecutorFromConfig fail-fast panic |
+| openGauss | 5432 | 主库（test_user/<run-local 口令>/test_db_pg；14 表 EnsureSchema 启动自建） | MustInitExecutorFromConfig fail-fast panic |
 | Nacos | 8848 | Nacos 模式下全部配置来源（group=iot_server，11 dataId） | 404 静默零值 → 下游 panic |
 | EMQX | 1883 | MQTT 回环 + exhook 触发源（必起；连接失败无限重试不 panic） | mqttclient 重连日志噪音；设备消息链路不可用 |
 | cert/ | — | https/grpc 的 mTLS 证书（镜像内 `/usr/local/rbiotserver/cert`，仓内 cert/ 随镜像 COPY） | PowerMeterApiForwardInit 读证书 panic |
@@ -157,7 +157,7 @@
 
 ## 启动步骤（Nacos 主线）
 
-1. **起环境**（test-env skill）：`db.sh`（openGauss）+ `nacos.sh` + `emqx.sh` + `mongo.sh`（rbIotDataserver 需要时）
+1. **起环境**（run-local skill）：`db.sh`（openGauss）+ `nacos.sh` + `emqx.sh` + `mongo.sh`（rbIotDataserver 需要时）
 2. **播种**：`nacos-seed.sh`（幂等；组 2 播 11 个 iot_server dataId；曾缺 maxdatalife 的旧 database 记录须 `--force` 一次覆盖）
 3. **表就位**：无需手动——services.Init 启动时 14 个 repo EnsureSchema 自建（DDL 内嵌源码，幂等 IF NOT EXISTS，失败 panic）
 4. **启动（Docker，推荐）**：仓根 `bash scripts/run-local.sh`

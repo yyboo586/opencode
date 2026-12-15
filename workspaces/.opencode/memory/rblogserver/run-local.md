@@ -13,7 +13,7 @@ template: howto-v1
 # 本地启动服务（rblogserver）
 
 > 项目事实：本地把 rblogserver 跑起来需要什么、配置链怎么走、哪里会炸。
-> 环境由 test-env skill 负责（opengauss.sh / nacos.sh / redis.sh）。
+> 环境由 run-local skill 负责（db.sh up opengauss / nacos.sh / redis.sh）。
 > 与姊妹仓差异：rbruleserver 不走 Nacos（本地文件配置）；rblogserver **Nacos 硬依赖，无本地模式**。
 > 2026-11-25 起本地运行统一走 Docker（`scripts/run-local.sh`）：日志/缓存挂宿主 `$HOME/local/rblogserver`，仓库根不再产生运行目录。
 
@@ -23,9 +23,9 @@ template: howto-v1
 |---|---|---|---|
 | openGauss | 5432 | `rb_log` 库（c_log / rb_trace / rb_log_event 三表，EnsureSchema 幂等自建） | panic：DB Ping 失败 |
 | Nacos | 8848 | 配置中心拉 `run.yaml`（group=log_server, dataID=run.yaml）+ 服务注册 | panic：config not exist |
-| Redis | **宿主 6379**（test-env redis.sh 直映射 6379→6379） | Stream 消费（rb:trace:stream / rb:logevent:stream，消费者组 rb-log-server） | panic：XGroupCreateMkStream 失败 |
+| Redis | **宿主 6379**（run-local redis.sh 直映射 6379→6379） | Stream 消费（rb:trace:stream / rb:logevent:stream，消费者组 rb-log-server） | panic：XGroupCreateMkStream 失败 |
 
-> 端口口径（2026-10-12 更正；2026-11-25 Docker 化后复核）：test-env redis 容器现行映射 **6379→6379**，本地连接参数在 `configs/platform-base.yaml`（`scripts/run-local.sh` 同步播种），redis 6379 与之匹配（旧口径 6380→6379 已被 test-env 现行脚本证伪）；仓库内 Makefile / `scripts/run-local.sh` / stream_client_test 已一致。
+> 端口口径（2026-10-12 更正；2026-11-25 Docker 化后复核）：run-local redis 容器现行映射 **6379→6379**，本地连接参数在 `configs/platform-base.yaml`（`scripts/run-local.sh` 同步播种），redis 6379 与之匹配（旧口径 6380→6379 已被 run-local 现行脚本证伪）；仓库内 Makefile / `scripts/run-local.sh` / stream_client_test 已一致。
 >
 > 网络：容器固定 `--network host`，容器内 `127.0.0.1` 即宿主，播种值（Nacos/DB/Redis 全是 127.0.0.1）无需改。bridge + `host.docker.internal` 在本机实测不通（2026-11-25），勿改回。
 
@@ -34,13 +34,13 @@ template: howto-v1
 1. 本地文件 `configs/config.yaml` — 只含 Nacos 地址/端口/namespace（默认 public 的 namespace ID 是空串，填 `nacosNamespace: ""`；只有自建 namespace 才填其 ID）；Docker 下只读挂载到 `/usr/local/rblogserver/configs/config.yaml`
 2. Nacos `run.yaml` — 真正的运行配置（server 18008/19009、redis stream 参数、trace 任务、app_log；2026-10-30 起 DB/Redis 连接参数不再在此，改由 `DEFAULT_GROUP/cipher-aes-platform-base.yaml` 提供）
 
-配置内容来源：**`scripts/run-local.sh` 启动前自播种**（2026-09-23 起：每次启动把 configs/run.yaml 发布到 Nacos，dataId=run.yaml group=log_server，文件即真源；2026-10-30 起同时把 configs/platform-base.yaml 发布到 DEFAULT_GROUP/cipher-aes-platform-base.yaml，本地连接参数即真源）；test-env nacos-seed.sh 组 3 已移除，不再持有 rblogserver 配置副本。数据库 `rb_log`/用户 `rb_app`（口令见 test-env）由 test-env openGauss init SQL 创建；沿用旧容器时先按 test-env 的初始口令 `ALTER USER rb_app IDENTIFIED BY '<test-env 口令>';` 对齐密码，再手工执行 owner 迁移（`ALTER DATABASE` + `REASSIGN OWNED`）。
+配置内容来源：**`scripts/run-local.sh` 启动前自播种**（2026-09-23 起：每次启动把 configs/run.yaml 发布到 Nacos，dataId=run.yaml group=log_server，文件即真源；2026-10-30 起同时把 configs/platform-base.yaml 发布到 DEFAULT_GROUP/cipher-aes-platform-base.yaml，本地连接参数即真源）；run-local nacos-seed.sh 组 3 已移除，不再持有 rblogserver 配置副本。数据库 `rb_log`/用户 `rb_app`（口令见 run-local）由 run-local openGauss init SQL 创建；沿用旧容器时先按 run-local 的初始口令 `ALTER USER rb_app IDENTIFIED BY '<run-local 口令>';` 对齐密码，再手工执行 owner 迁移（`ALTER DATABASE` + `REASSIGN OWNED`）。
 
 **Nacos 开启鉴权时**：`configs/config.yaml` 需填 `credential`（标准 Base64 的 `username:password`）或回退 `username`/`password`；`scripts/run-local.sh` 播种用 `NACOS_USER` / `NACOS_PASSWORD` 环境变量（`NACOS_URL` 可覆盖地址，默认 `http://127.0.0.1:8848`）。当前工作区若 8848 开了鉴权且无默认账号，改用无鉴权实例并把 `configs/config.yaml` 的 `port` 指过去。
 
 ## 启动步骤（Docker，唯一入口）
 
-1. 起依赖（test-env，按序）：`db.sh up opengauss` → `nacos.sh` → `redis.sh`
+1. 起依赖（run-local，按序）：`db.sh up opengauss` → `nacos.sh` → `redis.sh`
 2. `bash scripts/run-local.sh`
    - 内置全链：探活 Nacos（不可达报错退出）→ 播种 `configs/run.yaml` + `configs/platform-base.yaml`（每次启动覆盖发布）→ 端口占用检查（18008/19009，占用即退出、不自动 kill）→ `go build` 到 `bin/rblogserver_<arch>` → `docker build -t rblogserver:local` → `docker run --rm --network host`
    - 容器内直接跑 `./rblogserver`（绕过生产镜像的 `start.sh` 监护循环，Ctrl+C 走 Kratos 优雅停机）；`--user $(id -u):$(id -g)` 避免宿主挂载目录出现 root 属主文件

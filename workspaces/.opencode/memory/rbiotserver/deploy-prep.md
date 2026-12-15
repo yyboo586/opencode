@@ -83,7 +83,7 @@ cd ../etl-verify && mkdir -p bin && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 
 - 旧 `mongodb` dataId 保留：2.8.1 不再读取，作回滚依赖；验收后再决定清理
 - **Nacos 行为红线**（dataserver 踩坑同源）：configserver.yml ip/port 非空时，Nacos 可达但 dataId 不存在（404）**不会回退本地 configs/*.yml**——本地回退仅在 ip/port 置空时生效；先播种 `database` 再换 2.8.1 二进制，否则启动 panic
-- 全新环境 11 dataId 一次播种核对齐全再启动（内容模板：test-env skill `nacos-seed.sh` 组 2）
+- 全新环境 11 dataId 一次播种核对齐全再启动（内容模板：run-local skill `nacos-seed.sh` 组 2）
 
 ### 4. EMQX 链路（服务能起 ≠ 消息链路通）
 

@@ -4,14 +4,12 @@
 
 ## Memory — 项目事实与参考
 
-- [本地服务编排](memory/本地服务编排.md) — 已过时（2026-11-24 归档）
 - [rblog 日志上行管线](memory/日志上行管线.md) — 现行（2026-11-20）
 - [archify 产物索引与组织约定](memory/archify产物索引.md) — 现行（2026-11-24）
 - [边缘服务器](memory/边缘服务器.md) — 现行（2026-11-04）
 - [edge / rule 日志输出去向（现状）](memory/log-output-edge-rule.md) — 现行（2026-11-24）
 - [中央服务器](memory/中央服务器.md) — 现行（2026-11-04）
 - [rb_trace 链路分析](memory/rb_trace链路分析.md) — 现行（2026-11-23）
-- [网关设备 CE18ADB08289（Wi-Fi Mesh + Modbus RTU）](memory/网关设备-CE18ADB08289.md) — 现行（2026-12-09）
 
 ## Memory — 各仓迁入
 
@@ -22,6 +20,7 @@
 - [rbEdgeServer 构建、测试与本地启动](memory/rbEdgeServer/run-local.md) — 现行（旧格式）（2026-11-24）
 - [生产部署准备清单（1.4.5 → 1.5.3）](memory/rbEdgeServer/deploy-prep.md) — 待部署（旧格式）（2026-11-24）
 - [rblog 模块设计缺陷分析](memory/rbEdgeServer/rblog模块设计缺陷分析.md) — 现行（旧格式）（2026-11-24）
+- [网关设备 CE18ADB08289（Wi-Fi Mesh + Modbus RTU）](memory/rbEdgeServer/网关设备-CE18ADB08289.md) — 现行（2026-12-09）
 
 ### rbiotserver
 - [存储机制与 collection 业务](memory/rbiotserver/存储机制与collection业务.md) — 现行（旧格式）（2026-11-24）
@@ -46,7 +45,7 @@
 - [logserver_exporter 批量写入（暂不实施，方案备查）](memory/rbruleserver/logserver-提供批量写入接口.md) — 现行（2026-11-24）
 
 ### rbIotDataserver
-- [本地启动服务（rbIotDataserver）](memory/rbIotDataserver/local-run.md) — 现行（旧格式）（2026-11-24）
+- [本地启动服务（rbIotDataserver）](memory/rbIotDataserver/run-local.md) — 现行（旧格式）（2026-11-24）
 - [测试环境 Mongo 标准（rbIotDataserver）](memory/rbIotDataserver/test-env-mongo.md) — 现行（旧格式）（2026-11-24）
 
 ## 仓库记忆入口
@@ -69,13 +68,13 @@
 
 ### rbEdgeServer
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
-- [rbEdgeServer 服务待办与问题台账](tracking/rb_edge.md) — 进行中（2026-12-15）
+- [rbEdgeServer 服务待办与问题台账](tracking/rbEdgeServer.md) — 进行中（2026-12-15）
 
 ### rbiotserver
-- [rbIotServer 服务待办与问题台账](tracking/rb_iot.md) — 进行中（2026-12-15）
+- [rbIotServer 服务待办与问题台账](tracking/rbiotserver.md) — 进行中（2026-12-15）
 
 ### rbIotDataserver
-- [rbIotDataserver 服务待办与问题台账](tracking/rb_iot_data.md) — 进行中（2026-12-15）
+- [rbIotDataserver 服务待办与问题台账](tracking/rbIotDataserver.md) — 进行中（2026-12-15）
 
 ### rbruleserver
 

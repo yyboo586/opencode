@@ -6,7 +6,7 @@ repo: rbruleserver
 # 本地启动服务（rbruleserver）
 
 > 项目事实：本地把 rbruleserver 跑起来需要什么、配置链怎么走、哪里会炸。
-> 环境由 test-env skill 负责（`emqx.sh`）。
+> 环境由 run-local skill 负责（`emqx.sh`）。
 > 与姊妹仓的关键差异：本服务**不走 Nacos**（代码里没有 Nacos 客户端），配置为仓库内本地文件。
 
 ## 前置依赖
@@ -32,7 +32,7 @@ repo: rbruleserver
 
 ## 启动步骤
 
-1. 起环境（test-env）：`emqx.sh`
+1. 起环境（run-local）：`emqx.sh`
 2. 构建（仓根）：`mkdir -p bin && go build -o bin/rbruleserver .`
    - go.mod 要求 go 1.24.7；本机 Go 1.22.12 由 `GOTOOLCHAIN=auto` 自动下载工具链（需网络，首次较慢）
 3. 启动（**仓根**）：`./bin/rbruleserver -c ./config/config.conf`

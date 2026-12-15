@@ -15,7 +15,7 @@ template: howto-v1
 # rb_trace 链路追踪数据分析 SQL 手册
 
 > v1.2.1 热更新上线后（2026-09-20，172.172.0.23）基于真实生产数据沉淀的分析 SQL。
-> 执行环境按 SQL 分：①⑦⑧等标"gsql 直查"的贴到中央服务器 gsql 会话（生产库 rb_log）；B 节 pg_log 扫描在生产机 shell；本地 test-env 容器另有等效命令并已标注区分。
+> 执行环境按 SQL 分：①⑦⑧等标"gsql 直查"的贴到中央服务器 gsql 会话（生产库 rb_log）；B 节 pg_log 扫描在生产机 shell；本地 run-local 容器另有等效命令并已标注区分。
 > 表结构权威：internal/data/trace.go（rb_trace 按 timestamp 月 RANGE 分区，date/时间戳均为 BIGINT 毫秒）。
 
 ## 表结构速查（写 SQL 需要知道的语义）
@@ -153,14 +153,14 @@ FROM rb_trace;
 
 pg_log 路径按环境区分（log_directory=pg_log）：
 - **中央服务器（生产机）**：`/userdata/local/opengauss/data/pg_log/`（opengauss-ops 2026-09-07 生产巡检实证路径；拿不准在 gsql 以 omm 跑 `SHOW log_directory;`）
-- **本地 test-env 容器**：容器内 `/var/lib/opengauss/data/pg_log/`
+- **本地 run-local 容器**：容器内 `/var/lib/opengauss/data/pg_log/`
 
 ```bash
 # 中央服务器（生产机）直接扫描
 grep -c 'canceling statement' /userdata/local/opengauss/data/pg_log/*.log
 grep 'canceling statement' /userdata/local/opengauss/data/pg_log/postgresql-<最新>.log | tail
 
-# 本地 test-env 容器
+# 本地 run-local 容器
 docker exec -u root opengauss bash -c \
   "grep -c 'canceling statement' /var/lib/opengauss/data/pg_log/postgresql-*.log"
 ```
@@ -170,7 +170,7 @@ docker exec -u root opengauss bash -c \
   - `due to autovacuum task timeout` = openGauss 自动清理任务超时，**DB 内部自维行为，与业务无关，无需处理**
   - `due to user request` = 客户端主动取消（rblogserver 全局/兜底 ctx 到期或断连）——**需要排查**（对照同一时刻 rblogserver 的 app.log：容器部署跑 `docker exec <容器> grep -c 'context deadline exceeded' /usr/local/rblogserver/logs/app.log`）
 - `due to user request`：少量零星 + 业务侧无 status=2/3 → 多为客户端断连噪声；批量出现 → 慢查询/锁等待
-- 2026-09-20 实测：本地 test-env 容器 3 条 `user request`（当日重启/联调窗口噪声，伴生 xa 时间戳异常）；**中央服务器 94 条全部 `omm@rb_center_data due to autovacuum task timeout`（全量 awk 分组核实，无混入；每 10 分钟 1 条全天规律 = 该库 autovacuum 周期超时节拍）——与 rblogserver 无关，业务零影响**（当日 `user request` 为 0，09-03~09-19 全部日志 0 条取消）
+- 2026-09-20 实测：本地 run-local 容器 3 条 `user request`（当日重启/联调窗口噪声，伴生 xa 时间戳异常）；**中央服务器 94 条全部 `omm@rb_center_data due to autovacuum task timeout`（全量 awk 分组核实，无混入；每 10 分钟 1 条全天规律 = 该库 autovacuum 周期超时节拍）——与 rblogserver 无关，业务零影响**（当日 `user request` 为 0，09-03~09-19 全部日志 0 条取消）
 - 全量归因核实命令（按用户+库+原因分组，一条定性所有取消来源）：
 
 ```bash

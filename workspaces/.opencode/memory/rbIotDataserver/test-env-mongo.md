@@ -1,16 +1,16 @@
 # 测试环境 Mongo 标准（rbIotDataserver）
 
 > 项目事实：本仓库集成测试连哪个 Mongo、怎么配、为什么这么配。
-> 本地启动全流程（含 openGauss/SQL 链）见 local-run.md；播种由 test-env skill 负责。
+> 本地启动全流程（含 openGauss/SQL 链）见 run-local.md；播种由 run-local skill 负责。
 
 ## 两条配置链（2026-08-31 起，本地测试默认走 Nacos 链）
 
 **链 A：Nacos 链（当前生效，测试/服务共享）**
 - `configs/configserver.yml`（ip:localhost, port:8848 非空）→ remoteConfigDb → Nacos `GetConfig(dataId, "iot_data_server")` → yaml → 全局单例 → mongo.Connect
-- Nacos 2.4.3（test-env skill 部署，openGauss 后端 nacos_config 库）；**播种脚本是部署动作的一部分**：`bash ~/.config/opencode/skills/test-env/scripts/nacos-seed.sh`（幂等，--force 覆盖）
+- Nacos 2.4.3（run-local skill 部署，openGauss 后端 nacos_config 库）；**播种脚本是部署动作的一部分**：`bash ~/.config/opencode/skills/run-local/scripts/nacos-seed.sh`（幂等，--force 覆盖）
 - 已播种 dataId（2026-09-02 更新）：`mongo`、`forward`、`database`（SQL 链，见下）、`mqtt_forward`（最小配置=合法 cron+空 sites，缺失时 mqttforward 启动 panic，故必播）；`aggregate` 未播且已随聚合 cron 删除订阅（2026-09-08，见 tracking/remove-aggregate-cron.md）
 - **播种内容唯一事实源 = nacos-seed.sh 硬编码**（2026-08-31 拍板： configs/mongo.yml、forward.yml 已从仓内删除，git 历史可寻回）；Nacos 侧内容与删除前指纹逐字节一致（md5 593fdb81..）
-- **容器对齐事实**：凭据 `admin / Test%4012345678 @ 127.0.0.1:27017` 直连 test-env 容器实测 AUTH_OK（root 用户在 admin 库，driver 解码 %40 后命中）——无需改容器
+- **容器对齐事实**：凭据 `admin / Test%4012345678 @ 127.0.0.1:27017` 直连 run-local 容器实测 AUTH_OK（root 用户在 admin 库，driver 解码 %40 后命中）——无需改容器
 - **未播 dataId 的静默风险（实测锁定）**：GetConfig 404 时 err=nil、content=""（config.go 不查 GetConfig err）→ 单例零值 → 下游 `invalid host ":0"` panic 在 Connect 而非 Nacos 处
 
 **链 B：localConfigDb 链（fallback）**
@@ -19,15 +19,15 @@
 
 **SQL 链（2026-09-02 阶段二新增，同 configserver.yml 分流）**
 - Nacos `dataId=database`（group 仍 iot_data_server）→ SqlConfig（host/port/user/password/databasename/maxopenconns/maxidleconns/connmaxlife，四要素必填缺失即 panic）
-- test-env 指向 test_db_pg 影子表库（账号 `test_user`，口令见 test-env）；DSN 由 url.UserPassword 转义（无 Mongo %40 问题）
+- run-local 指向 test_db_pg 影子表库（账号 `test_user`，口令见 run-local）；DSN 由 url.UserPassword 转义（无 Mongo %40 问题）
 
-## 标准实例（test-env skill 部署）
+## 标准实例（run-local skill 部署）
 
 - 容器 `mongo`，端口 **27017**，mongo:4.4，认证模式
-- root：`admin / <test-env 口令>`（admin 库，roles: root）——mongo.yml 的 admin 即此用户（authSource=admin 默认，与"URI 无 authSource"约束自洽）
+- root：`admin / <run-local 口令>`（admin 库，roles: root）——mongo.yml 的 admin 即此用户（authSource=admin 默认，与"URI 无 authSource"约束自洽）
 - 业务库 `rbiot`（集合按需自动创建）
-- 部署：`bash ~/.config/opencode/skills/test-env/scripts/mongo.sh`
-- Nacos：`bash ~/.config/opencode/skills/test-env/scripts/nacos.sh`（先 opengauss 后 nacos）+ `nacos-seed.sh`
+- 部署：`bash ~/.config/opencode/skills/run-local/scripts/mongo.sh`
+- Nacos：`bash ~/.config/opencode/skills/run-local/scripts/nacos.sh`（先 opengauss 后 nacos）+ `nacos-seed.sh`
 
 ## 本仓库测试配置链
 

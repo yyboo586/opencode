@@ -8,7 +8,7 @@
 #   --repo PATH       仓库路径或 /mnt/d/platform 下的目录名（默认当前目录）
 #   --build-only      只构建，不跑测试
 #   --no-build        跳过构建，只跑测试
-#   --with-db         测试必须依赖 test-env 的 opengauss/txsql；未就绪直接失败（不自动启动）
+#   --with-db         测试必须依赖 run-local 的 opengauss/txsql；未就绪直接失败（不自动启动）
 #   --pkg PKG         只跑指定 Go 包（go test PKG）
 #   --run REGEX       只跑匹配的测试（go test -run REGEX）
 #   --timeout SEC     每步超时，默认 600
@@ -157,12 +157,12 @@ fi
 
 if has_target test; then
     if [ "$with_db" -eq 1 ] && ! db_ready; then
-        echo "build-test: --with-db 要求 opengauss/txsql 已运行；请先加载 test-env skill 启动，不自动起库。" >&2
+        echo "build-test: --with-db 要求 opengauss/txsql 已运行；请先加载 run-local skill 启动，不自动起库。" >&2
         exit 3
     fi
     if [ "$with_db" -eq 0 ] && ! db_ready; then
         echo "build-test: BUILD OK；TEST SKIPPED（opengauss/txsql 未就绪）。" >&2
-        echo "build-test: 需要测试时先走 test-env skill 起库，再执行 --with-db。" >&2
+        echo "build-test: 需要测试时先走 run-local skill 起库，再执行 --with-db。" >&2
         exit 0
     fi
     if run_step "test" make test; then

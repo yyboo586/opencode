@@ -1,5 +1,5 @@
 #!/bin/bash
-# down.sh — 停止 test-env 部署的测试容器（自包含）
+# down.sh — 停止 run-local 部署的测试容器（自包含）
 # 只停本 skill 部署的实例（固定名 mongo/redis/nacos/emqx，含旧规则遗留的 -2/-3 后缀实例），不碰用户已有容器
 
 set -euo pipefail
@@ -28,4 +28,4 @@ echo "停止 Mock（endpoint/http/device-sim）..."
 docker ps -a --format '{{.Names}}' | grep -E '^mock-(endpoint|http|device-sim)$' | xargs -r docker rm -f
 
 echo ""
-echo "所有 test-env 容器已停止"
+echo "所有 run-local 容器已停止"

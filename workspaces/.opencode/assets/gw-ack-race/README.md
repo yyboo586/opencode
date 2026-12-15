@@ -18,7 +18,7 @@
 
 ## 关联文档
 
-- [边缘控制回执异常：同设备 ACK 覆盖](../../tracking/rb_edge.md)
+- [边缘控制回执异常：同设备 ACK 覆盖](../../tracking/rbEdgeServer.md)
 - 重点看「证据链」里的“Go 模拟”一节。
 
 ## 安装与启动

@@ -7,16 +7,15 @@
 | `rbruleserver-tracing` | 文档 | `archive/tracking/rbruleserver/链路追踪实施验证.md` | rbruleserver | 已完成 | 2026-11-04 |
 | `rbruleserver-logevent` | 文档 | `archive/tracking/rbruleserver/logevent上报.md` | rbruleserver | 已完成 | 2026-11-04 |
 | `log-uplink-pipeline` | 文档 | `memory/日志上行管线.md` | workspace | 现行 | 2026-11-20 |
-| `local-orchestration` | 文档 | `memory/本地服务编排.md` | workspace | 已过时 | 2026-11-24 |
 | `mqtt-navbar-spin` | 文档 | `archive/tracking/rb-mqtt-server-page/navbar-spin.md` | rb-mqtt-server-page | 已完成 | 2026-11-04 |
 | `edge-server` | 文档 | `memory/边缘服务器.md` | workspace | 现行 | 2026-11-04 |
-| `gateway-ce18adb08289` | 文档 | `memory/网关设备-CE18ADB08289.md` | workspace | 现行 | 2026-12-09 |
+| `gateway-ce18adb08289` | 文档 | `memory/rbEdgeServer/网关设备-CE18ADB08289.md` | rbEdgeServer | 现行 | 2026-12-09 |
 | `central-server` | 文档 | `memory/中央服务器.md` | workspace | 现行 | 2026-11-04 |
 | `archify-artifacts` | 文档 | `memory/archify产物索引.md` | workspace | 现行 | 2026-11-24 |
 | `log-output` | 文档 | `memory/log-output-edge-rule.md` | workspace | 现行 | 2026-11-24 |
 | `rulego-send-slow-chain` | 文档 | `tracking/rulego-send-ruleserver-慢链取证.md` | rbEdgeServer | 笔记 | 2026-11-24 |
-| `rbedge-todo` | 文档 | `tracking/rb_edge.md` | rbEdgeServer | 进行中 | 2026-12-15 |
-| `rbiot-todo` | 文档 | `tracking/rb_iot.md` | rbiotserver | 进行中 | 2026-12-15 |
+| `rbedge-todo` | 文档 | `tracking/rbEdgeServer.md` | rbEdgeServer | 进行中 | 2026-12-15 |
+| `rbiot-todo` | 文档 | `tracking/rbiotserver.md` | rbiotserver | 进行中 | 2026-12-15 |
 | `log-trace-governance` | 文档 | `tracking/日志与链路治理.md` | workspace | 受阻 | 2026-11-04 |
 | `audit-log-deploy-governance` | 章节 | `tracking/日志与链路治理.md#一、日志分类与落盘（先止血）` | Deployment | 受阻 | 2026-11-04 |
 | `trace-query-api` | 章节 | `tracking/日志与链路治理.md#三、查询契约（后定接口）` | rblogserver | 受阻 | 2026-11-04 |
@@ -42,9 +41,9 @@
 | `rbruleserver-run-local` | 文档 | `memory/rbruleserver/run-local.md` | rbruleserver | 现行 | 2026-11-24 |
 | `rbruleserver-trace-http-mcp` | 文档 | `memory/rbruleserver/HTTP与MCP入口埋点分析.md` | rbruleserver | 现行 | 2026-11-24 |
 | `rbruleserver-logserver-batch-write` | 文档 | `memory/rbruleserver/logserver-提供批量写入接口.md` | rbruleserver | 现行 | 2026-11-24 |
-| `rbiotdataserver-local-run` | 文档 | `memory/rbIotDataserver/local-run.md` | rbIotDataserver | 现行 | 2026-11-24 |
+| `rbiotdataserver-local-run` | 文档 | `memory/rbIotDataserver/run-local.md` | rbIotDataserver | 现行 | 2026-11-24 |
 | `rbiotdataserver-test-env-mongo` | 文档 | `memory/rbIotDataserver/test-env-mongo.md` | rbIotDataserver | 现行 | 2026-11-24 |
-| `rbiotdataserver-todo` | 文档 | `tracking/rb_iot_data.md` | rbIotDataserver | 进行中 | 2026-12-15 |
+| `rbiotdataserver-todo` | 文档 | `tracking/rbIotDataserver.md` | rbIotDataserver | 进行中 | 2026-12-15 |
 | `session-efficiency` | 文档 | `tracking/会话效率基线-2026-12.md` | workspace | 进行中 | 2026-12-05 |
 
 > 服务仓单仓主题已并入本表（topic 带仓库前缀，canonical 在 `memory/<repo>/`）；Deployment / Practice 单仓主题见各仓 `TOPICS.md`。

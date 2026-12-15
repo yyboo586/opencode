@@ -111,8 +111,8 @@ url: "https://172.172.0.100:9530/power-meter/query/aggregate/noaudit/result"
 
 ## 相关 tracking 文档
 
-- [rbIotServer 服务待办与问题台账](rb_iot.md)
+- [rbIotServer 服务待办与问题台账](rbiotserver.md)
 
 ## 来源
 
-- 原 `tracking/rbIotDataserver-1.5.x-生产部署准备.md`（2026-09-10，改名为 `tracking/rb_iot_data.md` 并作为 T1 待办事项）
+- 原 `tracking/rbIotDataserver-1.5.x-生产部署准备.md`（2026-09-10，改名为 `tracking/rbIotDataserver.md` 并作为 T1 待办事项）

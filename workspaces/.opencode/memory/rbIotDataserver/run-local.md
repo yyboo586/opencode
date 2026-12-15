@@ -1,7 +1,7 @@
 # 本地启动服务（rbIotDataserver）
 
 > 项目事实：本地把服务跑起来需要什么、配置链怎么走、哪里会炸。
-> 播种与环境部署由 test-env skill 负责（nacos-seed.sh / nacos.sh / mongo.sh / db.sh），本文不重复其内容。
+> 播种与环境部署由 run-local skill 负责（nacos-seed.sh / nacos.sh / mongo.sh / db.sh），本文不重复其内容。
 
 ## 前置依赖
 
@@ -129,14 +129,14 @@
 
 ## 启动步骤
 
-1. **起环境 + 播种**（test-env skill）：`nacos.sh`（先 opengauss 后 nacos）+ `mongo.sh` + `nacos-seed.sh`（幂等；播种 mongo/forward/database/mqtt_forward 四个 dataId）
+1. **起环境 + 播种**（run-local skill）：`nacos.sh`（先 opengauss 后 nacos）+ `mongo.sh` + `nacos-seed.sh`（幂等；播种 mongo/forward/database/mqtt_forward 四个 dataId）
 	- **本地模式替代**：不想起 Nacos 时，清空 configserver.yml 的 ip/port，至少补齐 configs/database.yml（仓内模板）+ forward.yml 等模块文件，直接跳过播种
 2. **表就位**：test_db_pg 的 t_forever/t_forward/t_device 由契约测试 ensureSchema 自举（跑过 `go test ./internal/dataserver/data/` 即满足）
 3. **启动（Docker，推荐）**：仓库根 `bash scripts/run-local.sh`
 	- host 交叉编译 → `docker build` → 容器 `rbiotdataserver-local`（`--network host`、`--user`、`--rm`）
 	- `configs/` 整目录只读挂载到 `/usr/local/rbiotdataserver/configs`；镜像 WORKDIR 固定，配置链不再依赖宿主 cwd
 	- 状态外置：默认 `$HOME/local/rbIotDataserver`（`RBDATA_STATE_DIR` 覆盖），`logs/` 与 `nacos/` 落该目录，仓库根不留 logs/
-	- 启动前播种 platform-base + powermeter（test-env 的 `nacos-seed.sh` 未覆盖 powermeter），预检 9090/6061；同名容器残留按提示 `docker stop rbiotdataserver-local`
+	- 启动前播种 platform-base + powermeter（run-local 的 `nacos-seed.sh` 未覆盖 powermeter），预检 9090/6061；同名容器残留按提示 `docker stop rbiotdataserver-local`
 	- `SKIP_BUILD=1 bash scripts/run-local.sh` 复用已有 `rbiotdataserver:local` 镜像
 	- 手工裸跑（仅排查）：`go build -o rbIotDataserver . && ./rbIotDataserver`，仍须从仓根启动
 4. **成功判据**（容器 stdout 与 `$RBDATA_STATE_DIR/logs/app.log`）：
@@ -145,7 +145,7 @@
 
 ## 已知坑
 
-- **`powermeter` dataId 缺失即启动 panic**：`InitPowerMeterConfig` 的 Nacos 分支对空内容 fail-fast（`nacos: get config empty (dataId=powermeter, group=iot_data_server)`）；test-env 的 `nacos-seed.sh` 只播 mongo/forward/database/mqtt_forward，run-local 已补播 `configs/powermeter.yml`
+- **`powermeter` dataId 缺失即启动 panic**：`InitPowerMeterConfig` 的 Nacos 分支对空内容 fail-fast（`nacos: get config empty (dataId=powermeter, group=iot_data_server)`）；run-local 的 `nacos-seed.sh` 只播 mongo/forward/database/mqtt_forward，run-local 已补播 `configs/powermeter.yml`
 - **Nacos 404 静默**：GetConfig 未命中时 err=nil、content=""（config.go 不查 err）→ 零值配置静默传播，panic 发生在下游使用处而非 Nacos 处——排查时先核 dataId 是否播种（`powermeter` 例外：ReadNacosConfig 对空内容直接 panic）
 - **本地模式按模块读取**：configserver.yml ip/port 置空走本地分支时，被模块引用的 yml（database/forward/mqttforward/powermeter）缺失 → ReadFile panic；仓内只保证 platform-base/database 模板，其余按需自建
 - **Mongo 密码 %40**：database.go:79 裸拼 URI，密码含 `@` 须写 `%40`（driver 解码后命中）；SQL 链已由 rbstorage.BuildDSN 做 userinfo 转义（2026-11-02 起），配置写原始密码即可
