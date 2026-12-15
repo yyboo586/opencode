@@ -11,9 +11,9 @@
 | `skills/memory/` | 记忆协同机制 skill（不再常驻注入；AGENTS.md §1 触发，读写记忆前加载；具体事实见工作区文档 README） | git |
 | `README.md` | 全局配置事实说明（本文件，目录结构唯一真相源） | git |
 | `workspaces/` | 工作区文档（当前工作区：`README.md` 事实 + `AGENTS.md` 规则 + `.opencode/` 记忆根；由工作区根 relay 注入；多工作区再加子目录） | git |
-| `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；默认模型与权限；实际模型由 `subagent-orchestration` 选择） | git |
+| `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；权限；模型由 `subagent-orchestration` 选择） | git |
 | `bin/` | 本地可执行工具（`memory-lint`、`opencode-db`） | 本地（构建产物，`.gitignore` 排除） |
-| `docs/` | 机制/设计文档（`document-collaboration.md`；历史文档在 `docs/archive/`） | git |
+| `docs/` | 历史设计文档归档（`docs/archive/`） | git |
 | `lib/` | 共享 Python 库（`opencode_db.py`） | git |
 | `skills/` | 用户级技能（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
 | `plugins/` | 本地插件（`memory-guard`：记忆写入校验 / 回滚） | git |

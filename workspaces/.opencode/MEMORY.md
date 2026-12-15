@@ -68,18 +68,14 @@
 ### rblogserver
 
 ### rbEdgeServer
-- [position 已知缺陷（覆写残留 / 同毫秒跳过）](tracking/position已知缺陷.md) — 受阻（2026-10-24）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
-- [P0-A：vd 写路径移出设备锁（单 writer + rename）](tracking/P0A-vd写路径单writer.md) — 进行中（2026-12-05）
-- [边缘控制回执异常：同设备 ACK 覆盖](tracking/边缘控制回执异常-同设备ACK覆盖.md) — 进行中（2026-12-10）
-- [网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0）](tracking/网关下行QoS不一致-2026-12-07.md) — 探索中（2026-12-07）
+- [rbEdgeServer 服务待办与问题台账](tracking/rb_edge.md) — 进行中（2026-12-15）
 
 ### rbiotserver
-- [TXSQL 字符序冲突：4 对大小写设备名撞 uk_t_device_name](tracking/txsql字符序冲突.md) — 受阻（2026-11-04）
-- [Visualdevice 锁对象复制缺陷](tracking/rbiotserver-visualdevice-lock-copy.md) — 2026-11-05
+- [rbIotServer 服务待办与问题台账](tracking/rb_iot.md) — 进行中（2026-12-15）
 
 ### rbIotDataserver
-- [1.5.x 部署准备](tracking/rbIotDataserver-1.5.x-生产部署准备.md) — 进行中（2026-09-10）
+- [rbIotDataserver 服务待办与问题台账](tracking/rb_iot_data.md) — 进行中（2026-12-15）
 
 ### rbruleserver
 

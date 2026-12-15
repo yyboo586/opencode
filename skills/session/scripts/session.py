@@ -423,7 +423,12 @@ def cmd_list(args):
             hay = f"{s.title} {s.id} {s.directory}".lower()
             if args.query.lower() not in hay:
                 continue
-        if args.date and fmt_date(s.time_updated) != args.date:
+        day = fmt_date(s.time_updated)
+        if args.date and day != args.date:
+            continue
+        if args.since and day < args.since:
+            continue
+        if args.until and day > args.until:
             continue
         items.append(s)
         if len(items) >= args.limit:
@@ -955,6 +960,8 @@ def main():
     p = sub.add_parser("list", help="按标题/日期找会话")
     p.add_argument("query", nargs="?", default="")
     p.add_argument("--date", help="YYYY-MM-DD")
+    p.add_argument("--since", help="YYYY-MM-DD，更新时间下限（含）")
+    p.add_argument("--until", help="YYYY-MM-DD，更新时间上限（含）")
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(func=cmd_list)
 

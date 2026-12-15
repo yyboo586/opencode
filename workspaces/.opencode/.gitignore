@@ -4,7 +4,7 @@ package.json
 package-lock.json
 bun.lock
 
-# relay：机器本地 bootstrap，不入库（内容见全局仓 workspaces/platform/README.md）
+# relay：机器本地 bootstrap，不入库（内容见 ~/.config/opencode/workspaces/README.md）
 opencode.json
 
 # assets 里的 mock 编译产物（由 main.go 重建）

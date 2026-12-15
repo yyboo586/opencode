@@ -18,13 +18,13 @@
 
 ## 关联文档
 
-- [边缘控制回执异常：同设备 ACK 覆盖](../../tracking/边缘控制回执异常-同设备ACK覆盖.md)
+- [边缘控制回执异常：同设备 ACK 覆盖](../../tracking/rb_edge.md)
 - 重点看「证据链」里的“Go 模拟”一节。
 
 ## 安装与启动
 
 ```bash
-cd /mnt/d/platform/.opencode/assets/gw-ack-race
+cd ~/.config/opencode/workspaces/.opencode/assets/gw-ack-race
 
 # 两种不同命令：A=开（powerstate_3=1），B=关（powerstate_3=0）
 # 不被覆盖：网关 250ms 返回，A/B 各自收到自己的响应

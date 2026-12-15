@@ -79,7 +79,7 @@ bash .opencode/skills/test-env/scripts/db.sh up          # 全部
 bash .opencode/skills/test-env/scripts/txsql.sh
 ```
 
-脚本内置：镜像缺省时从工作区 `/mnt/d/platform/txsql-mysql_8.0.30.img` docker load（可用 `TXSQL_IMG` 指定路径）；已运行则跳过；已停止则复用；不存在则创建（固定容器名 txsql、端口 3307）。90s 内轮询 mysqladmin ping。root=Test@1234，首次启动自动兜底建 test_db（utf8mb4）。
+脚本内置：镜像缺省使用本机 `txsql-mysql:8.0.30`；本机无镜像时用 `TXSQL_IMG` 指定 `docker save` 产物路径（工作区不再保留固定 img）。已运行则跳过；已停止则复用；不存在则创建（固定容器名 txsql、端口 3307）。90s 内轮询 mysqladmin ping。root=Test@1234，首次启动自动兜底建 test_db（utf8mb4）。
 
 用途：TDSQL 主备形态的 MySQL 协议替身（TXSQL = TencentDB for MySQL / TDSQL 的开源内核，100% 兼容原生 MySQL 8.0）。executor 包 MySQL 分支对 TDSQL 的兼容性验证以此为基准。
 
@@ -153,7 +153,7 @@ bash .opencode/skills/test-env/scripts/mock.sh down / status
 
 - 源码在 `assets/mock/`（说明见其 `README.md`）：endpoint 替代 rbendpoint、http 替代 DU + 远端 IoT、device-sim 模拟设备上报/收指令。
 - 部署形态：宿主 Go 静态编译到 `assets/mock/bin/` → alpine 容器（固定名 `mock-endpoint` / `mock-http` / `mock-device-sim`，host 网络），脚本内置端口就绪轮询。
-- 与 `platform/local/` compose 的 `local-mock-*` 容器端口互斥（9096/9999），勿同时运行；endpoint mock 的 `pb/` 与 rbEdgeServer proto 生成物需同步。
+- 与旧 `local` 快照（`z_archive/envs/local/`，历史快照、脚本未修复）的 compose `local-mock-*` 容器端口互斥（9096/9999），勿同时运行；endpoint mock 的 `pb/` 与 rbEdgeServer proto 生成物需同步。
 
 ## Step 3: 健康确认
 

@@ -70,11 +70,11 @@ start_one() {
     fi
 
     if [ "$name" = "endpoint" ] && port_busy 9096; then
-        echo "❌ 端口 9096 已被占用（platform/local compose 的 local-mock-endpoint-1？）" >&2
+        echo "❌ 端口 9096 已被占用（旧 local 快照 z_archive/envs/local/ 的 local-mock-endpoint-1？）" >&2
         exit 1
     fi
     if [ "$name" = "http" ] && port_busy 9999; then
-        echo "❌ 端口 9999 已被占用（platform/local compose 的 local-mock-http-1？）" >&2
+        echo "❌ 端口 9999 已被占用（旧 local 快照 z_archive/envs/local/ 的 local-mock-http-1？）" >&2
         exit 1
     fi
     if [ "$name" = "device-sim" ] && ! docker ps --format '{{.Names}}' | grep -qx emqx; then

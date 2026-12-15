@@ -6,7 +6,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 # code-review — 双审流程
 
 > 工程实践原则见 `engineering-practices` skill；本 skill（含 `references/`）是流程、模板、清单、审核不变量与变更类型规则的唯一真相源。
-> 子 Agent 的模型池/选择弹框/上下文预算/会话复用/监控在 `subagent-orchestration` skill；审核者人设与权限在 `~/.config/opencode/agents/reviewer-a.md` / `reviewer-b.md`（agent 里的 model 只作默认）；本 skill 负责双审业务规则。
+> 子 Agent 的模型池/选择弹框/上下文预算/会话复用/监控在 `subagent-orchestration` skill；审核者人设与权限在 `~/.config/opencode/agents/reviewer-a.md` / `reviewer-b.md`（模型由 `subagent-orchestration` 传入）；本 skill 负责双审业务规则。
 
 ## 触发
 
@@ -22,7 +22,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 1. **定范围**：单仓还是跨仓；审 `staged`、某个 commit、working tree，还是包含未跟踪文件。
 2. **列清单**：`git status --porcelain`、`git diff --cached --stat`、`git diff --stat`；记录文件数和增删行。把 `git status --porcelain` 原文存到 `/tmp/opencode/review-<id>.status.before`，审核后对比。
 3. **存 diff**：全量 diff 存 `/tmp/opencode/review-<id>.diff`，reviewer prompt 只给路径 + 文件清单，不贴全量 diff。
-4. **读依据**：项目 `AGENTS.md`、`specs/constitution.md`、`openspec/specs`、`CHANGELOG`、相关 tracking。
+4. **读依据**：项目 `AGENTS.md` / `CLAUDE.md`、项目宪法（按仓实际：内联在 `AGENTS.md`「核心原则」、`.specify/constitution.md`、或 `specs/constitution.md`）、`openspec/specs`、`CHANGELOG`、相关 tracking；不存在的跳过。
 5. **范围不清**：优先当前暂存区；无暂存看 working tree；仍不清则问用户，不猜。
 
 ### 0.1 变更画像（自动分类）
@@ -63,10 +63,17 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 - 先按 `subagent-orchestration` skill：
   1. `opencode models` 预检，`question` 弹框选 A/B 两个**不同**模型（默认池见该 skill 的 `references/models.md`）；建任务状态文件；
   2. 并行调用 `reviewer-a` / `reviewer-b`，显式传 `model`；记录 sessionID；
-  3. 上下文预算 40K 软 / 50K 硬；同侧轮换、模型兜底、超时检查按该 skill。
+  3. 上下文预算 300K 软 / 400K 硬 / 500K 紧急；同侧轮换、模型兜底、超时检查按该 skill。
 - 两者的 prompt 必须包含：范围、主题、变更画像、分类复核、重点、只读、独立性、输出格式、上下文预算/状态回报（见下）。
 - 禁止把 A 的结论写进 B 的 prompt，也不要把 A 的报告转给 B。
 - 每个 reviewer prompt 控制在 ~10KB 以内；不贴全量 diff。
+
+### 模型选择（必须弹框）
+
+- 预检 `opencode models`，用 `question` **一次两问**：Reviewer A 模型、Reviewer B 模型；默认对来自 `subagent-orchestration/references/models.md`（review 默认 `#max`），置顶；
+- 允许只改一侧、换档或自由输入池外模型；A/B 必须不同；
+- 用户触发时已给 `A=... B=...` 才跳过；**不得用默认值静默开始**；
+- 选择结果写入任务状态文件，follow-up / 轮换沿用，不重复弹框。
 
 ### reviewer prompt 模板
 
@@ -80,7 +87,8 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 独立性：不要读取任何其他审核者的报告。
 分类复核：独立复核每个 hunk 的标签；不同意时单列“分类分歧”，并说明按哪套规则审。
 上下文预算：开始、每批文件后、最终报告前跑 `python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_SESSION_ID" | grep -E '^\| [0-9]+ ' | tail -1` 读最后一行 ctx；
-             ≥40K 停止开新文件并输出 handoff（已审/未审/发现+证据/未决/ctx，≤4KB）；≥50K 立即停止，只返回 handoff。
+             ≥300K 停止开新文件并输出 handoff；≥400K 只完成当前原子编辑/校验后返回 handoff；≥500K 立即停止，只返回 handoff。
+             handoff 合同按 `subagent-orchestration` §5.1：old_session/key_turns、已审/未审文件、发现+证据、未决、工作区状态、ctx；只写指针，不贴原文、不压缩。
 状态回报：每批文件后一行 `ctx=...；已审=...；剩余=...`；最终报告含 model / ctx_start / ctx_end / 状态 / 已审 / 未审。
 输出：P0–P3，每条 file:line、问题、证据（命令/输出/代码引用）、影响、已证实/推测、来源规则（E/I/B/T/F 或 工程约束）；
       逐 hunk 标注 E/I/B/T/F；先给总体结论（可提交 / 需修复 / 阻断），只指位置和方向，不贴完整补丁。
@@ -210,7 +218,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 - 把注释掉/静默 skip 的测试当测试治理通过，不检查覆盖损失。
 - 多标签只审一种规则，报告不出覆盖矩阵。
 - 两个 reviewer 用同一模型 / 同家族（盲区相关）。
-- 子 Agent 上下文 70K 还在跑；主 Agent 不看 ctx 直接采信。
+- 子 Agent 超过 400K 还在开新文件 / 超过 500K 还在跑；主 Agent 不看 ctx 直接采信。
 - 主 Agent sleep/轮询或傻等；子 Agent 返回上下文切换却不起新 session。
 - 省略 `model` 参数，reviewer 继承主 Agent 模型。
 
@@ -221,7 +229,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 | `engineering-practices` skill | 工程实践原则（错误不吞 / 依赖注入 / 标准库优先 / 封装 / 契约） |
 | `AGENTS.md` §3 | 触发加载 `engineering-practices` / `tdd` / 本 skill |
 | `subagent-orchestration` skill | 子 Agent 模型池/弹框/复用/轮换/ctx/监控/兜底 |
-| `reviewer-a.md` / `reviewer-b.md` | 审核者人设 + 权限 + 默认模型（实际模型由 subagent-orchestration 选择） |
+| `reviewer-a.md` / `reviewer-b.md` | 审核者人设 + 权限（模型由 subagent-orchestration 选择） |
 | 本 skill | 流程、模式、prompt、清单、报告格式、审核不变量 |
 | `references/change-types.md` | EIBTF 类型细则、置信度、多标签并集规则 |
 | `tdd` skill | 测试有效性判定 |

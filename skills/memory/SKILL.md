@@ -10,7 +10,7 @@ description: 记忆协同机制与文档写入规则：分层路由、tracking/m
 > 2026-11-23 双域 tracking：部署域 + 工作区代码/跨仓域；工作区 `MEMORY.md` 汇总跨根活跃条目。
 > 2026-11-24 新增关联资产层（工作区/跨仓在记忆根 `assets/`，单仓在 `<repo>/.opencode/assets/`；lint 不扫描；归档文档的截图也在此，链接用 `../../assets/`）。
 > 2026-11-24 简化字段规则：必填仅 `title/type/date/repo`；不再校验 summary 长度、topic 格式、模板章节/版本、task 冻结、blocker/superseded_by；位置/索引/TOPICS/时间线仍强制。
-> 给人看的背景、示例与 FAQ 见 `~/.config/opencode/docs/document-collaboration.md`；目录结构与 Git 透明等事实见工作区文档 `README.md` 的「记忆层」（`~/.config/opencode/workspaces/`）；行为约束见工作区文档 `AGENTS.md`。
+> 目录结构与 Git 透明等事实见工作区文档 `README.md` 的「记忆层」（`~/.config/opencode/workspaces/`）；行为约束见工作区文档 `AGENTS.md`。
 
 ## 0. 使用方式
 
@@ -29,7 +29,6 @@ description: 记忆协同机制与文档写入规则：分层路由、tracking/m
 | 本 skill | 机制唯一源 | 状态机、模板、索引、授权、同步流程 | 具体记忆根、仓级文档格式 |
 | 工作区 `README.md`「记忆层」 | 参数事实源 | 记忆根、例外仓库、Git 透明、工具路径 | 行为规则（指向本 skill） |
 | 仓 `AGENTS.md` | 仓级差异 | 本仓文档格式、判定矩阵、案例 | 通用机制（指向本 skill） |
-| `~/.config/opencode/docs/document-collaboration.md` | 人读说明 | 背景、示例、FAQ | 规范性规则（指向本 skill） |
 | `memory-lint` / `memory-guard` | 执行层 | 校验规则、基线、回滚 | 规则解释（注释引用本 skill） |
 
 ## 1. 分层与路由
@@ -255,7 +254,7 @@ template: topic-note-v1
 ## 4. 工具与检索
 
 - 单一实现：`memory-lint` 安装到 `~/.config/opencode/bin/memory-lint`；源码 / 维护位置见工作区文档 README 的「记忆层」→「工具与例外」。
-- L1 校验按记忆根跑：对工作区文档 README 列出的每个记忆根执行 `memory-lint --repo <root>`；工作区记忆根用 `--repo ~/.config/opencode/workspaces`（含 `.opencode` 的父目录）覆盖 tracking/archive + 所有服务仓 memory + 跨仓 memory；例外根分别按本仓跑一次（查本仓 tracking/archive/memory，`assets/` 不在扫描范围）。服务仓 `--repo <repo>` 返回 `found:false`，不再使用。默认 baseline 模式（历史欠账不拦，新增错误拦），`--strict` 忽略 baseline；规则见 §2 与 `internal/memory`。跨根清单不由 lint 校验，需人工同步。
+- L1 校验按记忆根跑：对工作区文档 README 列出的每个记忆根执行 `memory-lint --repo <root>`；工作区记忆根用 `--repo ~/.config/opencode/workspaces`（含 `.opencode` 的父目录）覆盖 tracking/archive + 所有服务仓 memory + 跨仓 memory；例外根分别按本仓跑一次（查本仓 tracking/archive/memory，`assets/` 不在扫描范围）。服务仓 `--repo <repo>` 返回 `found:false`，不再使用。默认 baseline 模式（历史欠账不拦，新增错误拦），`--strict` 忽略 baseline；规则见 §2 与 `Practice/workbench/internal/sessions/memory`（入口 `Practice/workbench/cmd/memory-lint`）。跨根清单不由 lint 校验，需人工同步。
 - L2 写入门 `plugins/memory-guard.ts`：比对写入前后 hash，新增 error 回滚并返回违规列表；覆盖工作区文档 README 列出的每个记忆根，并保护 `MEMORY.md` / `TOPICS.md`。
 - 子命令：`--search` 检索、`--stats` 统计、`--write-index` 重建 `MEMORY.md` / 归档索引（仅工作区文档 README 标记为「有本仓索引」的根；服务仓无项目索引，不要跑）、`--write-baseline` 收缩基线（先开再清理：欠账写对应根的 `.opencode/memory-lint-baseline.json`）。
 - 检索：会话开始读工作区 `MEMORY.md`（服务仓唯一入口）；例外根先读本仓 `MEMORY.md`。查主题先读工作区 `TOPICS.md`，再用 `--search` 匹配 topic / 标题 / 文件名 / 正文，active 优先。归档文档照样过 lint。工作区 `--search` 覆盖工作区 tracking/archive + 所有服务仓 memory + 跨仓 memory；例外根单独 `--search` 才覆盖本仓 tracking/archive/memory。

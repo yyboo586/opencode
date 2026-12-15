@@ -1,6 +1,6 @@
 # 本地 Mock 服务（test-env 资源）
 
-> 2026-09-22 从 `platform/local/mock/` 迁入。`platform/local/` 的全量 compose 仍构建同名容器（构建路径见其 `build.sh`）。
+> 2026-09-22 从 `platform/local/mock/` 迁入。旧 `local` 快照已归档到 `z_archive/envs/local/`（历史快照，脚本未修复），其全量 compose 仍构建同名容器（构建路径见其 `build.sh`）。
 > 用途：替代服务本地联调时缺失的真实依赖，由 `scripts/mock.sh` 部署为固定名容器（host 网络）。
 
 | 目录 | 端口 | 替代的真实服务 | 行为 |
@@ -18,7 +18,7 @@ bash ~/.config/opencode/skills/test-env/scripts/mock.sh up --force    # 源码�
 bash ~/.config/opencode/skills/test-env/scripts/mock.sh status / down
 ```
 
-宿主需要 Go 工具链（在 `assets/mock/bin/` 静态编译，容器只挂二进制，无需 Dockerfile）。与 `platform/local/` compose 的 `local-mock-*` 容器端口互斥，勿同时运行。
+宿主需要 Go 工具链（在 `assets/mock/bin/` 静态编译，容器只挂二进制，无需 Dockerfile）。与旧 `local` 快照（`z_archive/envs/local/`）compose 的 `local-mock-*` 容器端口互斥，勿同时运行。
 
 ## 维护
 

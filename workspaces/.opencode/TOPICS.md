@@ -15,10 +15,8 @@
 | `archify-artifacts` | 文档 | `memory/archify产物索引.md` | workspace | 现行 | 2026-11-24 |
 | `log-output` | 文档 | `memory/log-output-edge-rule.md` | workspace | 现行 | 2026-11-24 |
 | `rulego-send-slow-chain` | 文档 | `tracking/rulego-send-ruleserver-慢链取证.md` | rbEdgeServer | 笔记 | 2026-11-24 |
-| `rbedge-vd-write-path` | 文档 | `tracking/P0A-vd写路径单writer.md` | rbEdgeServer | 进行中 | 2026-12-05 |
-| `edge-command-ack-timeout` | 文档 | `tracking/边缘控制回执异常-同设备ACK覆盖.md` | rbEdgeServer | 进行中 | 2026-12-10 |
-| `gateway-downlink-qos-mismatch` | 文档 | `tracking/网关下行QoS不一致-2026-12-07.md` | rbEdgeServer | 探索中 | 2026-12-07 |
-| `visualdevice-lock-copy` | 文档 | `tracking/rbiotserver-visualdevice-lock-copy.md` | rbiotserver | 笔记 | 2026-11-05 |
+| `rbedge-todo` | 文档 | `tracking/rb_edge.md` | rbEdgeServer | 进行中 | 2026-12-15 |
+| `rbiot-todo` | 文档 | `tracking/rb_iot.md` | rbiotserver | 进行中 | 2026-12-15 |
 | `log-trace-governance` | 文档 | `tracking/日志与链路治理.md` | workspace | 受阻 | 2026-11-04 |
 | `audit-log-deploy-governance` | 章节 | `tracking/日志与链路治理.md#一、日志分类与落盘（先止血）` | Deployment | 受阻 | 2026-11-04 |
 | `trace-query-api` | 章节 | `tracking/日志与链路治理.md#三、查询契约（后定接口）` | rblogserver | 受阻 | 2026-11-04 |
@@ -46,6 +44,7 @@
 | `rbruleserver-logserver-batch-write` | 文档 | `memory/rbruleserver/logserver-提供批量写入接口.md` | rbruleserver | 现行 | 2026-11-24 |
 | `rbiotdataserver-local-run` | 文档 | `memory/rbIotDataserver/local-run.md` | rbIotDataserver | 现行 | 2026-11-24 |
 | `rbiotdataserver-test-env-mongo` | 文档 | `memory/rbIotDataserver/test-env-mongo.md` | rbIotDataserver | 现行 | 2026-11-24 |
+| `rbiotdataserver-todo` | 文档 | `tracking/rb_iot_data.md` | rbIotDataserver | 进行中 | 2026-12-15 |
 | `session-efficiency` | 文档 | `tracking/会话效率基线-2026-12.md` | workspace | 进行中 | 2026-12-05 |
 
 > 服务仓单仓主题已并入本表（topic 带仓库前缀，canonical 在 `memory/<repo>/`）；Deployment / Practice 单仓主题见各仓 `TOPICS.md`。

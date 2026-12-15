@@ -1,6 +1,6 @@
 ---
 name: rules-audit
-description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错误事实、去重复、单源、降常驻 token，并检查 skill 重叠、规则归属与项目副本漂移。触发：规则审计 / 整理 AGENTS / 清理规则 / 规则体检 / 修死链 / 去重 / 单源 / 规则归属 / 双源 / 降常驻 / AGENTS 瘦身。
+description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错误事实、去重复、单源、降常驻 token，并检查 skill 重叠、规则归属与项目副本漂移；也支持基于会话历史的 skill 体验/效率迭代。触发：规则审计 / 整理 AGENTS / 清理规则 / 规则体检 / 修死链 / 去重 / 单源 / 规则归属 / 双源 / 降常驻 / AGENTS 瘦身 / skill 迭代 / 会话复盘 / 体验优化。
 ---
 
 # rules-audit — 规则文件体检
@@ -10,16 +10,20 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 
 ## 0. 先看上下文
 
-- 先读最近 1–3 天相关会话（`session` skill），确认用户是否刚整理过文档/规则；不要拿旧快照当现状。
+- 先读最近 1–3 天相关会话（`session` skill），确认用户是否刚整理过文档/规则；用户指定窗口时按窗口（如 10 天）。不要拿旧快照当现状。
 - 以当前文件为准：`HEAD`、暂存区、工作区可能三份不同；先 `git status` + `git diff`。
+- **近期变更残留扫描**：按同一时间窗跑 `git log --since=<YYYY-MM-DD> --diff-filter=DR --name-status`（全局仓 + 相关仓），并从会话结论提取被删除/改名/迁移的文件、目录、skill 名；对现行 AGENTS / skills / README grep 旧 basename、旧目录、旧 skill 名，命中即列为候选死链/过期事实。
+- 会话驱动的 skill 使用体验/效率迭代（从会话历史找问题 → 改 skill → 回查验证）见 §8，与 §1–§5 静态体检分开做。
 
 ## 1. 清点与计量
 
 范围（只扫这些路径，不在 9p 工作区根全树 find）：
 
-- 全局：`~/.config/opencode/AGENTS.md` + `skills/*/SKILL.md` + `docs/*.md`（人读说明，只做规则归属对照，不计常驻）
+- 全局：`~/.config/opencode/AGENTS.md` + `README.md` + `skills/*/SKILL.md` + `docs/*.md`（人读说明，只做规则归属对照，不计常驻）
 - 工作区：`~/.config/opencode/workspaces/AGENTS.md` + `README.md`（事实源；工作区根 `.opencode/opencode.json` 是 relay）
-- 项目：各仓 `AGENTS.md` / `CLAUDE.md` + 仓内 `.opencode/skills/`
+- 项目：各仓 `AGENTS.md` / `CLAUDE.md`（含 `z_rb/*`）+ 仓内 `.opencode/skills/`
+- 相邻说明（附带扫路径/旧名引用，不等同规则）：`z_archive/README.md`、记忆根 `assets/*/README.md`、`.opencode/.gitignore` 注释、仓根说明 README
+- 排除：`docs/archive/`、记忆根 `archive/`、`z_archive/` 历史内容只作背景，不报“现行死链”
 
 每个文件记：行数、字符数、估算 token。口径：
 
@@ -30,9 +34,12 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 
 ### 2.1 死链
 
-- 提取反引号内路径（`.opencode/`、`z_刷机/`、`*.md`、脚本），逐个 `test -e`。
-- 区分真死链 / 相对仓根 / 模板占位（`<repo>`、`*`、`**/`）。
+- 提取反引号内路径（`.opencode/`、`z_刷机/`、`*.md`、脚本）和 markdown 链接目标，逐个 `test -e`。
+- 解析基准按顺序尝试：文件所在目录 → skill 目录（skill 内相对引用）→ 所属仓根 → 工作区根 `/mnt/d/platform` → 记忆根 `~/.config/opencode/workspaces/.opencode` → 全局仓 `~/.config/opencode`；任一基址命中即视为存在。
+- 跳过非路径：含 `< > * { } $`、空格、`=`、逗号的模板或命令片段、URL、版本号、类型/API 名（如 `net/http`、`title/type/date/repo`）；无路径分隔符的裸文件名查不到时先按上下文人工判断。
+- 区分真死链 / 相对仓根 / 模板占位（`<repo>`、`*`、`**/`）；历史归档（`docs/archive/`、记忆根 `archive/`）与“已移走 / 历史调整”说明里的旧路径不算现行死链。
 - 修法：指向新位置；无替代则删行；不留“已移走”的历史表项。
+- 需要反复跑时，把解析/过滤逻辑固化为 `scripts/link_scan.py`，不在对话里现写临时脚本。
 
 ### 2.2 错误事实
 
@@ -46,6 +53,8 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 - AGENTS 与 README/代码同事实：AGENTS 只留指针。
 - 会持续变长的案例库/台账：迁 memory（事实）或按需 skill，不留在常驻规则。
 - **机制型 skill vs 教程 / 地址本 / 仓规则**：机制 skill（如 `memory`）是规则源；`docs` 只放背景/示例/FAQ，`README` 只放事实/参数，仓 `AGENTS.md` 只放仓级差异。同一规则在两层都以命令式写出 → 双源；先定源，另一层改指针。
+- README / 教程等事实/说明层出现命令式规则（“禁止…”“必须…”）→ 归 AGENTS 或 skill，该层只留事实/示例/指针。
+- 删除 / 改名 / 移动文档或 skill 时，同一次改动里全仓 grep 旧名（路径 + skill 名 + 文件名）并清掉引用，不留悬空指针。
 - 检查方法：按「状态 / 位置 / 模板 / 授权 / 索引 / 工具」六类，逐类问“这条规则在别处是否也以命令式写出？”标题/触发词相同只是入口重叠，语义重复才是双源。
 
 ### 2.4 常驻膨胀
@@ -65,27 +74,29 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 
 - 仓级规则不迁工作区/全局：仓随 Git 走，工作区/全局是本机。
 - 高频规则不迁 skill：加载成本 > 常驻成本。
-- 删除用 `mv` 到 `/tmp/opencode/`，禁止 `rm`。
+- 删除用 `mv` 到 `/tmp/opencode/`，禁止 `rm`；`mv` 前按全局操作红线查 `/tmp` 余量。
 
 ## 4. 执行流程
 
-1. 清点 + 计量，给 KEEP/MOVE/CUT 表和前后 token。
-2. 逐项确认；一次只改一项或一组同源项。
-3. 改前取证：读原文 + `git diff`/`git show`；备份到仓外或依赖 git（`/tmp` 会被清）。
+1. 清点 + 计量；发现类任务首轮只给索引（编号 / 一句话 / 严重度 / 位置），不展开证据与方案；逐项确认后再展开。
+2. 逐项确认；一次只改一项或一组同源项。规则内容类改动（压缩 / 迁移 / 删除）才给 KEEP/MOVE/CUT 表和前后 token；死链、过期事实等修复直接列改法。
+3. 改前取证：读原文 + `git diff`/`git show`；备份到仓外或依赖 git（`/tmp` 会被清）；`mv` 到 `/tmp` 前先查余量。
 4. 改后验证：死链扫描、token 重算、标题结构、skill 是否被 harness 识别。
 5. 不 commit；报告实际改动文件 + 未做项 + 风险。
+
+严重度口径：高 = 规则冲突 / 会误导行为；中 = 死链 / 过期事实 / 双源；低 = 措辞 / 重复 / 噪音。
 
 ## 5. skill 重叠检查
 
 - 列全局 `skills/*/SKILL.md` 的 name/description/一级标题，找同触发词、同章节结构。
-- 查项目副本：`<repo>/.opencode/skills/<skill>/SKILL.md` 与全局 `cmp`；DIFF 可能是漂移，也可能是本仓特化。
+- 查项目副本：`<repo>/.opencode/skills/<skill>/SKILL.md`（含 `z_rb/*`）与全局比对；先 `diff --strip-trailing-cr` 排除 CRLF 噪音，再按 diff 内容判断是漂移、本仓特化还是旧版异源。
 - 判断：
   - 同源副本：全局为唯一源，项目副本删除或同步；本仓特化必须在文件头写明差异。
-  - 无全局源的跨项目副本（如 `anti-fake-test`）：考虑提升为全局 skill，或明确各仓为何不同。
+  - 无全局源的跨项目副本（如 `anti-fake-test`）：考虑提升为全局 skill，或明确各仓为何不同；生成类（`openspec-*`）不提升，只登记来源。
   - 边界重叠（DB 引擎 / 环境启动 / 评审原则）：保留分工，启动类命令单源到 `test-env`。
 - **规则归属检查**：对每个机制型 skill，列它的规则段落，和 `docs/`、工作区文档 `README.md`、仓 `AGENTS.md` 对照；区分规则源 / 参数事实 / 仓级差异 / 教程 / 执行层。
 - 重点看“同一规则换一种说法”：标题和触发词不同，grep 抓不到；必须读规则段落。
-- 报告：SAME / DIFF / 无全局源 三类，不直接改。
+- 报告：SAME / DIFF / 无全局源 三类（DIFF 附漂移/特化判断），不直接改。
 
 ## 6. 反例
 
@@ -95,16 +106,37 @@ description: 审计并整理 AGENTS.md / CLAUDE.md / skills：修死链、修错
 - 先改后问；一次改十几个文件不报清单。
 - 用 `/tmp` 当唯一备份。
 - 相信旧会话总结，不核对当前文件。
+- 只读会话不扫旧名，迁移/改名后的旧引用漏检。
 - 只比对 skill 标题/触发词，不读规则段落，漏掉“同一规则换一种说法”。
 - 把教程/README 里的规则表当事实保留，导致 skill 和教程各改各的。
 
 ## 7. 验证清单
 
+- [ ] 近期变更残留扫描已跑（git log + 会话窗口旧名 grep，历史归档除外）
 - [ ] 所有 `.opencode/` / 绝对路径引用存在
 - [ ] 版本号与 package.json/go.mod 一致
 - [ ] 无跨文件重复段（grep 关键句）
 - [ ] 每个 skill 的触发词与内容匹配
-- [ ] 项目副本 SAME/DIFF 已列
+- [ ] 项目副本 SAME/DIFF/无全局源已列（排除 CRLF 噪音）
 - [ ] 机制型 skill 与 docs/README/AGENTS 无规范性重复（规则只在 skill，其他层只放事实/差异/示例）
+- [ ] 事实源 README / 教程无命令式规则
+- [ ] 删除/改名文档或 skill 后，旧引用已清理（grep 旧名零命中，历史归档除外）
+- [ ] 会话驱动迭代：根因分类 + before/after 证据（`session_id`、turn、原话或数字）已记录
 - [ ] 前后 token 同口径
 - [ ] 改动文件清单与实际 diff 一致
+
+## 8. 会话驱动的 skill 迭代（基于会话历史）
+
+> 适用：用户反馈 skill / 提示词「不好用、费交互、总漏触发」，自查 / `session.py audit` 发现异常长轮或工具错误，或要求基于最近 N 天会话复盘迭代。与 §1–§5 静态体检分开做。
+
+1. **取信号（AI 自主扫描）**：
+   - 默认流程：用户只需给时间窗 / 主题（如「复盘最近 10 天」），AI 自行用 `session.py list --since <YYYY-MM-DD> --until <YYYY-MM-DD>` 枚举会话，并用 `session.py audit --since --until --top N` 取长轮、重复操作、工具错误候选；再对候选读 `summary` → `turn` / `step` / `raw`，看用户原话、失败命令、工具错误与调用分布（例：36 步里 28 步耗在读会话、`Connection refused`），自主筛出异常会话并给候选清单（编号 / 会话 / 证据）；**不需要用户先手工列出异常会话**。
+   - 用户点名某会话 / 某主题时，直接从该会话 `summary` → `turn` / `step` / `raw` 入手，再视需要拉时间窗扫描同类问题。
+2. **找候选三类**：单轮 ≥20 步或同一操作多轮往返；用户抱怨/追问（「为什么没触发」「效率太低」「阶段太多」）；重复工具错误、绕过或手工补步骤。
+3. **立证据 + 定根因**：每条候选落到 `session_id + turn + 用户原话或量化数字`（步数 / 工具数 / 错误信息），先分清根因属于哪类：**规则冲突 / 表述过宽、工具实现或依赖失效（脚本 / 接口 / 数据源不可用）、缺命令 / 缺示例**；再定位到具体 skill / 规则 / 脚本行。证据不足不立项，不用规则补丁掩盖工具 bug。
+4. **定最小改法与判据**：每个发现先定最小改法（该项只改一处规则源：skill / 提示词 / 工具实现），写可量化成功标准（如「execute 前 6 轮→1 轮」「峰值 ctx 降 50%」「28/36 步→个位数」）；多个发现可同批，但逐项列证据 / 改法 / 判据并确认，不顺手扩无关范围。
+5. **改后验证**：
+   - 工具 / 脚本改动：在代表性会话上复跑，核对输出与统计（如 `ses_dee48...` 工具数 296→364、最终结论可见、`step` / `raw` 支持内联工具）。
+   - 规则 / 提示词改动：改动生效后的新会话按同一指标对比 before/after（如「execute 前 6 轮→1 轮」「峰值 ctx 降 50–75%」）；达标才收口，不达标继续改或回退。
+   - 报告写验证会话 id 与数字；量化基线（如 141 会话 / 111 个 ≥20 步长轮 / `cd` 56.1%）写进报告，需要长期保留时按 `memory` skill 授权写 tracking。
+6. **输出**：问题索引（编号 / 严重度 / 证据 / 位置）→ 逐项改法 → 改动文件 / commit（提交后记 hash）→ 改后验证表；不 commit。

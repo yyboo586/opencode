@@ -31,7 +31,7 @@ description: TDSQL（TXSQL 内核）操作与 MySQL 系方言坑速查（容器�
 ### txsql 容器连接（test-env）
 
 ```bash
-bash .opencode/skills/test-env/scripts/txsql.sh        # 起容器（3307；镜像从工作区 txsql-mysql_8.0.30.img load）
+bash .opencode/skills/test-env/scripts/txsql.sh        # 起容器（3307；用本机 txsql-mysql:8.0.30，缺镜像时 TXSQL_IMG 指定 img）
 # 交互连接一律用宿主机客户端（容器内 mysql 带 TTY 必崩，见下）：
 mysql -h127.0.0.1 -P3307 -uroot -p'Test@1234' test_db
 # 只能在容器内时：单次执行 / 降级交互（TERM=emacs 走 dumb 分支绕过崩溃，无行编辑补全）：
@@ -55,7 +55,7 @@ GRANT ALL PRIVILEGES ON test_db.* TO 'test_user'@'%'; FLUSH PRIVILEGES;
 
 ### 双后端测试（openGauss + TDSQL）
 
-四仓测试统一注入（Executor/testenv 读取；旧名 `TEST_DATABASE_*` 兼容）：
+四仓测试统一注入（2026-10-09 起各仓自有 testenv 读取，原 `Executor/testenv` 已迁回各仓；旧名 `TEST_DATABASE_*` 兼容）：
 
 ```bash
 TEST_DB_DRIVER=mysql TEST_DB_DSN='test_user:Test@1234@tcp(127.0.0.1:3307)/test_db?charset=utf8mb4&loc=UTC' \
@@ -86,7 +86,7 @@ exec, err := executor.NewFromDriver("mysql",
 | # | 现象 | 解法（一句话） |
 |---|---|---|
 | 1 | TEXT 列 `DEFAULT ''` 报 1101 | 写表达式默认 `DEFAULT ('')`（双方言双兼容） |
-| 2 | `CREATE INDEX IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` / `DROP INDEX IF EXISTS` 报 1064 | 走 `Executor/schemaexec.ExecStmts`（去 IF EXISTS + 1061/1060/1091 容错） |
+| 2 | `CREATE INDEX IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` / `DROP INDEX IF EXISTS` 报 1064 | 各仓按方言维护两套完整 DDL（2026-11-05 起移除 `schemaexec`）；MySQL 索引只忽略 1061/1091，其余 fail-fast |
 | 3 | `CREATE SEQUENCE` / `nextval` 报 1064 | MySQL 侧 `AUTO_INCREMENT` + **普通索引**（勿加 UNIQUE——引入 openGauss 没有的唯一性） |
 | 4 | 分区表建表报 1503（PK 须含分区键） | 复合 PK `(id, <分区键>)`；唯一键同步含分区键 |
 | 5 | `key` 列名到处 1064 | SQL 写 `` `key` ``（openGauss 经 ConvertQuery 转双引号）；⚠️ Go raw string 不能内嵌反引号，用双引号串/拼接 |
@@ -100,13 +100,10 @@ exec, err := executor.NewFromDriver("mysql",
 
 ### 代码侧入口
 
-- `Executor/schemaexec`：DDL 语句切片方言化幂等执行（各仓 EnsureSchema 统一入口）
-- `Executor/testenv`：测试注入（Driver/DSN）+ 双方言探针（IndexExists/PartitionExists/RowPartition/AnalyzeTable）
-- `Executor/rbproxy.go`：多入口建连故障转移（rbproxy DSN 解析 + 组合 Connector）
+- 测试注入（testenv）：各仓自有（2026-10-09 由原 `Executor/testenv` 迁回；如 rbiotserver `testenv/`）
+- Schema/DDL：各仓按方言维护两套完整 DDL（2026-11-05 起不再有 `schemaexec`）
 
 ## 来源
 
 - 踩坑全文：`Practice/06-数据库/TDSQL/docs/tdsql-方言差异与踩坑集.md`（2026-10-08 四仓双后端实战）
 - 字符序三态矩阵：`Practice/06-数据库/openGauss/docs/og-通用-大小写与字符序.md`
-- 实战任务档案：`Practice/.opencode/tracking/design-executor-统一母本与TDSQL兼容.md`
-- 多 proxy 接入设计与 JDBC 直连模式调研：`Executor/.opencode/tracking/design-rbproxy-多入口建连.md`（2026-10-09）

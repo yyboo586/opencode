@@ -1,26 +1,43 @@
 ---
-title: Visualdevice 锁对象复制缺陷
-type: note
-topic: visualdevice-lock-copy
+title: rbIotServer 服务待办与问题台账
+type: task
+topic: rbiot-todo
+status: 进行中
 date: 2026-11-05
-updated: 2026-11-05
+updated: 2026-12-15
 repo: rbiotserver
-related_repos: [visualdevice, rbEdgeServer]
-summary: 1 处活锁复制，4 处零值锁复制；含 vd 文件分析
-template: note-v1
-tags: [bug]
+summary: rbIotServer 待办、已知待处理事项与专题 tracking 入口
+template: task-v2
 ---
 
-# Visualdevice 锁对象复制缺陷
+# rbIotServer 服务待办与问题台账
+
+> 用途：集中记录 rbIotServer 服务的待办事项、待定位问题和零散发现；专题问题另有 tracking 文档时只留指针，不重复展开。
+
+## 目标
+
+- 给 rbIotServer 的零散待办一个统一落点，避免散落在各专题文档或会话里。
+- 记录的问题带现象、复现方式和验证结果，便于后续接手。
+
+## 待办事项
+
+| 编号 | 事项 | 状态 | 记录日期 | 说明 |
+|---|---|---|---|---|
+| T1 | Visualdevice 锁对象复制缺陷 | 已登记（暂不修复） | 2026-11-05 | 1 处活锁复制，4 处零值锁复制；只登记不修复，触发条件出现时复查 |
+| T2 | TXSQL 字符序冲突：4 对大小写设备名撞 uk_t_device_name | 受阻 | 2026-11-04 | TXSQL ci 撞唯一键：4 对设备、3 行 license；待拍板 D2：改 utf8mb4_bin / 注销 4 个闲置身份 / 接受差异 |
+
+## 待办详情
+
+### T1 Visualdevice 锁对象复制缺陷
 
 > 2026-11-05 登记。用户要求只记缺陷，不修复；本文保留证据与危害说明，供后续触发时复用。
 > 2026-11-05 转为时间线笔记（note-v1），未完成，保留在 tracking。
 
-## 时间线
+#### 时间线
 
-### 2026-11-05 10:38 — 背景、go vet 证据与风险分级
+##### 2026-11-05 10:38 — 背景、go vet 证据与风险分级
 
-#### 目标
+**目标**
 
 记录 `visualdevice/data.Visualdevice` 内嵌 `sync.RWMutex` 被值复制的问题：
 
@@ -29,9 +46,9 @@ tags: [bug]
 - 哪些只是零值锁复制（`go vet` 报警但当前运行风险低）；
 - 与 `rulego.send ruleserver` 慢链的关系（结论：独立问题，不是 edge 慢链根因）。
 
-#### 排查路径
+**排查路径**
 
-##### 1. `go vet` 证据
+**1. `go vet` 证据**
 
 ```bash
 cd /mnt/d/platform/rbiotserver
@@ -52,7 +69,7 @@ visual/query.go:74:28: call of append copies lock value: ...Visualdevice contain
 visualdevice/visualdevice_test.go:300:44: literal copies lock value from dto: ...Visualdevice contains sync.RWMutex
 ```
 
-##### 2. 代码位置与风险分级
+**2. 代码位置与风险分级**
 
 | 位置 | 代码 | 分类 | 说明 |
 |---|---|---|---|
@@ -62,7 +79,7 @@ visualdevice/visualdevice_test.go:300:44: literal copies lock value from dto: ..
 | `rbiotserver/visual/onlinestatus.go:63,74` | `json.Marshal(tmpVD)` | 零值锁复制 | 改 `json.Marshal(&tmpVD)` 即可消除；当前无运行危害 |
 | `rbEdgeServer/visualdevice/visualdevice_test.go:300` | `updateVisualdevice([]vData.Visualdevice{dto})` | 零值锁复制 | 测试专用，锁未使用 |
 
-##### 3. 类型设计背景
+**3. 类型设计背景**
 
 `visualdevice/data.Visualdevice` 第一个字段是导出的 `Lock sync.RWMutex`：
 
@@ -77,11 +94,11 @@ type Visualdevice struct {
 - `DeepCopy()` 刻意不复制 `Lock`，只复制业务字段；这是正确的。
 - 但任何 `Visualdevice` 值拷贝都会连带复制锁；当前靠“只在新对象上拷贝”的约定避免事故，属于脆弱设计。
 
-### 2026-11-05 10:46 — 决策：只登记，不修复
+##### 2026-11-05 10:46 — 决策：只登记，不修复
 
-#### 决策台账
+**决策台账**
 
-##### D1 只登记缺陷，不修复（2026-11-05，采纳）
+**D1 只登记缺陷，不修复（2026-11-05，采纳）**
 
 依据：用户明确要求“等级为缺陷就可以，不需要修复”；当前优先处理 edge 慢链取证。
 被否：
@@ -96,16 +113,16 @@ type Visualdevice struct {
 - race detector 命中 `Visualdevice` 锁字段；
 - 需要把 `QueryVisualdevice` 的返回值用于加锁或并发写。
 
-#### 验收标准
+**验收标准**
 
 - [x] `go vet` 证据与代码行号记录完整。
 - [x] 风险分级明确：活锁复制 vs 零值锁复制。
 - [x] 与 edge 慢链的关系写清，避免误归因。
 - [x] 用户拍板暂不修复，记录决策与复查触发条件。
 
-### 2026-11-05 10:49 — 代码逻辑：安全路径与活锁复制
+##### 2026-11-05 10:49 — 代码逻辑：安全路径与活锁复制
 
-#### 代码逻辑
+**代码逻辑**
 
 ```mermaid
 flowchart TD
@@ -139,9 +156,9 @@ flowchart TD
   end
 ```
 
-### 2026-11-05 11:55 — 业务链路时序
+##### 2026-11-05 11:55 — 业务链路时序
 
-#### 请求链路（时序）
+**请求链路（时序）**
 
 ```mermaid
 sequenceDiagram
@@ -192,9 +209,9 @@ sequenceDiagram
 - **零值锁复制**：`getVisualdeviceFromDb` 新建 `tmpVD` 后 append、`queryDeviceTsl` range `[]Visualdevice`、`NewVisualDevice2` 对 `tmpVD` 做 `json.Marshal`；锁尚未使用，当前运行风险低，但 `go vet` 会报。
 - **JSON 边界**：`Visualdevice.Lock` 是导出字段，`UpdateVisualDeviceData` 在锁内 `json.Marshal` 后写 `vd` 文件，文件里会出现 `"Lock":{}`；`loadVdtoFromFile` 目前反序列化到零值 `tmpVD`，所以没有把锁状态写回活对象。
 
-### 2026-11-05 11:59 — 本地 vd 文件分析
+##### 2026-11-05 11:59 — 本地 vd 文件分析
 
-#### 本地 vd 分析
+**本地 vd 分析**
 
 `vd` 是 edge 本地的 visualdevice 设备模型缓存目录，不是权威数据源：
 
@@ -215,7 +232,7 @@ flowchart LR
   L -->|"TSL 非空才加载"| M[("visualDeviceCacheMap")]
 ```
 
-##### 文件内容与作用
+**文件内容与作用**
 
 | 内容 | 作用 | 当前写入频率 |
 |---|---|---|
@@ -226,14 +243,14 @@ flowchart LR
 | `Alert` / `MoniterProperies` | 告警/监控属性定义 | 每条数据都写 |
 | `Lock` | 业务不需要，序列化成 `"Lock":{}` | 每条数据都写 |
 
-##### 为什么写文件
+**为什么写文件**
 
 1. **重启恢复**：`loadVdtoFromFile` 启动时扫描 `vd/`，把模型加载回 `visualDeviceCacheMap`，避免每台设备都等中央接口。
 2. **中央不可用兜底**：`getRemoteVisualdevice` 只有 1.5s 超时；本地有 `vd` 可先解析/路由设备消息。
 3. **新设备只远程拉一次**：`newVisualDevice` 先查 `vd/<device>`，没有有效 TSL 才调中央。
 4. **最近数据快照**：`LastData` / `LastDataMap` 写回后，重启能恢复最近值。
 
-##### 为什么每条数据都写
+**为什么每条数据都写**
 
 当前实现是：
 
@@ -251,7 +268,7 @@ UpdateVisualDeviceData
 - `Tsl` 基本不变，却每条数据都重写整个文件；
 - 文件写在设备锁内，磁盘慢/满时会拉长锁持有时间，进而阻塞 `GetVisualDevicesDto` 的 lookup。这是慢链的候选原因之一。
 
-##### 它算缓存吗
+**它算缓存吗**
 
 算“本地缓存/快照”，但不是普通缓存：
 
@@ -260,26 +277,26 @@ UpdateVisualDeviceData
 - `writeVisualdevice` 是 `O_TRUNC` 后直接写，不是原子替换；崩溃可能留下半截 JSON，启动时该文件会被跳过；
 - 当前边缘 1.7.0 的 `install_edge.sh` 只挂载 `configs`、`logs`、`last-read-position.txt`，**没有挂 `vd`**；容器重建后 `vd` 会丢，和 Dockerfile 注释的“应 volume 挂载”不一致。
 
-### 2026-11-05 14:28 — vd 与锁复制/慢链的关系
+##### 2026-11-05 14:28 — vd 与锁复制/慢链的关系
 
-#### 与锁复制/慢链的关系
+**与锁复制/慢链的关系**
 
 - `vd` 文件里的 `"Lock":{}` 是 `Visualdevice.Lock` 导出字段被 JSON 序列化的结果；`loadVdtoFromFile` 目前反序列化到零值 `tmpVD`，所以没有把锁状态写回活对象。
 - `UpdateVisualDeviceData` 在设备锁内写 `vd`，是慢链候选 C（文件写/磁盘）的落点。
 - 如果要减少锁持有时间，方向不是“删掉 vd”，而是把模型写与最近数据写拆开，并移出设备锁；这需要先确认 `LastData` 是否真的需要重启恢复。
 
-### 2026-11-05 14:29 — 结果、危害与遗留
+##### 2026-11-05 14:29 — 结果、危害与遗留
 
-#### 结果
+**结果**
 
-##### 已确认
+**已确认**
 
 - 生产代码有 5 处 `go vet` copylocks 警告：4 处在 `rbiotserver`，1 处在 `rbEdgeServer` 测试。
 - 其中唯一“复制已使用锁”的是 `rbiotserver/visual/query.go:74`。
 - `rbEdgeServer` 慢链路径（`GetVisualDevicesDto` / `SendDeviceStateChangeSSEEvent` / `VisualdeviceHeart`）全部通过 `*vData.Visualdevice` 指针访问缓存，没有复制活锁。
 - `rbiotserver` 是中央服务独立进程，锁复制问题不解释 edge 的 `rulego.send` pre-RPC gap。
 
-##### 危害说明
+**危害说明**
 
 `sync.Mutex` / `sync.RWMutex` 在第一次使用后禁止复制，因为复制会带走内部状态（等待队列、信号量、reader 计数等）：
 
@@ -302,7 +319,7 @@ UpdateVisualDeviceData
 - 当前主要危害是 `go vet` 噪声与“以后有人拿副本加锁”的潜在风险；
 - `json.Marshal(tmpVD)` 改成 `&tmpVD` 可消除警告，但本轮不修。
 
-#### 遗留 / 下一步
+**遗留 / 下一步**
 
 - 不修复；按 D1 决策保留，未完成，继续跟踪复查触发条件。
 - 复查触发条件见 D1 失效条件。
@@ -311,7 +328,7 @@ UpdateVisualDeviceData
   2. `Visualdevice.Lock` 加 `json:"-"`，避免锁字段进入 vd 文件。
   3. 评估是否把 `Lock` 改为未导出字段 + 方法封装（影响面大，单独任务）。
 
-#### 来源
+**来源**
 
 - `go vet ./...`（2026-11-05，rbiotserver 工作区）
 - `rbiotserver/visual/query.go:63-78`
@@ -321,3 +338,67 @@ UpdateVisualDeviceData
 - `visualdevice/data/visualdevice.go:10-68`（`Visualdevice` / `DeepCopy`）
 - Go `sync` 包文档：Mutex/RWMutex 不得在首次使用后复制
 - 关联但独立：`tracking/rulego-send-ruleserver-慢链取证.md`
+
+### T2 TXSQL 字符序冲突：4 对大小写设备名撞 uk_t_device_name
+
+#### 目标
+
+- 记录并收口 TXSQL（MySQL 8.x 同）`utf8mb4_0900_ai_ci` 与 openGauss/PG 大小写敏感不一致导致的唯一键冲突（F1）。
+
+#### 验收标准
+
+- 生产 TXSQL 能完整承接现有设备/license 数据，且唯一键语义明确（与 PG 一致，或有据可查地接受差异）。
+
+#### 决策台账
+
+##### D1 回放阶段跳过闲置身份（2026-10-10，采纳）
+
+- 依据：4 对仅大小写不同的设备名中，每对一个闲置直连身份（空 lastdata、无数据、3/4 无授权）+ 一个活跃网关身份；引用面 t_forever/t_forever_data/tree 为 0。
+- 动作：`basecopy -skip` 跳过 4 个闲置身份，其余 4247 行照拷；生产治理与 repo DDL 是否改 `utf8mb4_bin` 另行拍板。
+- 被否：照现 DDL 全量拷贝（TXSQL 直接 1062 拒绝 4 对）。
+- 失效条件：生产决定注销闲置身份，或 DDL 改为 `utf8mb4_bin`。
+
+##### D2 生产方案（待拍板）
+
+- 方案 A：name-UK 列改 `utf8mb4_bin`，保持 PG 大小写敏感语义；需评估 LIKE/排序/索引影响，同步 `initdb/txsql/init.sql` 与 repo DDL 常量，补 4 对设备可共存的回归。
+- 方案 B：注销/合并 4 个闲置身份，并处理 3 行 license；不改 DDL。
+- 方案 C：接受差异，仅回放跳过（不推荐：生产仍会 1062）。
+- 拍板前不实施。
+
+#### 排查路径
+
+- 现象：TXSQL 建表/回放时 `uk_t_device_name` 报 1062；openGauss 可共存 8 行。
+- 机制：`utf8mb4_0900_ai_ci` 的 `ci` = case-insensitive，唯一索引比较时 `1c62f400032f` 与 `1C62F400032F` 视为同一值；openGauss/PG 大小写敏感。
+- 数据画像：4 对仅大小写不同的 12 位十六进制 MAC 设备名；每对 = 同一物理设备双注册（memo 相同 / 同产品 / 注册相隔 1 小时）。
+- 引用面：`t_forever` / `t_forever_data` / `tree` 引用为 0；license 除 A957 双行外其余 3 对只有活跃形态；lastdata 内部 device=大写。
+- 连锁：`t_device -4`（跳过闲置身份）、`t_license -3`（3 个闲置 INSERT 被 ci 拦截；`A957d90003c9` 的 code 被同名变体覆盖）。均为 F1 连锁。
+- 证据：txsql 回放验证记录 §F1（原件已清理）；`initdb/txsql/init.sql:25`；`rbstorage/dialect.go:114-122`（LikeClause 只兜底查询，不解决唯一键语义）。
+
+#### 结果
+
+- 回放：4247 行照拷，4 个闲置身份跳过；双端内容级一致（F1 连锁差异已对账）。
+- 生产：未治理；照现 DDL 上 TXSQL 仍会拒 4 对设备。
+- 当前语义：openGauss 大小写敏感；TXSQL `utf8mb4_0900_ai_ci` 大小写不敏感。
+- 未验证：日维护 DROP 侧在 TXSQL 的 24h 周期行为（关联 txsql 回放验证记录，原件已清理）。
+
+#### 遗留 / 下一步
+
+1. 拍板 D2 方案 A/B/C。
+2. 若 A：评估 collation 变更对 LIKE/排序/索引的影响；同步 `initdb/txsql/init.sql` 与 repo DDL 常量；补 4 对设备共存 + 查询语义回归。
+3. 若 B：注销 4 个闲置身份，处理 A957 双行 / 3 行 license；补迁移脚本与验收 SQL。
+4. 若 C：在 README / 部署文档明确“TXSQL 不接受仅大小写不同的设备名”，并保留回放跳过参数。
+
+#### 来源
+
+- 2026-11-04 会话（TXSQL 字符序冲突排查与回放验证）。
+- 证据：`initdb/txsql/init.sql:25`；`rbstorage/dialect.go:114-122`；txsql 回放验证记录（原件已清理）。
+
+## 相关 tracking 文档
+
+- [rbEdgeServer 服务待办与问题台账](rb_edge.md)
+- [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)
+
+## 来源
+
+- 原 `tracking/rbiotserver-visualdevice-lock-copy.md`（2026-11-05，改名为 `tracking/rb_iot.md` 并作为 T1 待办事项）
+- 原 `tracking/txsql字符序冲突.md`（2026-11-04，内容已并入 T2，原文档删除）

@@ -26,7 +26,7 @@
 | 跨服务黑盒测试 | `z_pytest/<服务>/` |
 | 单仓测试 | 对应仓库的测试目录 |
 | 记忆（事实 / 任务 / 主题） | 按全局 `memory` skill：单仓 `memory/<repo>/`（服务仓项目 `.opencode/` 不再有记忆层），跨仓 / 代码域 `.opencode/`，部署域 `Deployment/.opencode/`（例外） |
-| 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs / source） |
+| 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs） |
 | 图表产物、现场证据 | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README |
 | 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |
 | 刷机 / 固件 | `z_刷机/`；不放 `Deployment/` 或 `z_archive/packages/` |
@@ -104,4 +104,4 @@
 
 - 搬完先 `ls <新路径>`，再跑受影响模块的 `go list`/`go build`；现行文档不应再有旧路径（历史归档除外）。
 - 记忆改动后按 `memory` skill 跑 `memory-lint`（工作区根 + Deployment/Practice 各一次）。
-- 根 `z_archive/` 的保留策略以 `README.md` 为准；归档不删除，确需清理 `mv` 到 `/tmp/opencode/`，禁止 `rm`。
+- 根 `z_archive/` 的保留策略以 `README.md` 为准；归档不删除，清理按全局 `AGENTS.md` 操作红线（含 `/tmp` 余量检查）。

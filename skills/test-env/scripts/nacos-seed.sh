@@ -25,7 +25,7 @@
 #
 # 组 4: group=rbEdgeServer（rbedgeserver）——已移除（2026-09-23）
 #   rbEdgeServer 播种改由其仓 run-local.sh 自播种（每次启动覆盖发布 configs/run.yaml，
-#   文件即真源，已入库）；platform/local compose 一键形态由 run.sh seed_edge 从同一文件播种。
+#   文件即真源，已入库）；旧 local 快照（z_archive/envs/local/）compose 一键形态由 run.sh seed_edge 从同一文件播种。
 #   本脚本不再持有该配置副本。
 #
 # 幂等策略：先 GET 判断，已存在则跳过（--force 覆盖）
@@ -238,7 +238,7 @@ responsedirecttopic: '"'"'v1/device/{{clientid}}/attributes/response'"'"''
 # ============================================================
 # 组 4 播种内容（rbEdgeServer / rbedgeserver）——已移除（2026-09-23）
 # 真源迁至 rbEdgeServer 仓 configs/run.yaml（已入库）；播种由其仓 run-local.sh 与
-# platform/local/run.sh seed_edge 从同一文件完成。本脚本不再持有该配置副本。
+# 旧 local 快照（z_archive/envs/local/）的 run.sh seed_edge 从同一文件完成。本脚本不再持有该配置副本。
 # ============================================================
 
 # ---------- 通用播种函数 ----------

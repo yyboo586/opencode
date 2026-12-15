@@ -23,7 +23,7 @@ S=~/.config/opencode/skills/session/scripts/session.py
 ```
 
 ```bash
-python3 "$S" list [关键词] [--date 2026-10-21] [--limit 10]
+python3 "$S" list [关键词] [--date 2026-10-21] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit 10]
 python3 "$S" summary <session-id>
 python3 "$S" turn <session-id> <轮次> [--full]
 python3 "$S" step <session-id> <消息序号|msg_id> [--full] [--system]
@@ -32,6 +32,7 @@ python3 "$S" audit [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top 10] [--exclu
 python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 ```
 
+- `list` 日期过滤按更新时间：`--date` 单日，`--since` / `--until` 区间（含端点），可与关键词、`--limit` 组合。
 - `summary` 的 `#` 是轮次（0 基），`起始消息` 同时给出 `messageID` 和消息序号。
 - `turn` 的 `<轮次>` 来自 `summary` 的 `#`。
 - `step` 的 `<消息序号>` 来自 `summary` 的 `起始消息 (#N)` 或 `turn` 里的 `#N`；

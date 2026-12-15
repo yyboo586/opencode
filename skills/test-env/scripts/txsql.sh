@@ -1,7 +1,7 @@
 #!/bin/bash
 # txsql.sh — TDSQL（TXSQL 内核）MySQL 兼容测试环境部署（自包含）
 # 规则：单容器，固定名 txsql、默认端口 3307（避开 mysql 3306）；已运行则跳过，已停止则 docker start 复用，不存在则创建。
-# 镜像来源：工作区根 txsql-mysql_8.0.30.img（docker save 产物）；本机缺镜像时按 TXSQL_IMG 路径 load。
+# 镜像来源：本机镜像 txsql-mysql:8.0.30；本机缺镜像时用 TXSQL_IMG 指定 docker save 产物（txsql-mysql_8.0.30.img）路径 load。
 # 契约：TXSQL 8.0 = TencentDB for MySQL（TDSQL 主备）开源内核，100% 兼容原生 MySQL 协议。
 #   entrypoint 必需 -e MYSQL_ROOT_PASSWORD；default_authentication_plugin=mysql_native_password（go-sql-driver 无兼容问题）；
 #   首次初始化自动建 root@%（远程全权）；业务库 test_db 与 test_user@% 由本脚本自动兜底创建（幂等），
@@ -19,15 +19,18 @@ CONTAINER_NAME="txsql"
 PORT="${TXSQL_PORT:-3307}"
 ROOT_PWD="Test@1234"
 IMAGE="txsql-mysql:8.0.30"
-IMG_SRC="${TXSQL_IMG:-/mnt/d/platform/txsql-mysql_8.0.30.img}"
+IMG_SRC="${TXSQL_IMG:-}"
 
-# 镜像兜底：本机无该镜像时从工作区 img 包 load（平级 mysql/opengauss 均已拉取，正常只跑一次）
+# 镜像兜底：本机无该镜像时从 TXSQL_IMG 指定的 img 包 load（正常只跑一次）
 if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -qx "$IMAGE"; then
-    if [[ -f "$IMG_SRC" ]]; then
+    if [[ -n "$IMG_SRC" && -f "$IMG_SRC" ]]; then
         echo "未找到镜像 $IMAGE，从 $IMG_SRC load（约 1s/100MB，dtk ~3.3GB）..."
         docker load -i "$IMG_SRC"
+    elif [[ -n "$IMG_SRC" ]]; then
+        echo "❌ 镜像 $IMAGE 不在本地，且 TXSQL_IMG 文件不存在: $IMG_SRC" >&2
+        exit 1
     else
-        echo "❌ 镜像 $IMAGE 不在本地，且 IMG_SRC 文件不存在: $IMG_SRC" >&2
+        echo "❌ 镜像 $IMAGE 不在本地；请用 TXSQL_IMG 指向 txsql-mysql_8.0.30.img（docker save 产物）" >&2
         exit 1
     fi
 fi

@@ -112,7 +112,7 @@
 ### 操作红线（强约定）
 
 - **破坏性操作**
-   - 本地仓库 / 工作区文件：禁止 `rm` / `DROP` 等任何删除操作，用 `mv` 代替，将要删除的文件移动至 `/tmp/` 目录内。
+   - 本地仓库 / 工作区文件：禁止 `rm` / `DROP` 等任何删除操作，用 `mv` 代替，将要删除的文件移动至 `/tmp/` 目录内；`mv` 前先 `df -h /tmp` 检查剩余空间，须大于待移文件总大小并留余量，空间不足就停下请用户清理，不硬移。
    - 现场容器 / 镜像 / 数据：不适用 `mv`；必须用户点名授权 + 先归档证据（`docker inspect` / `docker logs` / `docker diff`）+ `docker rm` 不带 `-f`；镜像仍不删。
 - **版本控制**
    - 禁止自动 `git commit`, 禁止 `git push` / `git stash` 操作，除非得到用户显式同意。
@@ -189,6 +189,6 @@
 
 > 触发：主 agent 需要派发/管理子 agent（文档写入、双审、批量只读检索）。
 
-- 机制（模型池/选择弹框、会话复用/轮换、40K/50K 上下文预算、任务状态、监控/兜底、并发与校验时机）以 `subagent-orchestration` skill 为准；文档写入用 `doc-write` profile，双审用 `review` profile。
+- 机制（模型池/选择弹框、会话复用/轮换、300K/400K/500K 上下文预算（全局 1000K 窗口）、任务状态、监控/兜底、并发与校验时机）以 `subagent-orchestration` skill 为准；文档写入用 `doc-write` profile，双审用 `review` profile。
 - 只读检索用 `explore`；审核用 `reviewer-a/b`（`code-review` skill）；文档写入用 `general`。
 - 派发前先加载 `subagent-orchestration` skill；业务规则在调用方 skill（`code-review` / `site-records` 等）。

@@ -56,15 +56,13 @@
 | `z_archive/backups/` | 数据库 / 应用备份 | workbench-daily PG dump |
 | `z_archive/test-data/` | 测试数据集 | bypass-record、mongo-data |
 | `z_archive/envs/` | 历史环境快照 | `local/`（已失效）、`phpstudy_pro/` |
-| `z_archive/source/` | 归档源码 / 补丁 | rbstorage/rbproxy |
 
 - `z_archive/` 与记忆根 `archive/` 不同：前者放二进制 / 大文件资产，后者只放记忆文档归档。
-- 归档不删除；确需清理时 `mv` 到 `/tmp/opencode/`，禁止 `rm`。
 - `z_archive/artifacts/<服务>/<主题>/` 每个主题保留一份 README（来源、SHA、再生成命令）。
 
 ## 记忆层（全局仓 `workspaces/.opencode/`）
 
-> 本段只写事实；行为规则与同步流程见 `memory` skill（§0.1 规则地图）。目录事实供 `memory` / `session-distill` skill 使用。
+> 本段只写事实；行为规则与同步流程见 `memory` skill（§0.1 规则地图）。目录事实供 `memory` / `session` skill 使用。
 > 2026-12-15 起工作区记忆根从 `/mnt/d/platform/.opencode/` 迁入全局仓 `~/.config/opencode/workspaces/.opencode/`，随全局仓 Git；本节路径除特别说明外都相对该记忆根。
 
 ### 记忆根
@@ -122,7 +120,7 @@
 ## 2026-11-24 调整
 
 - `artifacts/`、`backup/` 并入 `z_archive/`：`z_archive/artifacts/`、`z_archive/backups/`。
-- `z_archive/` 顶层发布包移入 `z_archive/packages/`；`local/`、`phpstudy_pro/` 移入 `z_archive/envs/`；`rbstorage/` 移入 `z_archive/source/`。
+- `z_archive/` 顶层发布包移入 `z_archive/packages/`；`local/`、`phpstudy_pro/` 移入 `z_archive/envs/`；`rbstorage/` 原归档于 `z_archive/source/`（该目录现已不存在）。
 - `z_rb/` 收纳共享库与辅助仓：`rb_log_go`、`rbstorage`、`tsl`、`visualdevice`、`rbBypassDataClient`、`rbDockerUpgrade`、`rb-mqtt-server-page`。
 - `刷机/`、`pytest/` 分别更名为 `z_刷机/`、`z_pytest/`；非主仓统一 `z_` 前缀排序靠后。
 - 服务仓（rbEdgeServer / rbiotserver / rblogserver / rbruleserver / rbIotDataserver）的 `memory/` 文档迁入工作区 `.opencode/memory/<repo>/`，项目 `MEMORY.md` / `TOPICS.md` / `memory/` 删除；Deployment / Practice 例外保留本仓记忆层。

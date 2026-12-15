@@ -15,7 +15,7 @@
 ## 编译 / 运行
 
 ```bash
-cd /mnt/d/platform/.opencode/assets/gw-mqtt-test
+cd ~/.config/opencode/workspaces/.opencode/assets/gw-mqtt-test
 
 # 先 dry-run，确认 topic、设备、属性
 timeout 20 go run . -mode overwrite -interval 0
