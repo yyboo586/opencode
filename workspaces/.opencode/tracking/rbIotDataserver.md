@@ -1,31 +1,33 @@
 ---
-title: rbIotDataserver 服务待办与问题台账
-type: task
+title: rbIotDataserver 事实与待办
+type: note
 topic: rbiotdataserver-todo
-status: 进行中
 date: 2026-09-10
-updated: 2026-12-15
+updated: 2026-12-16
 repo: rbIotDataserver
-summary: rbIotDataserver 待办、已知待处理事项与专题 tracking 入口
-template: task-v2
+summary: rbIotDataserver 现行事实摘要与待办台账
+template: fact-todo-v1
 ---
 
-# rbIotDataserver 服务待办与问题台账
 
-> 用途：集中记录 rbIotDataserver 服务的待办事项、待定位问题和零散发现；专题问题另有 tracking 文档时只留指针，不重复展开。
+# rbIotDataserver 事实与待办
 
-## 目标
+> 用途：仓库统一台账——`## 事实` 沉淀现行事实、机制与参考；`## 待办` 收敛需求、讨论与待办。
 
-- 给 rbIotDataserver 的零散待办一个统一落点，避免散落在各专题文档或会话里。
-- 记录的问题带现象、复现方式和验证结果，便于后续接手。
 
-## 待办事项
+## 事实
+
+- 1.4.10 → 1.5.5 已完成存储迁移（Mongo→openGauss）、聚合服务下线与聚合查询切 powermeter API 透传；Mongo 已全量退役。
+- 部署前置：先启动 rbiotserver 并等 `:8008` 就绪，再启动 rbiotdataserver；Nacos `powermeter` 为必配。详细证据见 `## 待办` T1 背景/改动概览。
+
+
+## 待办
+
 
 | 编号 | 事项 | 状态 | 记录日期 | 说明 |
 |---|---|---|---|---|
 | T1 | 1.5.x 生产部署准备（1.4.10 → 1.5.x） | 进行中 | 2026-09-10 | 存储迁移 Mongo→openGauss + 聚合服务下线；按部署准备清单执行，含 4 项遗留待办 |
 
-## 待办详情
 
 ### T1 1.5.x 生产部署准备（1.4.10 → 1.5.x）
 
@@ -108,6 +110,7 @@ url: "https://172.172.0.100:9530/power-meter/query/aggregate/noaudit/result"
 - 缺陷 #22 空名单转发不生效：登记不修（对齐 #16 先例）
 - 跨仓发现（rbiotserver ForwardDataJob Type=-1 无守卫 / heartdata nil 断言 panic）：待拍板
 - **pytest 仓适配（跨仓）**：rbIotDataServer-pytest 的 QueryDeviceAggregateData 用例随聚合查询切透传已必红——需 pytest 仓加 powermeter 配置指向测试后端或改造用例（单独跟进）
+
 
 ## 相关 tracking 文档
 

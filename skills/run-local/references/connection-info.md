@@ -111,7 +111,7 @@ openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 
 | 容器 | `mock-endpoint` / `mock-http` / `mock-device-sim`（host 网络，由 `scripts/mock.sh` 管理） |
 | 源码 | `assets/mock/`（宿主 Go 编译，`--force` 重建） |
 
-> endpoint/http 是 rbEdgeServer 本地联调依赖（其启动台账见工作区 `memory/rbEdgeServer/run-local.md`）；与旧 `local` 快照 compose 的 `local-mock-*` 端口互斥。
+> endpoint/http 是 rbEdgeServer 本地联调依赖（其启动台账见本 skill `references/run-local-rbEdgeServer.md`）；与旧 `local` 快照 compose 的 `local-mock-*` 端口互斥。
 
 ## 数据库连接命令 & Go DSN
 

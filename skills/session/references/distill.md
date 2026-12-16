@@ -54,9 +54,9 @@
 
 | 类 | 判断 | 去向 |
 |---|---|---|
-| `task` | 有交付物、验收标准、下一步；会结束 | `tracking/`（平铺，仓库看 `repo`），`task-v2`（新任务） |
-| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`note-v1`（时间线，无 status；存量兼容 `topic-note-v1` + `status: 探索中`）；有明确结论就离开 note |
-| `topic` | 已确认的事实/机制/决策；能写出稳定“现状” | `memory/`，`topic-v1` / `howto-v1` / `qa-v1` |
+| `task` | 有交付物、验收标准、下一步；会结束 | `tracking/`（平铺，仓库看 `repo`），`feature-v1`（新任务） |
+| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`note-v1`（时间线，无 status）；有明确结论就离开 note；仓库主文档用 `fact-todo-v1`（`## 事实` + `## 待办`） |
+| `topic` | 已确认的事实/机制/决策；能写出稳定“现状” | 工作区：`tracking/` note-v1 / fact-todo-v1（参考/分析/决策备查）；memory 已退役的例外根（Deployment）：`tracking/` fact-todo-v1；仍保留 memory 的例外根：`memory/`（沿用本仓既有 knowledge/howto 结构） |
 | `skip` | 纯概念解释、一次性问答、命令流水、重复验证 | 不写，最多在报告里列一句 |
 
 补充规则：
@@ -72,10 +72,9 @@
 
 **主题属于谁，就放谁那里**，不按会话所在仓库：
 
-- 部署/现场 → 工作区文档 README 指定的部署根；
-- 某服务代码 → 工作区 `memory/<repo>/`（服务仓无项目记忆层）；
-- 跨仓主题 → 记忆根 `memory/`；
-- 单仓知识 → 记忆根 `memory/<repo>/`（例外根写本仓 `memory/`）；
+- 部署/现场 → 工作区文档 README 指定的部署根（含本仓 `memory/`/`tracking/`）；
+- 某服务代码 / 跨仓主题 → 工作区 `tracking/`（task / note-v1；工作区无 `memory/`）；
+- 单仓知识 → 仍保留 memory/ 的例外根本仓 `memory/`；memory 已退役的例外根（Deployment）用 `tracking/` 的 `fact-todo-v1`（工作区参考/决策备查统一 note 放 `tracking/`；服务 run-local runbook 归 `run-local` skill references）；
 - 判断不了 → 标“待确认”，问用户。
 - 提案前先读目标仓 `MEMORY.md`；没读目标仓索引，不能给高置信度。
 
@@ -90,7 +89,8 @@
 3. 打开命中文档，比较内容；
 4. 命中 canonical：
    - 任务/笔记 → 追加 `## 阶段 YYYY-MM`，不新建；
-   - 成熟主题 → 更新“现状”/追加决策，不新建；
+   - 参考/决策 note → 追加时间线或更新正文，不新建；
+   - 例外根成熟主题 → 更新“现状”/追加决策，不新建；
 5. 命中多篇 → 出合并计划，用户确认后才动；
 6. 无命中 → 新建。
 
@@ -132,10 +132,10 @@
 
 ### 8.1 新建
 
-- 模板：`task-v2` / `note-v1` / `topic-v1` / `howto-v1` / `qa-v1`（存量兼容 `topic-note-v1`；骨架参考，章节不再强制）；
+- 模板：`note-v1` / `feature-v1` / `fact-todo-v1`（骨架参考，章节不再强制；旧模板已归档，仅存量兼容）；
 - 必填 frontmatter：`title/type/date/repo`；其余字段可选。
-- 来源写正文：`## 来源`（task/note）或 `## 验证与来源`（topic/howto）；
-- note 默认模板 `note-v1`（时间线，不写 `status`）；存量 `topic-note-v1` 才写 `status: 探索中`；topic 默认 `status: 现行`。
+- 来源写正文：`## 来源`（feature-v1 / note-v1）或既有 knowledge/howto 文档的对应章节；
+- note 默认模板 `note-v1`（时间线，不写 `status`）；feature-v1 任务写 `status`；仓库主文档用 `fact-todo-v1`（无 `status`、无时间线）；仍保留 memory 的例外根 knowledge/howto 默认 `status: 现行`。
 
 ### 8.2 追加/更新
 
@@ -145,9 +145,11 @@
 - 旧决策标“已被 Dn 取代”，不删除；
 - 不覆盖既有正文，不把文件重写成摘要。
 
-### 8.3 提升 note → topic
+### 8.3 例外根提升 note → topic
 
-`note` 只用于“还没有结论”的探索。一旦有明确决定就必须离开 note：决定做 → 转 `task`；决定不做 / 暂不做 → 转 `knowledge`；放弃 / 被取代 → 归档。
+工作区与 Deployment 不设 `memory/`：note（含参考/分析/决策备查，如“暂不实施”）持续在 `tracking/` 更新，放弃 / 被取代 → 归档。只有仍保留 memory 的例外根（如 Practice）保留 `memory/` 与提升流程：
+
+`note` 用于“还没有结论”的探索；例外根一旦有明确决定：决定做 → 转 `task`；决定不做 / 暂不做 → 转 `knowledge`；放弃 / 被取代 → 归档。
 
 转 `knowledge` 只有用户确认且满足以下条件才做：
 
@@ -155,7 +157,7 @@
 - 关键决策有记录（包括“暂不实施”与触发条件）；
 - 证据/来源可验证。
 
-动作：按 `topic-v1` 重写 → 改 `type: knowledge`/`howto`、`status: 现行` → 移到对应 `memory/` → 更新 `MEMORY.md`；旧 note 归档或留指针。
+动作：按本仓既有 knowledge/howto 结构重写 → 改 `type: knowledge`/`howto`、`status: 现行` → 移到例外根本仓 `memory/` → 更新本仓 `MEMORY.md`；旧 note 归档或留指针。
 
 ## 9. 自检
 
@@ -165,7 +167,7 @@
 - [ ] 归属：主题归属仓库，不是会话仓库？
 - [ ] 目标仓索引：已读目标仓 `MEMORY.md`？
 - [ ] 查重：跑过 `--search`？
-- [ ] 类型/位置：task/note 在 tracking，knowledge/howto 在 memory？
+- [ ] 类型/位置：task/note 在 tracking；knowledge/howto 仅例外根 memory（工作区无 memory）？
 - [ ] 模板：骨架匹配（lint 不强制章节齐全）？
 - [ ] 文件名：能看出内容，且 `tracking/` 内 basename 不重复？
 - [ ] 证据：每条结论有锚点或验证命令？

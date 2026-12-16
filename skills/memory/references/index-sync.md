@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | 新建 task | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
 | 新建 topic note | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
-| note 提升 | `tracking/` → `memory/` | - Tracking，+ Memory | — | 例外根只改本仓 MEMORY，工作区不复制 |
+| 例外根 note 提升 | 仍保留 memory 的例外根本仓 `tracking/` → `memory/` | - Tracking，+ Memory | — | 工作区与 Deployment 无 `memory/`，不做提升；仍保留 memory 的例外根只改本仓 MEMORY，工作区不复制 |
 | 任务归档 | `tracking/` → `archive/tracking/` | - Tracking | + 条目 | 例外根只改本仓 MEMORY，工作区不复制 |
 | 删除 | → `/tmp`（用户确认） | - 条目 | - 条目 | 例外根只改本仓 MEMORY，工作区不复制 |
 | 合并 | 旧文 → 新文 | 改条目 | 旧条目留指针或归档 | 同根处理 |
@@ -18,7 +18,7 @@
 
 - `MEMORY.md` 是位置索引：按位置列文档，不复制摘要。
 - `MEMORY-ARCHIVE.md` 只收终态文档；活跃文档不进。
-- 各记忆根 `MEMORY.md` 只维护本根 Tracking 条目；例外根（以工作区文档 README「记忆层」为准）条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
+- 工作区 `MEMORY.md` 只列 `tracking/` 条目（工作区无 `memory/` 分组）；例外根 `MEMORY.md` 维护本仓 `memory/` + `tracking/` 条目。例外根条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
 
 ## 2. 原子顺序
 
@@ -47,6 +47,7 @@
 - [ ] 已读目标根 `MEMORY.md`
 - [ ] 已跑 lint 基线
 - [ ] 文件动作与索引改动同批完成
+- [ ] 索引条目日期与 frontmatter `updated`（无则 `date`）一致
 - [ ] 工作区未复制例外根详情；`## 仓库记忆入口` 链接有效
 - [ ] 受影响根 lint 0 new errors
 - [ ] 报告改动文件 + lint 结果

@@ -1,15 +1,25 @@
 ---
-name: rblog模块设计缺陷分析
-description: 2026-08-01 定位 lastdata 接口响应不稳定的根因：rblog 自研日志包的锁设计存在结构性缺陷。含核心源码 + goroutine 快照实证 + 对照实验。
-metadata:
-  node_type: tracking
-  type: investigation
-  status: completed
-  created: 2026-08-01
-  updated: 2026-08-01（追加 dial 黑洞证据链 §3.5，修正"HTTP 响应慢"错误认知与对照实验结论）
+title: rblog 模块设计缺陷分析
+type: note
+topic: rblog-lock-defect
+date: 2026-08-01
+updated: 2026-12-16
+repo: rbEdgeServer
+related_repos: [rb_log_go, rblogserver]
+summary: 2026-08-01 lastdata 响应不稳根因：rblog 锁设计缺陷；v0.4.0 已修复
+template: note-v1
 ---
 
 # rblog 模块设计缺陷分析
+
+### 2026-08-01
+- 定位 `/api/device/lastdata` 响应不稳根因：rblog 自研日志包锁设计缺陷（startA 持锁 chan send 等）；保留压测、goroutine 快照与对照实验证据。
+
+### 2026-11-20
+- `rb_log_go v0.4.0` 修复：发送移出缓存写锁（`moveOneLogData`）、HTTP 超时分层与 stdout 指标；共享包路径已迁 `z_rb/rb_log_go`。
+
+### 2026-12-16
+- 复核确认缺陷已修复；文档由 memory 转为 tracking note（未归档），以下原文保留，代码路径以现状为准。
 
 > 触发：`/api/device/lastdata` 接口响应时间不稳定（双峰分布：90% < 1ms，5-16% ~1.4s+）。
 > 纠正：lastdata 接口慢是表面现象，本质是 rblog 模块的锁设计缺陷导致级联阻塞。

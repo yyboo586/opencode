@@ -1,6 +1,6 @@
 ---
 name: run-local
-description: 本地环境与本地服务运行入口：部署/启动/停止/查看 MySQL、openGauss、TXSQL、TiDB、Mongo、Redis、Nacos、EMQX、Jaeger 依赖环境，以及本地 mock（endpoint/http/device-sim）；并指向各服务 run-local.md。资源全部在 assets/，目录自包含。触发：本地运行 / 启动服务 / 起服务 / 本地联调 / 跑起来 / run-local / run-local.sh / 启动 rbEdgeServer / 启动 rbiotserver / 启动 rblogserver / 启动 rbruleserver / 启动 rbIotDataserver / 启动 edge / 启动 rule / 启动 log / 启动 iot / 启动 dataserver / 起环境 / 部署测试环境 / 启动 mysql / 启动 opengauss / 启动 txsql / 启动 tidb / 启动 mongo / 启动 redis / 启动 nacos / 启动 emqx / 启动 jaeger / 链路追踪环境 / 启动 mock / 起 endpoint mock / 起 http mock / device-sim / 设备模拟器 / 环境状态 / 停环境 / test-env
+description: 本地环境与本地服务运行入口：部署/启动/停止/查看 MySQL、openGauss、TXSQL、TiDB、Mongo、Redis、Nacos、EMQX、Jaeger 依赖环境，以及本地 mock（endpoint/http/device-sim）；内置各服务 run-local runbook（references/run-local-<repo>.md）。资源全部在 assets/，目录自包含。触发：本地运行 / 启动服务 / 起服务 / 本地联调 / 跑起来 / run-local / run-local.sh / 启动 rbEdgeServer / 启动 rbiotserver / 启动 rblogserver / 启动 rbruleserver / 启动 rbIotDataserver / 启动 edge / 启动 rule / 启动 log / 启动 iot / 启动 dataserver / 起环境 / 部署测试环境 / 启动 mysql / 启动 opengauss / 启动 txsql / 启动 tidb / 启动 mongo / 启动 redis / 启动 nacos / 启动 emqx / 启动 jaeger / 链路追踪环境 / 启动 mock / 起 endpoint mock / 起 http mock / device-sim / 设备模拟器 / 环境状态 / 停环境 / test-env
 ---
 
 # run-local
@@ -15,17 +15,17 @@ description: 本地环境与本地服务运行入口：部署/启动/停止/查�
 
 ## 服务本地运行入口
 
-> 用户要本地启动/联调某个服务时：先按本表读对应服务的 `run-local.md`（依赖、配置链、启动步骤、成功判据、已知坑以它为准），再用本 skill 起停依赖容器。runbook 在全局配置仓记忆根，本 skill 只维护入口指针，不复制内容。
+> 用户要本地启动/联调某个服务时：先按本表读对应服务的 runbook（依赖、配置链、启动步骤、成功判据、已知坑以它为准），再用本 skill 起停依赖容器。runbook 在本 skill `references/` 下，随 skill 自包含，不依赖记忆根。
 >
 > 各服务本地启动脚本见各服务 runbook（本 skill 只负责依赖容器起停）。
 
 | 服务 | 本地运行 runbook | 必需依赖 |
 |---|---|---|
-| rbEdgeServer | `~/.config/opencode/workspaces/.opencode/memory/rbEdgeServer/run-local.md` | openGauss 5432、Nacos 8848、EMQX 1883、endpoint mock 9096、http mock 9999 |
-| rbiotserver | `~/.config/opencode/workspaces/.opencode/memory/rbiotserver/run-local.md` | openGauss 5432、Nacos 8848、EMQX 1883、cert/；可选 rbIotDataserver 9090、rulego 9527、powermeter 9528 |
-| rblogserver | `~/.config/opencode/workspaces/.opencode/memory/rblogserver/run-local.md` | openGauss 5432（`rb_log`）、Nacos 8848、Redis 6379 |
-| rbruleserver | `~/.config/opencode/workspaces/.opencode/memory/rbruleserver/run-local.md` | EMQX 1883（无 DB / Redis / Nacos） |
-| rbIotDataserver | `~/.config/opencode/workspaces/.opencode/memory/rbIotDataserver/run-local.md` | openGauss 5432、Nacos 8848、Mongo 27017；EMQX 按 mqtt_forward 配置可选 |
+| rbEdgeServer | `references/run-local-rbEdgeServer.md` | openGauss 5432、Nacos 8848、EMQX 1883、endpoint mock 9096、http mock 9999 |
+| rbiotserver | `references/run-local-rbiotserver.md` | openGauss 5432、Nacos 8848、EMQX 1883、cert/；可选 rbIotDataserver 9090、rulego 9527、powermeter 9528 |
+| rblogserver | `references/run-local-rblogserver.md` | openGauss 5432（`rb_log`）、Nacos 8848、Redis 6379 |
+| rbruleserver | `references/run-local-rbruleserver.md` | EMQX 1883（无 DB / Redis / Nacos） |
+| rbIotDataserver | `references/run-local-rbIotDataserver.md` | openGauss 5432、Nacos 8848、Mongo 27017；EMQX 按 mqtt_forward 配置可选 |
 
 > 依赖容器起停脚本见下方 Step 2；具体端口/账号/DSN 见 `references/connection-info.md`。
 >
@@ -49,7 +49,7 @@ description: 本地环境与本地服务运行入口：部署/启动/停止/查�
 | "环境状态" / "看看环境" | 运行 `scripts/status.sh` 查看所有组件 |
 | "停环境" / "关环境" | 确认后运行 `scripts/down.sh`（只停本脚本部署的实例，不碰用户已有容器） |
 | "起环境" / 未指定组件 | 启动全部组件（数据库 + Redis + Nacos + EMQX + Jaeger） |
-| "本地运行 / 启动 / 联调 <服务>" | 按上方服务入口指针表读对应 `run-local.md`，用本 skill 起依赖后按 runbook 启动 |
+| "本地运行 / 启动 / 联调 <服务>" | 按上方服务入口指针表读对应 `references/run-local-<repo>.md`，用本 skill 起依赖后按 runbook 启动 |
 
 > **组件详情**（端口、用户名、密码、DSN、输出模板）见 `references/connection-info.md`，仅在需要输出连接信息时才加载。
 
@@ -104,7 +104,7 @@ bash ~/.config/opencode/skills/run-local/scripts/txsql.sh
 
 用途：TDSQL 主备形态的 MySQL 协议替身（TXSQL = TencentDB for MySQL / TDSQL 的开源内核，100% 兼容原生 MySQL 8.0）。executor 包 MySQL 分支对 TDSQL 的兼容性验证以此为基准。
 
-> ⚠️ **容器内交互客户端必崩（2026-10-09 实证）**：`docker exec -it txsql mysql` 打印 banner 后 SIGSEGV——镜像客户端内嵌 libedit 调 `tgetstr` 指针被 32 位截断，仅交互路径触发，任何 TERM 均复现。连接此库请用宿主机客户端 `mysql -h127.0.0.1 -P3307 -uroot -p'Test@1234'`；容器内临时用 `mysql -e "SQL"` 或 `docker exec -e TERM=emacs -it ...` 绕过（详见全局 skill `tdsql-ops`）。
+> ⚠️ **容器内交互客户端必崩（2026-10-09 实证）**：`docker exec -it txsql mysql` 打印 banner 后 SIGSEGV——镜像客户端内嵌 libedit 调 `tgetstr` 指针被 32 位截断，仅交互路径触发，任何 TERM 均复现。连接此库请用宿主机客户端 `mysql -h127.0.0.1 -P3307 -uroot -p'Test@1234'`；容器内临时用 `mysql -e "SQL"` 或 `docker exec -e TERM=emacs -it ...` 绕过。
 
 ### 本地 Mock 服务（endpoint / http / device-sim）
 

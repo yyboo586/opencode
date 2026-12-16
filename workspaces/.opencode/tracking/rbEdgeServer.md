@@ -1,25 +1,36 @@
 ---
-title: rbEdgeServer 服务待办与问题台账
-type: task
+title: rbEdgeServer 事实与待办
+type: note
 topic: rbedge-todo
-status: 进行中
 date: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 repo: rbEdgeServer
-summary: rbEdgeServer 待办、已知待处理事项与专题 tracking 入口
-template: task-v2
+summary: rbEdgeServer 事实（rblog 缺陷 / 慢链取证摘要）与待办台账
+template: fact-todo-v1
 ---
 
-# rbEdgeServer 服务待办与问题台账
 
-> 用途：集中记录 rbEdgeServer 服务的待办事项、待定位问题和零散发现；专题问题另有 tracking 文档时只留指针，不重复展开。
+# rbEdgeServer 事实与待办
 
-## 目标
+> 用途：仓库统一台账——`## 事实` 沉淀现行事实、机制与参考；`## 待办` 收敛需求、讨论与待办；大专题保留独立 note，这里只放摘要与链接。
+>
+> 相关专题：rulego 慢链取证（944 行）、rblog 模块设计缺陷分析（430 行）；日志输出去向见 `log-output-edge-rule.md`，日志上行管线见 `rb_log_go.md`。
 
-- 给 rbEdgeServer 的零散待办一个统一落点，避免散落在各专题文档或会话里。
-- 记录的问题带现象、复现方式和验证结果，便于后续接手。
 
-## 待办事项
+## 事实
+
+### rblog 模块设计缺陷分析（专题）
+- 2026-08-01 lastdata 响应不稳根因：`rblog` 锁设计缺陷（startA 持锁 chan send 等）；`rb_log_go v0.4.0` 已修复。详见 [rblog 模块设计缺陷分析](rblog模块设计缺陷分析.md)。
+
+### rulego.send ruleserver 慢链取证（专题）
+- 结论摘要：openat 定案；P1 已修；P0 暂缓（观察至 11-26），P2 留。详见 [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)。
+
+### 日志输出去向与共享日志包
+- `rbEdgeServer` 结构化日志只进文件（`rb_log_go` 共享包），`docker logs` 主要是 `fmt.Print*`；详见 [edge / rule 日志输出去向（现状）](log-output-edge-rule.md)、[rblog 日志上行管线](rb_log_go.md)。
+
+
+## 待办
+
 
 | 编号 | 事项 | 状态 | 记录日期 | 说明 |
 |---|---|---|---|---|
@@ -29,7 +40,6 @@ template: task-v2
 | T4 | 网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0） | 探索中（暂不处理） | 2026-12-07 | 边缘发布 QoS1，EMQX trace 确认投递也是 QoS1；网关日志 qos:0 是字段语义问题；不改 |
 | T5 | P0-A：vd 写路径移出设备锁（单 writer + rename） | 进行中 | 2026-11-30 | 锁内 marshal+置槽，锁外单 writer 写 vd/tmp 再 rename；方案 v2.1 定稿，12-05 完成 init 拆分与测试基建，实现待手写 |
 
-## 待办详情
 
 ### T1 command.ack traceId 未挂到父 span
 
@@ -365,7 +375,7 @@ MQTT 层没有丢包，也没有 QoS0 降级；网关对两条命令都 PUBACK�
 - Go 模拟：`../assets/gw-ack-race/README.md`；
 - 网关直连测试：`../assets/gw-mqtt-test/README.md`；
 - A/B 对比：`/mnt/d/platform/z_archive/artifacts/rbEdgeServer/command-dispatch-scheme-compare/README.md`；
-- 网关设备档案：`../memory/rbEdgeServer/网关设备-CE18ADB08289.md`；
+- 网关设备档案：`/mnt/d/platform/Deployment/.opencode/memory/网关设备-CE18ADB08289.md`；
 - QoS 关联：本文 T4。
 
 ##### 关键轮次
@@ -589,6 +599,7 @@ eMMC 单物理盘；11-15 现场证据（vd `openat`、Nacos 3.9KB `openat`、`S
 - 取证与 P0 定义：`tracking/rulego-send-ruleserver-慢链取证.md`（11-15 04:44 `openat` 持锁栈、11-10 `write_ms 736–2078`、D14/D15；其内容截至 11-23，11-24 后证据在上述会话）。
 - 代码（v1.10.0 `d9ed6ec`）：`visualdevice/visualdevice.go`（`UpdateVisualDeviceData:81-145`、`SendDeviceStateChangeSSEEvent:148-193`、`UpdateVisualDeviceOnlineState:365-402`、`GetVisualDevicesDto:406-432`、`VisualdeviceHeart:496-520`、`newVisualDevice:522-605`、`updateDevcieVdtoFromRemote:687-771`、`loadVDFromFile:823-872`、`writeVisualdevice:874-910`）、`visualdevice/alert.go:10-25`、`worker/worker.go:30-51`、`worker/dispatcher.go:8-16`、`worker/updateVisualDevice.go`、`storage/storage.go:297-334`、`visualdevice/TODO-lock-optimization.md`（P0 / P2-6 / P2-7 编号来源）。
 - 现场：192.168.0.77 容器 rbedge v1.10.0；vd 目录容器内 `/usr/local/edgeserver/vd`（64 文件/199K，overlayfs → /userdata ext4 41%）；`/` 85% 为另一挂载点，与本任务无关。
+
 
 ## 相关 tracking 文档
 

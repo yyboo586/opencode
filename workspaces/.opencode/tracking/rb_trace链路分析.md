@@ -1,21 +1,26 @@
 ---
 title: rb_trace 链路分析
-type: knowledge
+type: note
 topic: rb-trace-analysis
-status: 现行
 date: 2026-11-23
-updated: 2026-11-23
+updated: 2026-12-16
 repo: workspace
 related_repos: [rbEdgeServer, rbruleserver, rblogserver, rb_log_go]
-summary: 字段语义、正常形态、慢链定位流程与代码锚点
-template: topic-v1
+summary: 字段语义、正常形态、慢链定位流程与代码锚点（rblogserver v1.2.10 口径）
+template: note-v1
 ---
 
 # rb_trace 链路分析
 
+### 2026-11-23
+- 初版：整理 rb_trace 字段语义、正常形态与慢链定位流程。
+
+### 2026-12-16
+- 按 rblogserver v1.2.10 复核取数接口与代码锚点；工作区移除 `memory/` 层，转 tracking note。
+
 ## 现状
 
-- 输入：rb_trace 链路数据（`/query/log/trace/slowest` 或 `/query/log/trace` 返回的 trace JSON）。输出：带数字证据的问题清单。
+- 输入：rb_trace 链路数据（`GET /api/v1/rb-log-server/traces/slowest` 或 `GET /api/v1/rb-log-server/traces` 返回的 trace JSON；按日慢链用 `/traces/slowest/daily`）。输出：带数字证据的问题清单。
 - 规则来自源码经验，可能过时——**代码是事实源，本文是经验规则**；发现冲突以代码为准，并在输出末尾给修正建议。
 - 两种模式：
   - Mode A 纯数据分析：不能访问源码（外部 AI / 纯粘贴），输出首行标注「纯数据分析模式（未经源码校验）」。
@@ -27,16 +32,17 @@ template: topic-v1
 ### 字段语义
 
 - trace 级：`traceId` / `totalCost`（毫秒，= max(end) − min(start) 的墙钟包络）/ `startTimeMs` / `endTimeMs` / `spans[]`（按 startTimeUnixNano 升序）。
-- span 级：`spanId` / `parentSpanId`（空串 = 根）/ `name` / `status`（COMPLETED | FAILED | TIMEOUT）/ `startTimeUnixNano` / `endTimeUnixNano`（字符串纳秒，**源进程本地时钟**，在 span Start()/End() 时打点）/ `costNs`（= end − start）/ `resourceId`（device.id）/ `errorCode`。
+- span 级：`spanId` / `parentSpanId`（空串 = 根）/ `name` / `status`（int32：0=PROCESSING 1=COMPLETED 2=FAILED 3=TIMEOUT；JSON 输出数字，成败以 `errorCode` 判定，空=成功）/ `startTimeUnixNano` / `endTimeUnixNano`（字符串纳秒，**源进程本地时钟**，在 span Start()/End() 时打点）/ `costNs`（= end − start）/ `resourceId`（device.id）/ `errorCode`。
 - 换算：统一 ms，保留 1~2 位小数；跨服务比较存在 ±ms 级时钟偏差。
 
 ### 取数
 
 | 用途 | 接口 |
 |---|---|
-| 慢链列表 | `GET /query/log/trace/slowest?window_days=&limit=` |
-| 单链详情 | `GET /query/log/trace?traceId=`（忽略时间过滤） |
-| 配套日志证据 | `GET /query/log/v2?traceId=`（logevent） |
+| 慢链列表 | `GET /api/v1/rb-log-server/traces/slowest?window_days=&limit=`（缺省 1 天/10 条，上限 30 天/100 条；v1.2.8 起） |
+| 按日慢链 | `GET /api/v1/rb-log-server/traces/slowest/daily?date=&limit=`（`date=YYYY-MM-DD`，Asia/Shanghai，缺省今天；`limit` 缺省 10/上限 100） |
+| 单链详情 | `GET /api/v1/rb-log-server/traces?trace_id=`（忽略时间过滤） |
+| 配套日志证据 | `GET /api/v1/rb-log-server/log-events?trace_id=`（logevent） |
 
 ### 服务归属（数据无 service 字段，按 name 判断）
 
@@ -71,7 +77,7 @@ template: topic-v1
 2. 输出时间线表：相对起点(ms) | 时长(ms) | 名称 | resourceId | 备注（根 / 叶子 / 有无子 span）。
 3. 逐 span 估算 self-time ≈ cost − 直接子 span 时间并集；self 大且无子 span → 标记「未埋点等待 / 阻塞嫌疑」。
 4. 列出所有 ≥50ms 的 gap（父 end → 子 start、相邻动作之间），每个都要给出解释或标注「无法从 trace 解释」。
-5. 异常扫描：单 span 占 totalCost >50%；秒级 span；status ≠ COMPLETED 或 errorCode 非空；无根 / 无法确认链尾；时间倒挂（负 gap）；同名歧义对。
+5. 异常扫描：单 span 占 totalCost >50%；秒级 span；status ∈ {2,3}（FAILED/TIMEOUT）或 errorCode 非空；status=0（PROCESSING）记为未收口；无根 / 无法确认链尾；时间倒挂（负 gap）；同名歧义对。
 6. 每个嫌疑给出：现象（数字）→ 影响（哪个环节、谁在等）→ 原因候选（区分「可证 / 需验证」）→ 验证方法（边端 app.log、rb_log_event、链配置 ExecuteInteval、goroutine 快照等）。
 7. 证据不足时明确列出「还需要什么」，禁止硬编原因。
 
@@ -124,6 +130,7 @@ template: topic-v1
 ## 验证与来源
 
 - 原 skill：`~/.config/opencode/skills/rb-trace-analysis/SKILL.md`（2026-11-23 转为本文，skill 已移出）。
+- 2026-12-16 按 rblogserver `v1.2.10`（CHANGELOG 1.2.6–1.2.10）复核：接口路径、status 数字编码、慢链参数与按日慢链接口已同步。
 - 代码锚点（符号为准，行号可能漂移）：
 
 | 主题 | 位置 |
@@ -142,6 +149,6 @@ template: topic-v1
 | 导出层静默过滤 | rbruleserver `internal/tracing/drop.go`（silentFilterExporter） |
 | totalCost 口径 / 慢链组装 | rblogserver `internal/biz/trace.go`（ListSlowestTraces / assembleSlowestTraces） |
 | 慢链 SQL | rblogserver `internal/data/trace.go`（SlowestTraceSummaries / ListByTraceIDs） |
-| rblog 锁缺陷背景 | log 仓库 `http.go`（Log / startA） |
+| rblog 锁缺陷背景 | rb_log_go `http.go`（`z_rb/rb_log_go/http.go`，Log / startA） |
 
 - 相关笔记：[rulego.send ruleserver 慢链取证](../tracking/rulego-send-ruleserver-慢链取证.md)（个案）、[日志与链路治理](../tracking/日志与链路治理.md)（治理方向）。

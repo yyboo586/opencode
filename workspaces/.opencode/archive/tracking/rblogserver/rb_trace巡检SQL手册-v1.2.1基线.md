@@ -1,18 +1,28 @@
 ---
-title: rb_trace 链路追踪数据分析 SQL 手册
-type: howto
+title: rb_trace 链路追踪巡检 SQL 手册（v1.2.1 基线）
+type: note
 topic: rblogserver-trace-sql
-status: 现行
 date: 2026-09-20
-updated: 2026-09-23
+updated: 2026-12-16
 repo: rblogserver
-summary: 慢链与单链下钻的巡检 SQL 手册
-template: howto-v1
+summary: v1.2.1 时期 rb_trace 巡检 SQL 与 DB 超时排查记录；表结构/接口已变化，归档备查
+template: note-v1
 ---
+
+> 2026-12-16 归档说明：本文基于 rblogserver v1.2.1（2026-09-20/23），现行表结构、慢链接口与状态编码已变化，保留作历史 SQL 与故障复盘备查；现行实现以 `rblogserver/internal/data/trace.go`、`api/rblog/v1/rb_log.proto` 与 `CHANGELOG` 为准。
 
 > 2026-09-21 补充：慢链 Top-N 已 API 化——`GET /query/log/trace/slowest?window_days=&limit=`（缺省 1 天即 now−24h/3 条，上限 30 天/10 条，越界 400；2026-09-23 契约调整：原 window_minutes 分钟窗口废除、span_count/error_span_count 响应字段废除、e2e_ms → total_cost、status 输出枚举值名字符串），返回链级摘要 + 链内 span 按开始时间升序（traceclient 同语义）；手工 SQL 仅余单链下钻场景。索引瘦身：idx_parent_time 已随 change add-slowest-traces-api 删除（死索引）。
 
-# rb_trace 链路追踪数据分析 SQL 手册
+# rb_trace 链路追踪巡检 SQL 手册（v1.2.1 基线）
+
+### 2026-09-20
+- 基于 v1.2.1 生产数据沉淀 `rb_trace` 巡检 SQL、DB 超时排查与基线画像。
+
+### 2026-09-23
+- 补充慢链 Top-N API 化与契约调整说明。
+
+### 2026-12-16
+- 复核确认内容已过时：`rb_trace` 改为日分区；新增 `rb_trace_summary` 与 `timeout_ms`/`operation`/`resource_type`/`state_before`/`state_after`/`error_code` 等列；状态改 int32（0–3）、慢链查询路径迁至 `/api/v1/rb-log-server/*`、v1.2.8 增加日慢链接口与参数上限调整。本文转 tracking note 并归档。
 
 > v1.2.1 热更新上线后（2026-09-20，172.172.0.23）基于真实生产数据沉淀的分析 SQL。
 > 执行环境按 SQL 分：①⑦⑧等标"gsql 直查"的贴到中央服务器 gsql 会话（生产库 rb_log）；B 节 pg_log 扫描在生产机 shell；本地 run-local 容器另有等效命令并已标注区分。

@@ -8,6 +8,7 @@
 - [查询超时错误分类 → 504 QUERY_TIMEOUT](tracking/rblogserver/error-mapping-timeout.md) — 已完成（2026-11-04）
 - [c_log 旧形态迁移审核记录（审核员 A）](tracking/rblogserver/clog-migrate-audit-a.md) — 已完成（2026-10-12）
 - [c_log 旧形态迁移（单列 PK → 复合 PK + 日分区）](tracking/rblogserver/clog旧形态迁移.md) — 已完成（2026-10-12）
+- [rb_trace 链路追踪巡检 SQL 手册（v1.2.1 基线）](tracking/rblogserver/rb_trace巡检SQL手册-v1.2.1基线.md) — 已归档（2026-12-16）
 
 ## rbEdgeServer
 - [四仓 DDL 声明风格统一（rbEdgeServer 侧）](tracking/rbEdgeServer/design-ddl-schema风格统一.md) — 已完成（2026-10-11）

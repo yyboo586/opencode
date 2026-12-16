@@ -17,7 +17,7 @@
 | `lib/` | 共享 Python 库（`opencode_db.py`） | git |
 | `skills/` | 用户级技能（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
 | `plugins/` | 本地插件（`memory-guard`：记忆写入校验 / 违规提示） | git |
-| `templates/memory/` | 记忆文档模板（`task-v2` / `note-v1` / `topic-v1` / `qa-v1` / `howto-v1`；存量 `task-v1` / `topic-note-v1` / `knowledge-v2`），只作骨架参考；`memory-lint` 不校验模板，`--stats` 仅统计缺章节 | git |
+| `templates/tracking/` | 跟踪/记忆文档模板（`note-v1` / `feature-v1` / `fact-todo-v1`），只作骨架参考；旧模板已归档、不再推荐；`memory-lint` 不校验模板，`--stats` 仅统计缺章节 | git |
 | `tsconfig.json` | 编辑器类型检查（插件 .ts 用；依赖 devDependencies 的 `@types/node`、`@types/bun`，`npm i` 维护） | git |
 | `opencode.jsonc` / `node_modules/` | opencode 运行时配置与依赖 | 本地 |
 
@@ -48,7 +48,7 @@
 |------|------|
 | `workspaces/README.md` | 目录职责、`.opencode` 记忆层、例外仓库、工具位置（事实唯一真相源） |
 | `workspaces/AGENTS.md` | 工作区行为规则（本机根、目录边界、搜索排除、本地运行、工程约束） |
-| `workspaces/.opencode/` | 工作区记忆根（`MEMORY.md` / `memory/` / `tracking/` / `archive/` / `assets/`；随本仓 Git） |
+| `workspaces/.opencode/` | 工作区记忆根（`MEMORY.md` / `tracking/` / `archive/` / `assets/`；2026-12-16 起无 `memory/`；随本仓 Git） |
 
 注入方式：工作区根的 relay `<工作区根>/.opencode/opencode.json` 用 `instructions` 指向工作区文档 `AGENTS.md`。relay 是机器本地的 bootstrap，不入库：
 

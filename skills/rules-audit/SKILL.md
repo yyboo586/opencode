@@ -1,6 +1,6 @@
 ---
 name: rules-audit
-description: 阶段化规则与 skill 审计：一次触发默认跑完规则/文档静态体检（死链、错误事实、去重、单源、常驻 token、规则归属）、skill 体检（触发/流程/边界/脚本引用/项目副本）、会话证据与效率审计（skill 使用机械全量扫描 + 低量全读/异常深读、长轮/摩擦/工具错误）并迭代 skill；每阶段写报告并停下确认。仅用户明确要求规则/skill 审计或会话复盘时启动；单次 skill 编辑（如改 code-review 提示词）不触发 rules-audit 流程。触发：规则审计 / 整理 AGENTS / 清理规则 / 规则体检 / 修死链 / 去重 / 单源 / 规则归属 / 双源 / 降常驻 / AGENTS 瘦身 / skill 审核 / 会话复盘 / 会话效率审计 / 长轮分析 / 效率分析 / 体验优化。
+description: 阶段化规则与 skill 审计：一次触发默认跑完规则/文档静态体检（死链、错误事实、去重、单源、常驻 token、规则归属、记忆库体检）、skill 体检（触发/流程/边界/脚本引用/项目副本）、会话证据与效率审计（skill 使用机械全量扫描 + 低量全读/异常深读、长轮/摩擦/工具错误）并迭代 skill；每阶段写报告并停下确认。仅用户明确要求规则/skill 审计或会话复盘时启动；单次 skill 编辑（如改 code-review 提示词）不触发 rules-audit 流程。触发：规则审计 / 整理 AGENTS / 清理规则 / 规则体检 / 修死链 / 去重 / 单源 / 规则归属 / 双源 / 降常驻 / AGENTS 瘦身 / skill 审核 / 记忆体检 / 记忆文档过时 / 会话复盘 / 会话效率审计 / 长轮分析 / 效率分析 / 体验优化。
 ---
 
 # rules-audit — 阶段化规则与 skill 体检
@@ -14,7 +14,7 @@ description: 阶段化规则与 skill 审计：一次触发默认跑完规则/�
 | 阶段 | 审核对象 | 核心产出 | 停点 |
 |---|---|---|---|
 | 0 准备与基线 | 上一份报告、CHANGELOG、相关仓 git 状态、近期变更 | 窗口/范围/元数据、基线遗留项、新建报告 | 不停 |
-| 1 规则/文档静态体检 | 全局/工作区/项目 AGENTS、README、docs、记忆索引 | 问题索引 + 改法 | 停下 |
+| 1 规则/文档静态体检 | 全局/工作区/项目 AGENTS、README、docs、记忆索引与记忆库 | 问题索引 + 改法 | 停下 |
 | 2 Skill 体检 | 未排除的 `skills/*`（SKILL/references/scripts）与项目副本 | 按 skill 的问题索引 + 迭代改法 | 停下 |
 | 3 会话证据与效率审计 | 窗口内所有会话（机械全量）+ 需深读会话 | skill 使用台账、效率指标、迭代候选 | 停下 |
 | 4 复验与收口 | 本轮全部改动与遗留项 | 冻结报告、CHANGELOG、下一轮基线 | 收口 |
@@ -41,10 +41,11 @@ description: 阶段化规则与 skill 审计：一次触发默认跑完规则/�
 - 全局：`~/.config/opencode/AGENTS.md` + `README.md` + `skills/*/SKILL.md` + `docs/*.md`（人读说明，只做规则归属对照，不计常驻）
 - 工作区：`~/.config/opencode/workspaces/AGENTS.md` + `README.md`（事实源；工作区根 `.opencode/opencode.json` 是 relay）
 - 项目：各仓 `AGENTS.md` / `CLAUDE.md`（含 `z_rb/*`）+ 仓内 `<repo>/.opencode/skills/`
+- 记忆库（按 1.7 体检，不计入常驻规则 token）：工作区记忆根 `MEMORY.md` + 活跃 `tracking/`；例外根另含本仓 `memory/`
 - 相邻说明（附带扫路径/旧名引用，不等同规则）：`z_archive/README.md`、记忆根 `assets/*/README.md`、`.opencode/.gitignore` 注释、仓根说明 README
-- 排除：`docs/archive/`、记忆根 `archive/`、`z_archive/` 历史内容只作背景，不报“现行死链”
+- 排除：`docs/archive/`、记忆根 `archive/`、`z_archive/` 历史内容只作背景，不报“现行死链”；记忆库 `archive/` 正文不审，只核索引/链接
 
-每个文件记：行数、字符数、估算 token。口径：
+规则文档每个文件记：行数、字符数、估算 token。口径：
 
 - CJK 1 token/字 + 非 CJK 3.5 字符/token；前后必须同口径。
 - 必载：全局 + 工作区；进仓：仓 AGENTS；按需：skills（索引约 60 token/个）。
@@ -94,13 +95,29 @@ description: 阶段化规则与 skill 审计：一次触发默认跑完规则/�
 - 高频规则不迁 skill：加载成本 > 常驻成本。
 - 删除用 `mv` 到 `/tmp/opencode/`，禁止 `rm`；`mv` 前按全局操作红线查 `/tmp` 余量。
 
-### 1.7 阶段 1 输出、闸门与验证
+### 1.7 记忆库体检
+
+范围：按工作区文档 README「记忆层」列出的每个记忆根，检查活跃 `MEMORY.md`、`tracking/`（例外根另含本仓 `memory/`）；`archive/` 只核索引/链接，不审正文。先跑 `memory-lint`（结构校验），再跑本 skill 的确定性体检脚本（只读、不自动改文件）：
+
+```bash
+python3 ~/.config/opencode/skills/rules-audit/scripts/memory_scan.py \
+  --root <记忆根> [--root <另一记忆根>] [--stale-days 60] [--json]
+```
+
+- 默认 `--root` 为工作区记忆根 `~/.config/opencode/workspaces/.opencode`；例外根逐个传入。文本输出默认只列 high/medium，low 级候选加 `--show-low` 查看；发现 high/medium 退出码 1。
+- 脚本确定性检查：`MEMORY.md` 链接缺失/孤儿/重复、索引日期与 frontmatter `updated`/`date`、索引状态与 frontmatter `status`、frontmatter 必填字段/`updated`/`template` 缺失、活跃文档超过 `--stale-days` 未更新、反引号文件路径锚点缺失（low 候选，人工复核）。
+- 输出问题索引（编号 / 严重度 / 位置 / 证据）写入报告阶段 1；高/中问题按 1.8 闸门停下确认，不自动改文档。
+- 内容深读（版本/接口/schema/语义过时）只做定向核对：脚本 high/medium 命中项，以及 `deploy-prep`、`run-local`、API/schema/版本类文档与对应仓库代码/版本交叉核对；**不是每轮全量逐篇重审**。全量人工审计成本高（约 43 轮 / 280 次工具 / 45 分钟），仅在命中或用户点名时展开。
+- 归属与去重：部署清单归 Deployment 仓；各服务 `run-local` runbook 归 `run-local` skill `references/`；工作区参考/分析/决策备查统一为 `tracking/` note，不再设工作区 `memory/`；Deployment 长期事实/参考用 `tracking/` 的 `fact-todo-v1`；仅仍保留 memory 的例外根按工作区文档/`memory` skill 核对 `memory/`。
+- 改前取证：读原文 + 仓库代码/版本；改后跑 `memory-lint --repo <记忆根的父目录>`（0 新增 error）并重跑 `memory_scan.py`；文档改动遵守 `memory` skill 授权/索引同步，不自动 commit。
+
+### 1.8 阶段 1 输出、闸门与验证
 
 - 输出：问题索引（编号 / 一句话 / 严重度 / 位置），写入报告阶段 1；确认后再展开证据与方案。
 - 一次只改一项或一组同源项；规则内容类改动（压缩 / 迁移 / 删除）才给 KEEP/MOVE/CUT 表和前后 token；死链、过期事实等修复直接列改法。
 - 改前取证：读原文 + `git diff`/`git show`；备份到仓外或依赖 git（`/tmp` 会被清）；`mv` 到 `/tmp` 前先查余量。
-- 改后验证：`link_scan.py`、token 重算、标题结构、skill 是否被 harness 识别；验证结果写入报告。
-- 严重度口径：高 = 规则冲突 / 会误导行为；中 = 死链 / 过期事实 / 双源；低 = 措辞 / 重复 / 噪音。
+- 改后验证：`link_scan.py`、`memory_scan.py`（若动记忆库）、token 重算、标题结构、skill 是否被 harness 识别；验证结果写入报告。
+- 严重度口径：高 = 规则冲突 / 会误导行为；中 = 死链 / 过期事实 / 双源；低 = 措辞 / 重复 / 噪音 / 锚点候选。
 
 ## 阶段 2 Skill 体检
 
@@ -165,7 +182,7 @@ python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
 
 ## 阶段 4 复验与收口
 
-1. 汇总各阶段改动与改后验证：`link_scan.py`、token 重算、`memory-lint`（若改记忆规则/索引）、脚本编译/测试、`skill_scan.py` / `session_audit.py` 复跑（如涉及）。
+1. 汇总各阶段改动与改后验证：`link_scan.py`、token 重算、`memory-lint` 与 `memory_scan.py`（若改记忆规则/索引/文档）、脚本编译/测试、`skill_scan.py` / `session_audit.py` 复跑（如涉及）。
 2. 报告补齐：实际改动文件（与 `git diff` 一致）、未做项、风险、需下轮验证项、下一轮基线摘要。
 3. 追加 `references/audit/CHANGELOG.md` 一行（阶段化评审表；含效率指标时同时更新效率表）；冻结本轮报告，旧报告不改。
 4. 不 commit；向用户报告实际改动文件 + 未做项 + 风险 + 下轮基线。
@@ -193,6 +210,7 @@ python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
 - [ ] 无跨文件重复段（grep 关键句）
 - [ ] 每个未排除 skill 的触发词与内容匹配、项目副本 SAME/DIFF/无全局源已列（排除 CRLF 噪音）
 - [ ] 机制型 skill 与 docs/README/AGENTS 无规范性重复（规则只在 skill，其他层只放事实/差异/示例）
+- [ ] 记忆库体检已跑（`memory-lint` + `memory_scan.py`）；high/medium 已列索引并复核，深读范围已写明
 - [ ] 排除名单（`archify` / `grill-me` / `web-tools-guide`）未被审核（阶段 2/3 均排除）
 - [ ] 阶段 3 机械扫描覆盖窗口全部会话；低频 skill 全读；中高频必深读异常会话全读；覆盖台账写明未深读
 - [ ] 会话驱动迭代：根因分类 + before/after 证据（`session_id`、turn、原话或数字）已记录

@@ -14,7 +14,7 @@ tags: [debug]
 # rulego.send ruleserver 慢链取证
 
 > 2026-11-05 立项。当前只做证据收集，不改生产行为；修复方案等证据闭环后另立任务。
-> 关联治理文档：`tracking/日志与链路治理.md`（链路内容/查询契约）、`memory/日志上行管线.md`（log 包 v1 双层缓存与已知背压缺陷）。
+> 关联治理文档：`tracking/日志与链路治理.md`（链路内容/查询契约）、`tracking/rb_log_go.md`（log 包 v1 双层缓存与已知背压缺陷）。
 > 2026-11-05 转为时间线笔记（note-v1），未完成，保留在 tracking。
 
 ## 时间线
@@ -86,7 +86,7 @@ tags: [debug]
 
 候选假设（均未定论）：
 
-- **A log 背压**：`/save/log` 慢 → `logDataChan` 满 → `startA` 持 `logLookRW` 阻塞 → `VisualdeviceHeart` 等 `Log()` 时仍持设备锁 → lookup 阻塞。已知 `memory/日志上行管线.md` 记录过“背压穿透锁直通业务调用方”。
+- **A log 背压**：`/save/log` 慢 → `logDataChan` 满 → `startA` 持 `logLookRW` 阻塞 → `VisualdeviceHeart` 等 `Log()` 时仍持设备锁 → lookup 阻塞。已知 `tracking/rb_log_go.md` 记录过“背压穿透锁直通业务调用方”。
 - **B endpoint 2s 持锁**：`SendDeviceStateChangeSSEEvent` 在设备锁内同步调 endpoint，超时 2s；同一设备上连续消息可叠加。
 - **C 文件写/磁盘**：`UpdateVisualDeviceData` 在设备锁内 `writeVisualdevice`；10-27 磁盘满事件（`/mnt/d/platform/Deployment/.opencode/tracking/opengauss-disk-full-recovery.md`）与 30-47s 量级吻合。
 - **D 进程级暂停**：GC/CPU/IO 停顿也会让所有 span 在同一时刻释放；需 lookup span 与 pprof 区分。
@@ -324,10 +324,10 @@ ORDER BY pre_rpc_ms DESC LIMIT 20;
 ##### 文档 / 规范
 
 - `tracking/日志与链路治理.md`
-- `memory/日志上行管线.md`
-- `memory/rbEdgeServer/run-local.md`
-- `memory/rblogserver/run-local.md`
-- `memory/rblogserver/trace-sql-playbook.md`
+- `tracking/rb_log_go.md`
+- `~/.config/opencode/skills/run-local/references/run-local-rbEdgeServer.md`
+- `~/.config/opencode/skills/run-local/references/run-local-rblogserver.md`
+- `archive/tracking/rblogserver/rb_trace巡检SQL手册-v1.2.1基线.md`
 - `/mnt/d/platform/Deployment/.opencode/tracking/opengauss-disk-full-recovery.md`
 - run-local skill：`assets/mock/{endpoint,http,device-sim}`、`scripts/{nacos,emqx,jaeger,mock}.sh`
 

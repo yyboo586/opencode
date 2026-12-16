@@ -332,8 +332,6 @@ grep -nE 'created partition (c_log|iot_message)_p_|已删除过期分区' \
 - `context canceled` 出现在请求路径（如 SaveRbLog failed）＝客户端断连噪声，与分区维护无关；`context deadline exceeded` 任何路径出现都需排查（单笔操作兜底超时被触发 = 有 SQL 挂起，rblogserver 5s / rbEdgeServer 10-30s）
 - 上界毫秒对齐自查：分区名后缀 D 的期望上界 = `((to_date(D,'YYYYMMDD') - DATE '1970-01-01') + 1) * 86400000`，与 pg_partition 存储值比对
 
-更多（DROP 三形态对照 / 排障表 / 行归属查询 / 至少保留一分区约束）见来源标注 §分区运维。
-
 ### 迁移 LIKE 查询（MySQL→openGauss）
 
 大小写不敏感：`ILIKE`（简单）或 `lower(s) LIKE lower(?)`（可走 lower 索引）；PG 库禁用 utf8mb4_* collation

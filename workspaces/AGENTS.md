@@ -19,7 +19,7 @@
 - 记忆根、索引、例外仓库的事实见 `README.md`「记忆层」；工作区记忆根 = `~/.config/opencode/workspaces/.opencode/`（2026-12-15 迁入，随全局仓 Git）。本文件只写加载顺序。
 - 每次会话先读记忆根 `MEMORY.md`（当前 `~/.config/opencode/workspaces/.opencode/MEMORY.md`）；主题检索用 `memory-lint --search <关键词>`；涉及仓库时按 README 分组，Deployment/Practice 读本仓索引。
 - 写 / 改 / 归档 / 移动前加载 `memory` skill（含更新已有 tracking 台账；仅授权执行任务不等于授权写记忆，需用户明确要求或先问）；分层、路由、模板以该 skill 为准。
-- 工作区 `.opencode/` 只保留 relay（`opencode.json`）、`commands/`、依赖；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`memory/`、`archive/`、`MEMORY.md`）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
+- 工作区 `.opencode/` 只保留 relay（`opencode.json`）、`commands/`、依赖；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`archive/`、`MEMORY.md`；仍保留 memory 的例外根另含 `memory/`）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
 
 ## 写入路由
 
@@ -28,9 +28,9 @@
 | 代码、配置源文件、可编辑工程 | 对应仓库；不放 `z_archive/` |
 | 跨服务黑盒测试 | `z_pytest/<服务>/` |
 | 单仓测试 | 对应仓库的测试目录 |
-| 记忆（事实 / 任务 / 主题） | 按全局 `memory` skill：单仓 `memory/<repo>/`（服务仓项目 `.opencode/` 不再有记忆层），跨仓 / 代码域 `.opencode/`，部署域 `Deployment/.opencode/`（例外） |
+| 记忆（任务 / 主题 / 参考） | 按全局 `memory` skill：工作区只保留 `tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/`；部署域 `Deployment/.opencode/` 用 `tracking/` 的 `fact-todo-v1` 事实+待办文档（2026-12-16 起无 `memory/`）；`Practice/.opencode/` 例外保留本仓 `memory/` |
 | 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs） |
-| 图表产物、现场证据 | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README |
+| 图表产物、现场证据（含 archify 产物） | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README（清单/SHA/再生成命令）；archify 产物用全局 `archify` skill 生成 |
 | 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |
 | 刷机 / 固件 | `z_刷机/`；不放 `Deployment/` 或 `z_archive/packages/` |
 | 临时文件、脚本、日志 | `/tmp/opencode/`；不散落在工作区根或仓库根 |
@@ -55,7 +55,7 @@
 
 ## 本地运行（AI 执行）
 
-- 起服务前先加载 `run-local` skill，按服务入口指针表读记忆根 `memory/<repo>/run-local.md`（全局仓 `workspaces/.opencode/memory/<repo>/run-local.md`；唯一 runbook：入口/依赖/端口/成功判据/已知坑）；不存在时先问，不裸跑。
+- 起服务前先加载 `run-local` skill，按服务入口指针表读 `run-local` skill `references/run-local-<repo>.md`（唯一 runbook：入口/依赖/端口/成功判据/已知坑）；不存在时先问，不裸跑。
 - 按 runbook 入口执行；已 Docker 化的仓用 `bash scripts/run-local.sh`，不退回 `go run`/裸二进制常驻。
 - 依赖环境用 `run-local` skill 起停，不另写编排。
 - 运行产物落 runbook 指定的仓外目录；未写明时先问，不落仓库根。
