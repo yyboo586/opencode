@@ -28,7 +28,7 @@
 | 代码、配置源文件、可编辑工程 | 对应仓库；不放 `z_archive/` |
 | 跨服务黑盒测试 | `z_pytest/<服务>/` |
 | 单仓测试 | 对应仓库的测试目录 |
-| 记忆（任务 / 主题 / 参考） | 按全局 `memory` skill：工作区只保留 `tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/`；部署域 `Deployment/.opencode/` 用 `tracking/` 的 `fact-todo-v1` 事实+待办文档（2026-12-16 起无 `memory/`）；`Practice/.opencode/` 例外保留本仓 `memory/` |
+| 记忆（任务 / 主题 / 参考） | 按全局 `memory` skill：工作区只保留 `tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/`；部署域 `Deployment/.opencode/` 与未迁仓例外 `Practice/.opencode/` 均用 `tracking/` 的 `fact-todo-v1` 事实+待办文档（2026-12-16 起无 `memory/`） |
 | 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs） |
 | 图表产物、现场证据（含 archify 产物） | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README（清单/SHA/再生成命令）；archify 产物用全局 `archify` skill 生成 |
 | 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |

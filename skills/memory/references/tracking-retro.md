@@ -106,7 +106,7 @@ frontmatter（title/type/topic/date/updated/repo/summary/template）
 3. 写 frontmatter；`note-v1` 至少一条 `### YYYY-MM-DD`，按日期升序。
 4. 更新 `MEMORY.md`；跑 `~/.config/opencode/bin/memory-lint --repo <记忆根>`。
 5. 替换旧文档：`mv` 到 `/tmp` 或改名，更新正文链接；不 `rm`。
-6. 已完成/归档：`mv` 到 `archive/tracking/`，同步归档索引。
+6. 已完成/归档：按 `memory` skill §2「状态机与状态流转」执行——验收通过后改 `status`（如有）并 `mv` 到 `archive/tracking/<repo>/`；活跃索引移除条目并追加 `archive/MEMORY-ARCHIVE.md`；独立需求/专题文档同步删除主台账 `<repo>.md` 对应待办行/摘要章节/活跃指针；清理其它链接并跑 `memory-lint`。
 7. 不自动 commit / push。
 
 ## 6. 质量门禁

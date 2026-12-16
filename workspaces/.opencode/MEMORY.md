@@ -4,7 +4,7 @@
 
 ## 仓库记忆入口
 
-> 工作区不再维护 `memory/`；Deployment 以 `tracking/` 的 `fact-todo-v1` 事实+待办文档承载长期事实（2026-12-16 起无 `memory/`），Practice 例外仍保留本仓 `memory/`。
+> 工作区不再维护 `memory/`；Deployment 与 Practice 均以 `tracking/` 的 `fact-todo-v1` 事实+待办文档承载长期事实（2026-12-16 起均无 `memory/`）。
 
 - Practice → [MEMORY](/mnt/d/platform/Practice/.opencode/MEMORY.md) · 知识库（未迁仓）
 - Deployment → [MEMORY](/mnt/d/platform/Deployment/.opencode/MEMORY.md) · 部署/现场（笔记/归档在本仓）
@@ -23,6 +23,7 @@
 
 ### rbEdgeServer
 - [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-16）
+- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-16）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
 - [rblog 模块设计缺陷分析](tracking/rblog模块设计缺陷分析.md) — 2026-12-16
 

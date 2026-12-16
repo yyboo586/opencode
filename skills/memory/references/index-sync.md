@@ -9,16 +9,15 @@
 | 动作 | 文件 | MEMORY.md（所在根） | MEMORY-ARCHIVE.md | 说明 |
 |---|---|---|---|---|
 | 新建 task | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
-| 新建 topic note | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
-| 例外根 note 提升 | 仍保留 memory 的例外根本仓 `tracking/` → `memory/` | - Tracking，+ Memory | — | 工作区与 Deployment 无 `memory/`，不做提升；仍保留 memory 的例外根只改本仓 MEMORY，工作区不复制 |
-| 任务归档 | `tracking/` → `archive/tracking/` | - Tracking | + 条目 | 例外根只改本仓 MEMORY，工作区不复制 |
+| 新建 note | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
+| 任务归档 | `tracking/` → `archive/tracking/` | - Tracking | + 条目 | 例外根只改本仓 MEMORY，工作区不复制；独立需求/专题文档同批删除主台账 `<repo>.md` 对应待办行/摘要章节/指针并清理其它链接 |
 | 删除 | → `/tmp`（用户确认） | - 条目 | - 条目 | 例外根只改本仓 MEMORY，工作区不复制 |
 | 合并 | 旧文 → 新文 | 改条目 | 旧条目留指针或归档 | 同根处理 |
 | 重命名 | 同目录改名 | 改链接 | 改链接 | 同根处理；`mv` 与索引链接同批；`memory-guard` 不撤销 shell `mv`，报错按 lint 提示修索引后重跑 |
 
 - `MEMORY.md` 是位置索引：按位置列文档，不复制摘要。
 - `MEMORY-ARCHIVE.md` 只收终态文档；活跃文档不进。
-- 工作区 `MEMORY.md` 只列 `tracking/` 条目（工作区无 `memory/` 分组）；例外根 `MEMORY.md` 维护本仓 `memory/` + `tracking/` 条目。例外根条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
+- 工作区 `MEMORY.md` 只列本根 `tracking/` 条目；例外根（Deployment / Practice）`MEMORY.md` 只列本仓 `tracking/` 条目；各根均无 `memory/` 层。例外根条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
 
 ## 2. 原子顺序
 
@@ -30,8 +29,8 @@
 
 ## 3. 跨根
 
-- 工作区根：`memory-lint --repo <workspace>`；覆盖工作区 tracking/archive + 服务仓 memory + 跨仓 memory。
-- 例外根：`memory-lint --repo <deployment-root>`、`--repo <practice-root>` 分别跑；覆盖本仓 tracking/archive/memory。
+- 工作区根：`memory-lint --repo <workspace>`；覆盖工作区 tracking/archive。
+- 例外根：`memory-lint --repo <deployment-root>`、`--repo <practice-root>` 分别跑；覆盖本仓 tracking/archive。
 - 例外根（以工作区文档 README「记忆层」为准）的活跃条目只在本仓 `MEMORY.md` 维护；工作区 `MEMORY.md` 只保留 `## 仓库记忆入口` 链接（绝对路径，受 `external-roots.json` 白名单约束），不镜像标题 / 状态 / 日期。
 - 只改工作区文档：跑工作区 lint；只改例外根文档：跑该根 lint（工作区未镜像，无需为条目同步跑工作区；若改了工作区入口链接再跑工作区 lint）。
 
@@ -59,7 +58,7 @@
 | `dead_link` / `absolute_link` / `link_escape` / `duplicate_link` | §2 索引、§4 工具 |
 | `entry_no_link` / `sub_bullet` / `entry_too_long` / `entry_long` / `orphan_doc` | §2 索引 |
 | `duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch` | §2 frontmatter |
-| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | §2 状态与位置、frontmatter |
+| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | §2 状态机与状态流转、frontmatter |
 | `topic_duplicate_active` | §2 topic |
 | `note_status_forbidden` / `timeline_missing_entry` / `timeline_order` | §2 模板 |
 | `bad_status_enum` / `bad_type` / `memory_too_large` / `memory_too_many_lines` | 执行层补充校验（状态/类型枚举与文档大小） |
