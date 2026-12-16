@@ -3,8 +3,8 @@
 
 Default flow is summary-first: locate a session, print its turn summary, then
 drill into one turn, one step, a handoff digest, or one raw message on demand.
-`audit` aggregates long turns / repeated file access / shell patterns for a date
-window; it is read-only and does not write memory.
+Read-only; does not write memory or perform efficiency analysis (efficiency
+audit lives in rules-audit's session_audit.py).
 
 Data source
   sqlite  ~/.local/share/opencode/opencode.db  (default; no service required)
@@ -15,10 +15,9 @@ Data source
 import argparse
 import json
 import os
-import re
 import sqlite3
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import datetime, timedelta
 
 LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "lib"))
@@ -63,17 +62,6 @@ def fmt_date(ms):
         return ""
 
 
-def parse_day(value, end_of_day=False):
-    try:
-        dt = datetime.strptime(value, "%Y-%m-%d")
-    except ValueError:
-        die(f"日期格式应为 YYYY-MM-DD：{value}", 2)
-    if end_of_day:
-        dt += timedelta(days=1)
-        return int(dt.timestamp() * 1000) - 1
-    return int(dt.timestamp() * 1000)
-
-
 def cut(s, n):
     s = " ".join((s or "").split())
     return s if len(s) <= n else s[: n - 1] + "…"
@@ -92,6 +80,32 @@ def cell(s, n):
 def die(msg, code=1):
     print(msg, file=sys.stderr)
     sys.exit(code)
+
+
+def parse_day(value, end_of_day=False):
+    try:
+        dt = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        die(f"日期格式应为 YYYY-MM-DD：{value}", 2)
+    if end_of_day:
+        dt += timedelta(days=1)
+        return int(dt.timestamp() * 1000) - 1
+    return int(dt.timestamp() * 1000)
+
+
+def snippet_around(text, query, width=160):
+    s = " ".join((text or "").split())
+    q = (query or "").lower()
+    low = s.lower()
+    pos = low.find(q)
+    if pos < 0:
+        return cut(s, width)
+    half = max(20, width // 2)
+    start = max(0, pos - half)
+    end = min(len(s), pos + len(query) + half)
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(s) else ""
+    return prefix + s[start:end] + suffix
 
 
 # ---------- DB ----------
@@ -447,6 +461,78 @@ def cmd_list(args):
         )
 
 
+def cmd_search(args):
+    db = open_db()
+    query = (args.query or "").strip()
+    if not query:
+        die("关键词不能为空", 2)
+    since = parse_day(args.since) if args.since else None
+    until = parse_day(args.until, end_of_day=True) if args.until else None
+    if since is not None and until is not None and until <= since:
+        die("--until 必须晚于 --since", 2)
+    limit = max(1, args.limit)
+    hits = []
+    scanned = 0
+    qlow = query.lower()
+    for sess in db.iter_sessions(since=since, until=until):
+        scanned += 1
+        msgs = list(db.iter_messages(sess.id))
+        parts_by_msg = load_part_summaries(db, sess.id)
+        next_turn = 0
+        current_turn = -1
+        for idx, m in enumerate(msgs):
+            role = m.role or ""
+            if role == "user":
+                current_turn = next_turn
+                next_turn += 1
+            if role not in ("user", "assistant"):
+                continue
+            if args.role and role != args.role:
+                continue
+            ps = parts_by_msg.get(m.id, [])
+            text = message_text(m, ps)
+            extras = []
+            for p in ps:
+                if p.type != "tool":
+                    continue
+                for value in (p.command, p.file_path or p.path):
+                    if value:
+                        extras.append(value)
+            extra_text = "\n".join(extras)
+            hay = f"{text}\n{extra_text}"
+            if qlow not in hay.lower():
+                continue
+            source = text if qlow in text.lower() else extra_text
+            hits.append(
+                {
+                    "session_id": sess.id,
+                    "title": sess.title or "(untitled)",
+                    "time": fmt_time(m.time_created),
+                    "role": role,
+                    "turn": current_turn,
+                    "msg": idx,
+                    "snippet": snippet_around(source, query),
+                }
+            )
+            if len(hits) >= limit:
+                break
+        if len(hits) >= limit:
+            break
+    if not hits:
+        print(f"无匹配：关键词 `{query}`（扫描 {scanned} 场会话；范围 {args.since or '最早'} → {args.until or '最新'}）")
+        return
+    print(f"## 会话关键词命中：`{query}`（扫描 {scanned} 场，显示 {len(hits)} 条）")
+    print()
+    print("| # | 会话 | 时间 | 角色 | 轮次 | 消息# | 摘要 |")
+    print("|---:|---|---|---|---:|---:|---|")
+    for i, h in enumerate(hits, 1):
+        sess_cell = cell(f"{h['title']} · `{h['session_id']}`", 60)
+        print(
+            f"| {i} | {sess_cell} | {h['time']} | {h['role']} | {h['turn']} | "
+            f"{h['msg']} | {cell(h['snippet'], 90)} |"
+        )
+
+
 def cmd_summary(args):
     db = open_db()
     sess, msgs, parts = load_session_data(db, args.session)
@@ -494,246 +580,6 @@ def cmd_summary(args):
         )
     print()
     print("下钻：`turn <session> <#>` 看一轮 · `step <session> <消息序号>` 看一步 · `context <session>` 看接手摘要 · `raw <session> <消息ID>` 看原文")
-
-
-def cmd_audit(args):
-    db = open_db()
-    now = datetime.now()
-    since = parse_day(args.since) if args.since else int((now - timedelta(days=14)).timestamp() * 1000)
-    until = parse_day(args.until, end_of_day=True) if args.until else int(now.timestamp() * 1000) + 86400000
-    if until <= since:
-        die("--until 必须晚于 --since", 2)
-
-    sessions = list(db.iter_sessions(since=since, until=until))
-    exclude = set(args.exclude or [])
-    if exclude:
-        sessions = [s for s in sessions if s.id not in exclude]
-    sessions.sort(key=lambda s: s.time_updated, reverse=True)
-    top = max(1, args.top)
-
-    total_sessions = len(sessions)
-    total_users = 0
-    total_steps = 0
-    total_tools = 0
-    total_errors = 0
-    long_turn_sessions = 0
-    long_turns = 0
-    long_steps = 0
-    dominant_sessions = 0
-    user20_sessions = 0
-    buckets = Counter()
-    top_turns = []
-    repeated_files = []
-    shell = Counter()
-
-    for sess in sessions:
-        msgs = list(db.iter_messages(sess.id))
-        parts = list(db.iter_part_summaries(sess.id))
-        parts_by_msg = defaultdict(list)
-        for p in parts:
-            parts_by_msg[p.message_id].append(p)
-
-        turns = []
-        cur = None
-        for m in msgs:
-            role = m.role or ""
-            if role == "user":
-                cur = {
-                    "index": len(turns),
-                    "user": m,
-                    "messages": [m],
-                    "start": m.time_created,
-                    "end": m.time_created,
-                }
-                turns.append(cur)
-            elif cur is not None and role == "assistant":
-                cur["messages"].append(m)
-                cur["end"] = m.time_created
-
-        session_steps = sum(1 for m in msgs if (m.role or "") == "assistant")
-        session_tools = sum(1 for p in parts if p.type == "tool")
-        total_users += len(turns)
-        total_steps += session_steps
-        total_tools += session_tools
-
-        file_counts = Counter()
-        for p in parts:
-            if p.type != "tool":
-                continue
-            if (p.status or "").lower() in ("error", "failed"):
-                total_errors += 1
-            name = (p.tool or "").lower()
-            if name in ("read", "edit", "write", "patch"):
-                fp = p.file_path or p.path
-                if fp:
-                    action = "edit" if name in ("edit", "write") else name
-                    file_counts[(action, fp)] += 1
-            if name in ("shell", "bash"):
-                shell["total"] += 1
-                cmd = (p.command or "").strip()
-                if cmd.startswith("cd "):
-                    shell["cd"] += 1
-                if p.workdir:
-                    shell["workdir"] += 1
-                if re.search(r"(?:^|&&\s*)timeout\s", cmd):
-                    shell["timeout"] += 1
-                probe = re.sub(r"^cd\s+\S+\s*&&\s*", "", cmd)
-                if re.match(r"^(sed|grep|ls|cat|head|tail|find|git\s+(status|diff|log|show)|du|wc)\b", probe):
-                    shell["inspect"] += 1
-
-        for (action, fp), count in file_counts.items():
-            if count >= 5:
-                repeated_files.append(
-                    {
-                        "count": count,
-                        "action": action,
-                        "file": fp,
-                        "session_id": sess.id,
-                        "session": sess.title or "(untitled)",
-                    }
-                )
-
-        turn_steps = []
-        for t in turns:
-            steps = sum(1 for m in t["messages"] if (m.role or "") == "assistant")
-            tools = 0
-            for m in t["messages"]:
-                if (m.role or "") == "assistant":
-                    tools += sum(1 for p in parts_by_msg.get(m.id, []) if p.type == "tool")
-            turn_steps.append(steps)
-            if steps >= 20:
-                long_turns += 1
-                long_steps += steps
-                top_turns.append(
-                    {
-                        "steps": steps,
-                        "tools": tools,
-                        "session_id": sess.id,
-                        "session": sess.title or "(untitled)",
-                        "turn": t["index"],
-                        "start": fmt_time(t["start"]),
-                        "minutes": round((t["end"] - t["start"]) / 60000, 1),
-                        "session_steps": session_steps,
-                        "user": cut(message_text(t["user"], parts_by_msg.get(t["user"].id, [])), 120),
-                    }
-                )
-
-        max_steps = max(turn_steps, default=0)
-        if max_steps >= 20:
-            long_turn_sessions += 1
-            if session_steps and max_steps / session_steps >= 0.5:
-                dominant_sessions += 1
-        if len(turns) >= 20:
-            user20_sessions += 1
-        if max_steps >= 100:
-            buckets["100+"] += 1
-        elif max_steps >= 50:
-            buckets["50-99"] += 1
-        elif max_steps >= 20:
-            buckets["20-49"] += 1
-        elif max_steps >= 10:
-            buckets["10-19"] += 1
-        else:
-            buckets["<10"] += 1
-
-    top_turns.sort(key=lambda x: (-x["steps"], -x["tools"]))
-    repeated_files.sort(key=lambda x: (-x["count"], x["file"]))
-    top_turns = top_turns[:top]
-    repeated_files = repeated_files[:top]
-
-    shell_total = shell["total"]
-    shell_pct = lambda n: f"{n / shell_total * 100:.1f}%" if shell_total else "0.0%"
-    error_pct = total_errors / total_tools * 100 if total_tools else 0.0
-    long_share = long_steps / total_steps * 100 if total_steps else 0.0
-
-    if args.json:
-        data = {
-            "window": {
-                "since": fmt_date(since),
-                "until": fmt_date(until),
-                "since_ms": since,
-                "until_ms": until,
-            },
-            "totals": {
-                "sessions": total_sessions,
-                "user_turns": total_users,
-                "assistant_steps": total_steps,
-                "tool_calls": total_tools,
-                "errors": total_errors,
-                "error_rate": round(error_pct, 2),
-            },
-            "buckets": dict(buckets),
-            "long_turns": {
-                "sessions": long_turn_sessions,
-                "turns": long_turns,
-                "steps": long_steps,
-                "step_share": round(long_share, 1),
-                "dominant_sessions": dominant_sessions,
-            },
-            "user_turns": {
-                "sessions_ge_20": user20_sessions,
-            },
-            "top_turns": top_turns,
-            "repeated_files": repeated_files,
-            "shell": {
-                "total": shell_total,
-                "cd": shell["cd"],
-                "cd_ratio": round(shell["cd"] / shell_total * 100, 1) if shell_total else 0.0,
-                "workdir": shell["workdir"],
-                "workdir_ratio": round(shell["workdir"] / shell_total * 100, 1) if shell_total else 0.0,
-                "inspect": shell["inspect"],
-                "inspect_ratio": round(shell["inspect"] / shell_total * 100, 1) if shell_total else 0.0,
-                "timeout": shell["timeout"],
-            },
-        }
-        print(json.dumps(data, ensure_ascii=False, indent=2))
-        return
-
-    print(f"# 会话效率审计（{fmt_date(since)} → {fmt_date(until)}）")
-    print()
-    print("## 总览")
-    print("| 指标 | 值 |")
-    print("|---|---:|")
-    print(f"| 会话 | {total_sessions} |")
-    print(f"| 用户轮次 | {total_users} |")
-    print(f"| assistant 步数 | {total_steps} |")
-    print(f"| 工具调用 | {total_tools} |")
-    print(f"| 工具错误 | {total_errors}（{error_pct:.2f}%） |")
-    print()
-    print("## 长轮")
-    print(f"- 有 ≥20 步长轮的会话：**{long_turn_sessions}/{total_sessions}**")
-    print(f"- ≥20 步轮次：**{long_turns}**，占全部步数 **{long_share:.1f}%**")
-    print(f"- 主导长轮（最大单轮 ≥20 步且占会话 ≥50%）：**{dominant_sessions}**")
-    print(f"- ≥20 用户轮次的会话：**{user20_sessions}**")
-    print()
-    print("| 单轮最大步数 | 会话数 |")
-    print("|---|---:|")
-    for key in ("100+", "50-99", "20-49", "10-19", "<10"):
-        print(f"| {key} | {buckets.get(key, 0)} |")
-    print()
-    print("## 长轮 Top")
-    print("| # | 会话 | 最大单轮 | 该轮工具 | 会话步数 | 开始 | 用户请求 |")
-    print("|---|---|---:|---:|---:|---|---|")
-    for i, t in enumerate(top_turns, 1):
-        print(
-            f"| {i} | {cell(t['session'], 36)} | {t['steps']} | {t['tools']} | "
-            f"{t.get('session_steps', '—')} | {t['start']} | {cell(t['user'], 60)} |"
-        )
-    print()
-    print("## 重复文件")
-    print("| 次数 | 操作 | 文件 | 会话 |")
-    print("|---:|---|---|---|")
-    for r in repeated_files:
-        print(f"| {r['count']} | {r['action']} | {cell(r['file'], 80)} | {cell(r['session'], 30)} |")
-    print()
-    print("## shell 模式")
-    print("| 指标 | 次数 | 占比 |")
-    print("|---|---:|---:|")
-    print(f"| total | {shell_total} | 100% |")
-    print(f"| cd 开头 | {shell['cd']} | {shell_pct(shell['cd'])} |")
-    print(f"| workdir | {shell['workdir']} | {shell_pct(shell['workdir'])} |")
-    print(f"| 检查类命令 | {shell['inspect']} | {shell_pct(shell['inspect'])} |")
-    print(f"| timeout | {shell['timeout']} | {shell_pct(shell['timeout'])} |")
 
 
 def cmd_turn(args):
@@ -965,6 +811,14 @@ def main():
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(func=cmd_list)
 
+    p = sub.add_parser("search", help="按关键词搜索会话消息（只读）")
+    p.add_argument("query")
+    p.add_argument("--since", help="YYYY-MM-DD，更新时间下限（含）")
+    p.add_argument("--until", help="YYYY-MM-DD，更新时间上限（含）")
+    p.add_argument("--role", choices=("user", "assistant"), help="只搜指定角色")
+    p.add_argument("--limit", type=int, default=10, help="最多返回条数（默认 10）")
+    p.set_defaults(func=cmd_search)
+
     p = sub.add_parser("summary", help="整场会话摘要（默认）")
     p.add_argument("session")
     p.set_defaults(func=cmd_summary)
@@ -987,14 +841,6 @@ def main():
     p.add_argument("--max-bytes", type=int, default=12000)
     p.add_argument("--recent", type=int, default=3)
     p.set_defaults(func=cmd_context)
-
-    p = sub.add_parser("audit", help="会话效率审计：长轮 / 重复文件 / shell 模式")
-    p.add_argument("--since", help="YYYY-MM-DD，默认 14 天前")
-    p.add_argument("--until", help="YYYY-MM-DD，默认今天")
-    p.add_argument("--top", type=int, default=10)
-    p.add_argument("--exclude", action="append", metavar="SESSION", help="排除会话，可重复")
-    p.add_argument("--json", action="store_true")
-    p.set_defaults(func=cmd_audit)
 
     p = sub.add_parser("raw", help="单条消息原文")
     p.add_argument("session")

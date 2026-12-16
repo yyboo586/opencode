@@ -43,6 +43,14 @@
 
 set -euo pipefail
 
+START_TS=$(date '+%F %T'); START_EPOCH=$(date +%s); echo "START=$START_TS"
+_on_exit() {
+    local rc=$?
+    echo "END=$(date '+%F %T') ELAPSED=$(($(date +%s) - START_EPOCH))s"
+    exit "$rc"
+}
+trap _on_exit EXIT
+
 FORCE=0
 for arg in "$@"; do
     case "$arg" in
@@ -183,12 +191,14 @@ center-server:
   url: ""
   secret: ""'
 
-# SinoServer：config/server_config.go。port 必填（graceful.Run 监听）；ntp-port 留空
-# （123 特权端口；留空则 StartNtpServer 直接 return）
+# SinoServer：config/server_config.go。port / jwt_secret 必填（jwt_secret 缺失/空白启动 panic，
+# 与 rbEdgeServer configs/run.yaml 的 jwt-secret 保持一致才能互通控制 API）；
+# ntp-port 留空（123 特权端口；留空则 StartNtpServer 直接 return）
 RB_SERVER_CONTENT='port: 8008
 # 用于设备固件升级填写下载url
 ip: 127.0.0.1
-ntp-port:'
+ntp-port:
+jwt_secret: 9cfaf1b178daf728d1f9defacb4a67ea'
 
 # SessionConfig：config/session_config.go（cookie 会话，default 标签装饰性须显式给值）
 RB_SESSION_CONTENT='secret: rbiot_service_repair_web_secret

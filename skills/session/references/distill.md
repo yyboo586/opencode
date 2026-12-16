@@ -12,7 +12,7 @@
 - 判断是任务、主题笔记还是成熟主题；
 - 判断归属仓库、目标路径、模板；
 - 生成候选提案，等用户勾选；
-- 只写选中项，并更新 `TOPICS.md` / `MEMORY.md`。
+- 只写选中项，并更新 `MEMORY.md`。
 
 **不做：**
 
@@ -29,8 +29,8 @@
 
 1. 加载 `memory` skill（§2 文档规范、§3 写入授权）；
 2. 工作区 `MEMORY.md`（按工作区文档 README 指定的索引分组 / 入口读取）；
-3. 任务涉及仓库时：服务仓读工作区对应仓库分组；例外根读本仓 `MEMORY.md` + `TOPICS.md`；
-4. 跨仓主题再读工作区 `TOPICS.md`；
+3. 任务涉及仓库时：服务仓读工作区对应仓库分组；例外根读本仓 `MEMORY.md`；
+4. 跨仓主题再读工作区 `MEMORY.md`；
 5. 读原始会话用本 skill 的 read 模式（`references/read.md`）的脚本。
 
 ## 3. 触发与范围
@@ -55,7 +55,7 @@
 | 类 | 判断 | 去向 |
 |---|---|---|
 | `task` | 有交付物、验收标准、下一步；会结束 | `tracking/`（平铺，仓库看 `repo`），`task-v2`（新任务） |
-| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`note-v1`（时间线，无 status）或 `topic-note-v1`（`status: 探索中`）；有明确结论就离开 note |
+| `note` | 随笔、初步分析、想法/决策候选；方向未定 | `tracking/`（平铺，仓库看 `repo`），`note-v1`（时间线，无 status；存量兼容 `topic-note-v1` + `status: 探索中`）；有明确结论就离开 note |
 | `topic` | 已确认的事实/机制/决策；能写出稳定“现状” | `memory/`，`topic-v1` / `howto-v1` / `qa-v1` |
 | `skip` | 纯概念解释、一次性问答、命令流水、重复验证 | 不写，最多在报告里列一句 |
 
@@ -77,7 +77,7 @@
 - 跨仓主题 → 记忆根 `memory/`；
 - 单仓知识 → 记忆根 `memory/<repo>/`（例外根写本仓 `memory/`）；
 - 判断不了 → 标“待确认”，问用户。
-- 提案前先读目标仓 `MEMORY.md` + `TOPICS.md`；没读目标仓索引，不能给高置信度。
+- 提案前先读目标仓 `MEMORY.md`；没读目标仓索引，不能给高置信度。
 
 提案里必须写“归属 + 依据”（文件路径/服务名/配置引用）。
 
@@ -85,7 +85,7 @@
 
 写之前：
 
-1. 读工作区 `MEMORY.md`（仓库入口）→ 目标仓 `MEMORY.md` + `TOPICS.md`；
+1. 读工作区 `MEMORY.md`（仓库入口）→ 目标仓 `MEMORY.md`；
 2. 跑 `memory-lint --search <topic>`；
 3. 打开命中文档，比较内容；
 4. 命中 canonical：
@@ -94,7 +94,7 @@
 5. 命中多篇 → 出合并计划，用户确认后才动；
 6. 无命中 → 新建。
 
-一个 topic 只保留一个 canonical；章节级主题用 `path#heading` 登记。
+一个 topic 只保留一个 canonical；章节级主题可写进 frontmatter `topic`/`tags` 或正文，供 `memory-lint --search` 命中。
 
 ## 6. 提案格式
 
@@ -112,7 +112,7 @@
 
 - **类**：任务 / 主题笔记 / 成熟主题；
 - **归属**：主题归属仓库或 workspace；
-- **依据**：为什么归这里；必须写目标仓 `MEMORY.md` / `TOPICS.md` 的命中或未命中；没读目标仓索引不能给高置信度；
+- **依据**：为什么归这里；必须写目标仓 `MEMORY.md` / `--search` 的命中或未命中；没读目标仓索引不能给高置信度；
 - **聚合**：文档 / 章节；
 - **动作**：新建 / 追加 / 合并 / 提升 / 跳过；
 - **目标**：相对记忆根的路径（章节级用 `#heading`）；
@@ -132,10 +132,10 @@
 
 ### 8.1 新建
 
-- 模板：`task-v2` / `note-v1` / `topic-note-v1` / `topic-v1` / `howto-v1` / `qa-v1`（骨架参考，章节不再强制）；
+- 模板：`task-v2` / `note-v1` / `topic-v1` / `howto-v1` / `qa-v1`（存量兼容 `topic-note-v1`；骨架参考，章节不再强制）；
 - 必填 frontmatter：`title/type/date/repo`；其余字段可选。
 - 来源写正文：`## 来源`（task/note）或 `## 验证与来源`（topic/howto）；
-- note 默认 `status: 探索中`；topic 默认 `status: 现行`。
+- note 默认模板 `note-v1`（时间线，不写 `status`）；存量 `topic-note-v1` 才写 `status: 探索中`；topic 默认 `status: 现行`。
 
 ### 8.2 追加/更新
 
@@ -155,7 +155,7 @@
 - 关键决策有记录（包括“暂不实施”与触发条件）；
 - 证据/来源可验证。
 
-动作：按 `topic-v1` 重写 → 改 `type: knowledge`/`howto`、`status: 现行` → 移到对应 `memory/` → 更新 `TOPICS.md`/`MEMORY.md`；旧 note 归档或留指针。
+动作：按 `topic-v1` 重写 → 改 `type: knowledge`/`howto`、`status: 现行` → 移到对应 `memory/` → 更新 `MEMORY.md`；旧 note 归档或留指针。
 
 ## 9. 自检
 
@@ -163,23 +163,22 @@
 
 - [ ] 授权：用户明确要求，或已勾选？
 - [ ] 归属：主题归属仓库，不是会话仓库？
-- [ ] 目标仓索引：已读目标仓 `MEMORY.md` + `TOPICS.md`？
-- [ ] 查重：读过 `TOPICS.md` + 跑过 `--search`？
+- [ ] 目标仓索引：已读目标仓 `MEMORY.md`？
+- [ ] 查重：跑过 `--search`？
 - [ ] 类型/位置：task/note 在 tracking，knowledge/howto 在 memory？
-- [ ] 模板：章节齐全？
+- [ ] 模板：骨架匹配（lint 不强制章节齐全）？
 - [ ] 文件名：能看出内容，且 `tracking/` 内 basename 不重复？
 - [ ] 证据：每条结论有锚点或验证命令？
 - [ ] 现状 vs 历史：未验证的推断没有写进“现状”？
 - [ ] 决策台账：选了什么/没选什么/为什么/失效条件？
-- [ ] 索引：`TOPICS.md` / `MEMORY.md` 同步？
+- [ ] 索引：`MEMORY.md` 同步？
 - [ ] lint：`memory-lint` 无新增 error？
 
 ## 10. 收尾
 
-1. 更新 `TOPICS.md`（新 topic / 章节 / 阶段）；
-2. 更新 `MEMORY.md`（Memory / Tracking / 主题笔记分组）；
-3. 跑 `memory-lint --repo <记忆根>`；
-4. 报告：
+1. 更新 `MEMORY.md`（Memory / Tracking / 主题笔记分组）；
+2. 跑 `memory-lint --repo <记忆根>`；
+3. 报告：
    - 写了什么（路径 + 标题）；
    - 跳过什么（原因）；
    - 待验证/待拍板什么；
@@ -194,5 +193,5 @@
 - 同一 topic 又新建一篇，而不是追加 canonical；
 - 把设计讨论直接写成 `knowledge` 现行，没有验证；
 - 把 note 自动提升到 memory；
-- 写完后不更新 `TOPICS.md` / `MEMORY.md`；
+- 写完后不更新 `MEMORY.md`；
 - 为了套模板重写整篇旧文档，丢掉排查过程。

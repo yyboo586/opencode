@@ -7,7 +7,7 @@ description: 本地环境与本地服务运行入口：部署/启动/停止/查�
 
 > 原 `test-env` skill 更名；职责 = 本地依赖环境（容器/mock）+ 本地服务运行入口。
 >
-> 目录自包含：Compose、SQL、配置、JAR、安装脚本全部位于本目录的 `assets/`。脚本调用一律走 `SCRIPT_DIR/../assets/...`，**不依赖仓库根 `06-数据库/`、`22-Redis/`、`25-Nacos/`、`26-EMQX/`**。
+> 目录自包含：Compose、SQL、配置、JAR、安装脚本全部位于本目录的 `assets/`。脚本调用一律走 `SCRIPT_DIR/../assets/...`，**不依赖业务仓根目录中的环境资源**。
 >
 > **部署规则**：每个组件只部署一个容器，容器名固定（`mysql` / `opengauss` / `tidb` / `mongo` / `redis` / `nacos` / `emqx`），端口用默认值。同名容器已运行 → 跳过；已停止 → `docker start` 复用；不存在 → 新建。配置/初始化脚本通过主机目录挂载注入。
 >
@@ -17,7 +17,7 @@ description: 本地环境与本地服务运行入口：部署/启动/停止/查�
 
 > 用户要本地启动/联调某个服务时：先按本表读对应服务的 `run-local.md`（依赖、配置链、启动步骤、成功判据、已知坑以它为准），再用本 skill 起停依赖容器。runbook 在全局配置仓记忆根，本 skill 只维护入口指针，不复制内容。
 >
-> 各服务本地启动脚本：业务仓根 `scripts/run-local.sh`。
+> 各服务本地启动脚本见各服务 runbook（本 skill 只负责依赖容器起停）。
 
 | 服务 | 本地运行 runbook | 必需依赖 |
 |---|---|---|
@@ -28,6 +28,8 @@ description: 本地环境与本地服务运行入口：部署/启动/停止/查�
 | rbIotDataserver | `~/.config/opencode/workspaces/.opencode/memory/rbIotDataserver/run-local.md` | openGauss 5432、Nacos 8848、Mongo 27017；EMQX 按 mqtt_forward 配置可选 |
 
 > 依赖容器起停脚本见下方 Step 2；具体端口/账号/DSN 见 `references/connection-info.md`。
+>
+> **本地模拟运行形态**：本地模拟/联调业务服务按生产部署形态运行——已 Docker 化的仓优先走各仓本地启动脚本 / 部署包容器形态（容器内路径 `/usr/local/<service>`）；需要自建模拟环境或裸跑时，二进制与运行目录对齐生产 `/usr/local/<service>`，不放在 `/tmp/...` 临时目录。
 
 ## 触发方式
 
@@ -148,7 +150,7 @@ bash ~/.config/opencode/skills/run-local/scripts/emqx.sh
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建（bridge 网络，端口 1883/8883/8083/8084/18083）。启动后 90s 内轮询 `/api/v5/status`（EMQX 5.x 默认凭据 `admin/public`）。
 
-无前置依赖，与其他组件互不耦合。Docker 镜像为 `emqx/emqx:5.2.0`，端口配置参考 Deployment 仓库 `1.7.1/sh/install_emqx.sh`，区别仅在去掉 `rbnetwork` 自定义网络，改用 `localhost` 直连以适配 run-local 跨组件场景。
+无前置依赖，与其他组件互不耦合。Docker 镜像为 `emqx/emqx:5.2.0`，端口与网络以本 skill 的 `scripts/emqx.sh` 为准（bridge 网络 + `localhost` 直连，适配 run-local 跨组件场景）。
 
 ### Jaeger
 
@@ -158,7 +160,7 @@ bash ~/.config/opencode/skills/run-local/scripts/jaeger.sh
 
 脚本内置：已运行则跳过；已停止则 `docker start` 复用；不存在则创建（固定容器名 jaeger，OTLP gRPC 4317 / OTLP HTTP 4318 / UI 16686）。启动后 60s 内轮询 `/api/services`。
 
-无前置依赖，与其他组件互不耦合。Docker 镜像为 `jaegertracing/all-in-one:1.62.0`，内存存储（无持久化卷，重启数据清零）。业务服务把 OTLP/HTTP 上报地址配成 `http://localhost:4318/v1/traces` 即可入库（示例见组内 rbruleserver `[tracing]` 配置）。
+无前置依赖，与其他组件互不耦合。Docker 镜像为 `jaegertracing/all-in-one:1.62.0`，内存存储（无持久化卷，重启数据清零）。业务服务把 OTLP/HTTP 上报地址配成 `http://localhost:4318/v1/traces` 即可入库。
 
 ### 本地 Mock 服务（endpoint / http / device-sim）
 
@@ -172,7 +174,7 @@ bash ~/.config/opencode/skills/run-local/scripts/mock.sh down / status
 
 - 源码在 `assets/mock/`（说明见其 `README.md`）：endpoint 替代 rbendpoint、http 替代 DU + 远端 IoT、device-sim 模拟设备上报/收指令。
 - 部署形态：宿主 Go 静态编译到 `assets/mock/bin/` → alpine 容器（固定名 `mock-endpoint` / `mock-http` / `mock-device-sim`，host 网络），脚本内置端口就绪轮询。
-- 与旧 `local` 快照（`z_archive/envs/local/`，历史快照、脚本未修复）的 compose `local-mock-*` 容器端口互斥（9096/9999），勿同时运行；endpoint mock 的 `pb/` 与 rbEdgeServer proto 生成物需同步。
+- 与旧 `local` 快照的 compose `local-mock-*` 容器端口互斥（9096/9999），勿同时运行；endpoint mock 的 `pb/` 需与调用方 proto 保持一致。
 
 ## Step 3: 健康确认
 
@@ -186,13 +188,22 @@ bash ~/.config/opencode/skills/run-local/scripts/mock.sh down / status
 
 ## 状态与停止
 
+### 测试收尾（默认，每次测试完执行）
+
+业务服务测试/联调结束后，**清理本次启动的业务服务实例，保留基础依赖容器继续运行**：
+
+- 业务容器：`docker stop <service>-local`（`scripts/run-local.sh` 以 `--rm` 前台启动，stop 后容器自动删除；含 `rbedgeserver-local` / `rbiotserver-local` / `rblogserver-local` / `rbiotdataserver-local`）
+- 业务进程：rbruleserver 等裸跑进程按 PID 停止，并确认业务端口已释放（`ss -ltn`）
+- 保留基础容器：`mysql` / `opengauss` / `tidb` / `mongo` / `txsql` / `redis` / `nacos` / `emqx` / `jaeger` / `mock-endpoint` / `mock-http`；测试用 `mock-device-sim` 可一并停止
+- 只有用户明确要求「停环境」时才执行下方 `down.sh` 清理基础容器与数据卷
+
 ### 查看状态
 
 运行 `bash ~/.config/opencode/skills/run-local/scripts/status.sh`，输出表格：组件 | 容器 | 状态 | 端口（含 Mock 容器）。
 
 ### 停止环境
 
-执行前向用户确认：「将停止所有测试环境容器并清理数据卷。确认？(y/n)」
+仅在用户明确要求「停环境」时执行。执行前向用户确认：「将停止所有测试环境容器并清理数据卷。确认？(y/n)」
 
 确认后运行 `bash ~/.config/opencode/skills/run-local/scripts/down.sh`。
 

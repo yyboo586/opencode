@@ -1,6 +1,6 @@
 # Memory Archive
 
-> 集中归档索引（除 Deployment 外，各仓 archive/tracking 已迁入工作区）。
+> 集中归档索引（除 Deployment / Practice 外，各仓 archive/tracking 已迁入工作区）。
 > 只追加、不删除；文档本体在 `archive/tracking/<repo>/`。
 
 ## rblogserver

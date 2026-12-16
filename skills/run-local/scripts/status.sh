@@ -1,44 +1,72 @@
 #!/bin/bash
 # status.sh — 测试环境组件状态查询（自包含）
-# 数据库状态走 assets/database/docker-compose.yml；其余组件直接 docker ps
+# 数据库状态走 assets/database/docker-compose.yml；其余组件直接 docker ps -a（含已停止实例）
 
 set -euo pipefail
+
+START_TS=$(date '+%F %T'); START_EPOCH=$(date +%s); echo "START=$START_TS"
+_on_exit() {
+    local rc=$?
+    echo "END=$(date '+%F %T') ELAPSED=$(($(date +%s) - START_EPOCH))s"
+    exit "$rc"
+}
+trap _on_exit EXIT
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 DB_COMPOSE="$SCRIPT_DIR/../assets/database/docker-compose.yml"
 
-echo "=== 数据库（compose: mysql/opengauss/tidb/mongo）==="
-docker compose -f "$DB_COMPOSE" ps 2>/dev/null || echo "  无运行中的数据库"
+print_container_status() {
+    local name="$1" label="$2" found
+    found=$(docker ps -a --filter "name=^${name}$" --format '{{.Names}}  {{.Status}}  {{.Ports}}' 2>/dev/null || true)
+    if [ -n "$found" ]; then
+        echo "$found"
+    else
+        echo "  无 ${label} 容器"
+    fi
+}
+
+echo "=== 数据库（compose: mysql/opengauss/tidb）==="
+DB_OUT=$(docker compose -f "$DB_COMPOSE" ps -a 2>/dev/null || true)
+if [ -n "$DB_OUT" ]; then
+    printf '%s\n' "$DB_OUT"
+else
+    echo "  无数据库容器"
+fi
 
 echo ""
 echo "=== TXSQL（tdsql 内核替身）==="
-docker ps -a --filter "name=^txsql$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无 txsql 容器"
+print_container_status txsql TXSQL
 
 echo ""
 echo "=== Redis ==="
-docker ps --filter "name=^redis$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无运行中的 Redis"
+print_container_status redis Redis
 
 echo ""
 echo "=== Nacos ==="
-docker ps --filter "name=^nacos$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无运行中的 Nacos"
+print_container_status nacos Nacos
 
 echo ""
 echo "=== Mongo ==="
-docker ps --filter "name=^mongo$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无运行中的 Mongo"
+print_container_status mongo Mongo
 
 echo ""
 echo "=== EMQX ==="
-docker ps --filter "name=^emqx$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无运行中的 EMQX"
+print_container_status emqx EMQX
 
 echo ""
 echo "=== Jaeger ==="
-docker ps --filter "name=^jaeger$" --format "{{.Names}}  {{.Status}}  {{.Ports}}" 2>/dev/null || echo "  无运行中的 Jaeger"
+print_container_status jaeger Jaeger
 
 echo ""
 echo "=== Mock（endpoint/http/device-sim）==="
 for n in mock-endpoint mock-http mock-device-sim; do
-    docker ps --filter "name=^$n$" --format "{{.Names}}  {{.Status}}" 2>/dev/null || true
+    found=$(docker ps -a --filter "name=^${n}$" --format '{{.Names}}  {{.Status}}' 2>/dev/null || true)
+    if [ -n "$found" ]; then
+        echo "$found"
+    else
+        echo "  $n  未部署"
+    fi
 done
 
 echo ""

@@ -5,8 +5,7 @@ description: TDSQL（TXSQL 内核）操作与 MySQL 系方言坑速查（容器�
 
 # tdsql-ops：TDSQL（MySQL 协议系）操作与方言坑速查
 
-> 本 skill 只装**结论与命令**（可直接执行）；深度机制与实验原文在 Practice 仓库
-> `06-数据库/TDSQL/docs/tdsql-方言差异与踩坑集.md`，按 §来源回查。
+> 本 skill 只装**结论与命令**（可直接执行）。
 
 ## 触发方式
 
@@ -100,10 +99,9 @@ exec, err := executor.NewFromDriver("mysql",
 
 ### 代码侧入口
 
-- 测试注入（testenv）：各仓自有（2026-10-09 由原 `Executor/testenv` 迁回；如 rbiotserver `testenv/`）
+- 测试注入（testenv）：各仓自有（2026-10-09 迁回各仓）
 - Schema/DDL：各仓按方言维护两套完整 DDL（2026-11-05 起不再有 `schemaexec`）
 
-## 来源
+## 来源与维护
 
-- 踩坑全文：`Practice/06-数据库/TDSQL/docs/tdsql-方言差异与踩坑集.md`（2026-10-08 四仓双后端实战）
-- 字符序三态矩阵：`Practice/06-数据库/openGauss/docs/og-通用-大小写与字符序.md`
+> 本 skill 为 TDSQL 方言差异与踩坑结论快照（2026-10-08 四仓双后端实战整理）；以本 skill 自身为准，不引用外部仓库文档路径。

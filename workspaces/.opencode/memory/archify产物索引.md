@@ -5,7 +5,7 @@ topic: archify-artifacts
 status: 现行
 date: 2026-11-04
 updated: 2026-11-24
-repo: platform
+repo: workspace
 summary: 图表产物位置、清单与维护约定
 template: knowledge-v2
 ---

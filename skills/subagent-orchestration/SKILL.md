@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestration
-description: 主 Agent 启动、选模型、复用、轮换、监控子 Agent 的机制唯一源：模型池选择弹框、会话复用/轮换、300K/400K/500K 上下文预算（全局 1000K 窗口）、任务状态文件、超时/模型不可用兜底、并发与校验时机；含 review 与 doc-write 两个 profile。触发：派发子 agent / 管理子 agent / 双审 / 文档写入派发 / 上下文切换 / 子 agent 轮换。
+description: 主 Agent 启动、选模型、复用、轮换、监控子 Agent 的机制唯一源：模型池选择弹框、会话复用/轮换、300K/400K/500K 上下文预算（全局 1000K 窗口）、任务状态文件、超时/模型不可用兜底、并发与校验时机；含 review / doc-write / explore 三个 profile。触发：派发子 agent / 管理子 agent / 双审 / 文档写入派发 / 只读检索派发 / 上下文切换 / 子 agent 轮换。
 ---
 
 # subagent-orchestration — 子 Agent 启动与管理
@@ -12,7 +12,7 @@ description: 主 Agent 启动、选模型、复用、轮换、监控子 Agent �
 
 - `code-review`：`review` profile，启动 `reviewer-a` / `reviewer-b`（两个不同模型、盲审）。
 - `site-records` / 其他多份文档写入：`doc-write` profile，启动 `general` 写文档。
-- 只读检索用内置 `explore`（不走本 skill 的模型选择/状态）。
+- 只读检索：`explore` profile，启动内置 `explore`；**同样按 §2 弹窗选模型并显式传 `model`**，不建任务状态文件（轻量只读任务）。
 - 派发前加载本 skill；调用方 skill 只写业务规则，不重复模型池/ctx/监控细节。
 
 ## 1. Profile
@@ -21,27 +21,29 @@ description: 主 Agent 启动、选模型、复用、轮换、监控子 Agent �
 |---|---|---|---|---|---|---|---|
 | `review` | `reviewer-a` / `reviewer-b` | 弹框选两个，必须不同 | `#max` | 2 并行 | 300K / 400K / 500K | 同侧轮换（A→A2） | `code-review` |
 | `doc-write` | `general` | 弹框选一个，每任务一次 | `#high` | 1 个写者（共享台账单写者） | 300K / 400K / 500K | 同 `sessionID` 复用；超限轮换沿用同模型 | 调用方（如 `site-records`） |
+| `explore` | `explore`（内置只读） | 弹框选一个，每任务一次 | `#high` | 只读任务可并行 | 只读轻量任务不强制 handoff | 可按需复用 `sessionID` | 本 skill + 调用方任务 prompt |
 
-> 子 Agent 上下文预算按 1000K 窗口固定：**300K 软 / 400K 硬 / 500K 紧急**；主 Agent 的收口提示线见 §5。doc-write 模型预检窗口 ≥1000K。
-> 推理强度：review 默认 `#max`；doc-write 默认 `#high`；主 Agent 默认 `#max`，由会话 `/models` 选择（本 skill 不改主 Agent 模型）。variant 必须在模型的 variants 列表（池模型均支持 low/high/max），未知 variant 报错。
+> 子 Agent 上下文预算按 1000K 窗口固定：**300K 软 / 400K 硬 / 500K 紧急**；主 Agent 的收口提示线见 §5。doc-write / explore 模型预检窗口 ≥1000K。
+> 推理强度：review 默认 `#max`；doc-write / explore 默认 `#high`；主 Agent 默认 `#max`，由会话 `/models` 选择（本 skill 不改主 Agent 模型）。variant 必须在模型的 variants 列表（池模型均支持 low/high/max），未知 variant 报错。
 
 ## 2. 模型选择（弹框）
 
-1. **预检**：`opencode models`（timeout 30s），按 `references/models.md` 过滤出可用模型；缺的按同 profile 备用顺序补位。doc-write 模型窗口必须 ≥1000K（全局阈值按 1000K 计算）；不满足不派单，或由主 Agent 显式降级并记录。
+1. **预检**：`opencode models`（timeout 30s），按 `references/models.md` 过滤出可用模型；缺的按同 profile 备用顺序补位。doc-write / explore 模型窗口必须 ≥1000K（全局阈值按 1000K 计算）；不满足不派单，或由主 Agent 显式降级并记录。
 2. **弹框**（`question` 工具）：
    - `review`：**必须弹框**；一次两问——「Reviewer A 模型」「Reviewer B 模型」；选项放该 profile 的可用模型（默认 A/B 带 `#max` 排最前并标建议），允许只改一侧、换档或自由输入；用户触发时已给 `A=... B=...` 才跳过。
    - `doc-write`：一问——「文档写入模型」；默认按 `references/models.md` 的 doc-write 默认（`#high`）排最前；用户已指定则跳过。
-3. **校验**：review 的 A/B 必须不同 model id；相同或不可用 → 重问。variant 必须在模型的 variants 列表（当前池均支持 low/high/max）；review `#max` 不可用回 `#high`，doc `#high` 不可用回 `#low`，并告知。
-4. **落盘**：选中的模型写入任务状态文件（§4）；同一任务的 follow-up、轮换不再弹框。
-5. **必须显式传 `model`（含 variant）**：`subagent` 省略 `model` 会继承主 Agent 模型；`reviewer-a/b` agent 不设默认模型，reviewer 必须经本 skill 弹框选择并传 `model`（review 含 `#max`，doc 含 `#high`）；`subagent(agent=..., model=...)` 覆盖 agent frontmatter 已实测。
+   - `explore`：一问——「Explore 模型」；默认按 `references/models.md` 的 explore 默认（`#high`）排最前，允许换档或自由输入；用户已指定则跳过。
+3. **校验**：review 的 A/B 必须不同 model id；相同或不可用 → 重问。variant 必须在模型的 variants 列表（当前池均支持 low/high/max）；review `#max` 不可用回 `#high`，doc / explore `#high` 不可用回 `#low`，并告知。
+4. **落盘**：选中的模型写入任务状态文件（§4）；explore 只读轻量任务不建状态文件，但记录 `sessionID`/model；同一任务的 follow-up、轮换不再弹框。
+5. **必须显式传 `model`（含 variant）**：`subagent` 省略 `model` 会继承主 Agent 模型；`reviewer-a/b` agent 不设默认模型，reviewer 必须经本 skill 弹框选择并传 `model`（review 含 `#max`，doc / explore 含 `#high`）；`subagent(agent=..., model=...)` 覆盖 agent frontmatter 已实测。
 
 ## 3. 启动与复用
 
 - 首次派发：`subagent(agent=..., model=<选中的 model>, prompt=...)`；记录返回的 `sessionID`。
-- follow-up：`subagent(sessionID=<同一 sessionID>, prompt=...)`；不传新 `model`，不再弹框。
+- follow-up：`subagent(agent=..., description=..., sessionID=<同一 sessionID>, prompt=...)`；不传 `model`，不再弹框。
 - 并发：review 两路并行；doc-write 同时最多 1 个写者（第二个任务排队或合并），共享台账/索引永远单写者。
 - 派发粒度：一次把当前要写的全部文件/当前审阅范围交给同一任务，不按 gate 拆成多次。
-- 不派发例外（doc-write）：仅单文件、≤3 处 edit、且本轮没有下一段命令要给时，主 Agent 直接写；多文件 / 批量文档即使本轮无后续命令也走 doc-write 子 Agent（按 §5 收口/新会话）；主 Agent 直写文档前记 ctx，接近 300K 即停止转交。
+- 不派发例外（doc-write）：仅 1 个文件且 ≤3 处 edit、且本轮没有下一段命令要给时，主 Agent 直接写；多文件 / 批量文档即使本轮无后续命令也走 doc-write 子 Agent（按 §5 收口/新会话）；主 Agent 直写文档前记 ctx，接近 300K 即停止转交。
 - 业务 prompt 模板在调用方 skill；本 skill 只负责模型/会话/状态层。
 
 ## 4. 任务状态文件
@@ -81,7 +83,7 @@ python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_
 ```
 
   读最后一行 `ctx` 列（如 `53.7k`），在状态行报 `ctx / 已审 / 剩余`。
-- **全局固定（1000K 窗口）**：300K 软 / 400K 硬 / 500K 紧急。doc-write 模型预检窗口 ≥1000K；不满足不派单或显式降级并记录。
+- **全局固定（1000K 窗口）**：300K 软 / 400K 硬 / 500K 紧急。doc-write / explore 模型预检窗口 ≥1000K；不满足不派单或显式降级并记录。
 - **300K 软（收口）**：停止开新文件/新范围；收尾当前文件/批次；开始写 handoff。handoff 是结构化交接单，不是压缩摘要：任务范围、已完成文件 + 路径、待改文件、关键决定、验证状态、未决问题、源文件/日志指针、`ctx`；由主 Agent 落盘 `/tmp/opencode/subagent-<task-id>-<slot>-handoff-<n>.md`。
 - **400K 硬（强制交接）**：只完成当前原子编辑/校验，不再读新文件；返回 handoff；状态记 `context-checkpoint`。主 Agent 起新 session（同模型 + handoff + 剩余范围）继续；**任务不失败、不标 abandoned**。
 - **500K 紧急**：立即停止，只返回 handoff；不再调工具；留给 provider 截断的余量已经很小。
@@ -124,6 +126,7 @@ python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_
   - `model-unavailable` / 子 Agent 立即失败 → 同 slot 换 `references/models.md` 的备用模型重派；review 两路都拿不到不同模型 → 用任意两个不同可用模型；都不可用 → 停止并问用户；
   - `blocked` → 按子 Agent 报告的缺证据/矛盾处理，不自行猜。
 - 超时（约 10 分钟无结果）：只查一次 `session.py summary <sessionID>` 看最后一步/ctx；卡住 → 标 `abandoned`，起新 session（同模型 + handoff）继续；不循环等待。
+- review 双审长跑等待期：≥10 分钟主动查一次 `session.py summary <sid>`；ctx 接近/超过 300K 软线即要求收口/handoff，不等用户提醒。
 - 校验时机：主 Agent 只在子 Agent 返回后做 diff/一致性校验，不在写的过程中校验。
 
 ## 7. Profile 业务约束
@@ -140,9 +143,18 @@ python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_
 - 推理默认 `#high`；不做 `#max`（写作按主 Agent 定稿落字，max 只会增加成本/过度改写）。
 - 只写文档：子 Agent 不执行现场命令、不改脚本/配置/kit、不 commit/push、不写密码/token/DSN 口令；不删除，改动用 edit 追加/替换。
 - 任务说明必须给全：站点/阶段/时间、事实/证据、目标文件、模板/先例、完成判据；结论/异常定性由主 Agent 先定，子 Agent 只落字；缺证据/矛盾就停，不自行推断。
+- 派单约束冲突 / 优先级不明时必须停下上报，不自行取舍。
+- 任务说明必须写明先加载调用方 skill 名（如 `site-records`）；doc-write 子 Agent 首步加载调用方 skill。
 - 并发上限 1；共享台账/索引单写者；优先复用同一 sessionID；返回后主 Agent 做 diff/一致性校验。
-- 直写例外按 §3（仅单文件、≤3 处 edit、且本轮没有下一段命令要给）；多文件 / 批量文档即使本轮无后续命令也派 doc-write 子 Agent。
+- 直写例外按 §3（仅 1 个文件且 ≤3 处 edit、且本轮没有下一段命令要给）；多文件 / 批量文档即使本轮无后续命令也派 doc-write 子 Agent。
+- 审核后的多文件修正一律写修复清单回原 `sessionID` follow-up；自检：本轮 edit 文件 >1 → 改派子 Agent。
 - 上下文预算/轮换按 §5；handoff 按 §5.1，轮换后新 session 先按 §5.2 reconcile；提示词只做派单，细节以 handoff 和源文件为准。
+
+### `explore`
+
+- 只读检索/审核辅助：不写文件、不 commit/push；prompt 只给检索范围、证据要求、输出格式。
+- 每次新派发（不含同一 sessionID 的 follow-up）先按 §2 弹窗选模型，并显式传 `model`；不建任务状态文件，最终报告记录 `sessionID`/model。
+- 上下文预算按 §5 阈值；只读轻量任务不强制 handoff/轮换。
 
 ## 8. 报告
 
@@ -159,7 +171,7 @@ python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_
 - 弹框只问一次却在每次 follow-up 重问；或换模型时不告知。
 - 子 Agent 到 300K 还开新文件、到 400K 不交接；或超过 500K 还在跑。
 - 把 `context-checkpoint` 当任务失败；或拿摘要代替源文件指针；或一个 session 硬扛 600K。
-- doc-write 模型窗口 <1000K 仍按 1000K 阈值派单。
+- doc-write / explore 模型窗口 <1000K 仍按 1000K 阈值派单。
 - 主 Agent sleep/轮询；或子 Agent 没返回就一直等，不做自己的复核。
 - 写文档子 Agent 超过 1 个并发写共享台账。
 - 省略 `model` 继承主 Agent 模型。

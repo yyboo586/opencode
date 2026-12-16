@@ -13,7 +13,7 @@
 | mongo | 27017 | test_user（rbiot 库）/ admin（root） | Test@12345678 | rbiot |
 | txsql（tdsql 内核替身） | 3307 | root | Test@1234 | test_db（脚本兜底建） |
 
-> 密码源定义在 `assets/database/docker-compose.yml`（自包含；与仓库 `06-数据库/MySQL/scripts/docker-compose.yml`、`06-数据库/openGauss/scripts/docker-compose.yml`、`06-数据库/TiDB/scripts/docker-compose.unistore.yml` 同步）。
+> 密码源定义在 `assets/database/docker-compose.yml`（本 skill 自包含，唯一凭据源）。
 >
 > ⚠️ Mongo 密码与其余数据库不同（`Test@12345678`，8 位超长以规避 Mongo 4.4 默认密码策略差异），与各容器凭据的全部差异见各组件表格。
 
@@ -111,7 +111,7 @@ openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 
 | 容器 | `mock-endpoint` / `mock-http` / `mock-device-sim`（host 网络，由 `scripts/mock.sh` 管理） |
 | 源码 | `assets/mock/`（宿主 Go 编译，`--force` 重建） |
 
-> endpoint/http 是 rbEdgeServer 本地联调依赖（其启动台账见工作区 `memory/rbEdgeServer/run-local.md`）；与 `platform/z_archive/envs/local/` compose 的 `local-mock-*` 端口互斥。
+> endpoint/http 是 rbEdgeServer 本地联调依赖（其启动台账见工作区 `memory/rbEdgeServer/run-local.md`）；与旧 `local` 快照 compose 的 `local-mock-*` 端口互斥。
 
 ## 数据库连接命令 & Go DSN
 

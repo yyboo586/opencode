@@ -24,24 +24,25 @@ S=~/.config/opencode/skills/session/scripts/session.py
 
 ```bash
 python3 "$S" list [关键词] [--date 2026-10-21] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--limit 10]
+python3 "$S" search <关键词> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--role user|assistant] [--limit 10]
 python3 "$S" summary <session-id>
 python3 "$S" turn <session-id> <轮次> [--full]
 python3 "$S" step <session-id> <消息序号|msg_id> [--full] [--system]
 python3 "$S" context <session-id> [--max-bytes 12000] [--recent 3]
-python3 "$S" audit [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top 10] [--exclude ses_...] [--json]
 python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 ```
 
 - `list` 日期过滤按更新时间：`--date` 单日，`--since` / `--until` 区间（含端点），可与关键词、`--limit` 组合。
+- `search` 按关键词检索消息正文与工具命令/路径（只读、摘要截断），输出会话 id / 时间 / 角色 / 轮次 / 消息序号；需要按内容找会话时优先用它，不要直接 `sqlite3` 或 `rg` 查 `opencode.db`。
 - `summary` 的 `#` 是轮次（0 基），`起始消息` 同时给出 `messageID` 和消息序号。
 - `turn` 的 `<轮次>` 来自 `summary` 的 `#`。
 - `step` 的 `<消息序号>` 来自 `summary` 的 `起始消息 (#N)` 或 `turn` 里的 `#N`；
   也接受 `msg_...`。
 - `context` 是接手摘要：最后结论 + 用户请求 + 改过文件 + 工具统计 + 最近 N 轮。
-- `audit` 是只读效率审计：长轮、重复文件、shell `cd/workdir` 比例；`--exclude` 可排除当前会话。
 - `--full` 关闭文字/工具输出截断；`--system` 仅为兼容保留，SQLite 模式
   没有请求快照，会明确提示。
 - `raw` 默认截断工具输出；用户没要全文就不要加 `--full`。
+- 会话效率审计/长轮分析不属于本 skill：见 `~/.config/opencode/skills/rules-audit/SKILL.md` 与 `references/audit/`。
 
 ## 读取层级
 
@@ -53,11 +54,10 @@ python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 | L3 | `step` | tokens + parts（文字/思考/工具） | 3–15KB |
 | L4 | `raw` | 单条消息原文 | 按需 |
 | 接手 | `context` | 最后结论 + 用户请求 + 改过文件 | 默认 ≤12KB |
-| 审计 | `audit` | 长轮 / 重复文件 / shell 模式 | 按窗口 |
 
 ## context 的边界
 
-- `context` 是接手摘要，不是审计报告；不要用它替代 `summary`。
+- `context` 是接手摘要，不是分析报告；不要用它替代 `summary`。
 - `context` 只当索引入口：要引用关键结论时，先用 `summary` 找到轮次，
   再 `turn` / `step` / `raw` 核对。
 - `summary` 有每轮 `messageID`；`context` 只有 session id 和轮次号，

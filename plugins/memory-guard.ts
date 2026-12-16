@@ -1,17 +1,17 @@
-// memory-guard — hard write gate for the whole .opencode memory tree (v1 + v2).
+// memory-guard — write checker for the whole .opencode memory tree (v1 + v2).
 //
-// Deterministic enforcement, not a prompt rule:
-//   1. before any tool call, snapshot MEMORY.md / TOPICS.md plus mtime/size of
-//      every memory document, and the content of the direct target when it is a
-//      memory doc;
+// Deterministic feedback, not a prompt rule:
+//   1. before any tool call, snapshot MEMORY.md hash plus mtime/size of every
+//      memory document;
 //   2. after the call, if anything changed, run memory-lint;
-//   3. if the write introduced new index/schema errors, restore the snapshots
-//      (index + direct target) and replace the tool result with the violations.
+//   3. if the write introduced new index/schema errors, append violations to
+//      the tool result. Files are NOT rolled back: auto-restore can clobber
+//      concurrent sessions or resurrect content the user intentionally removed.
 //
 // Existing debt is recorded in .opencode/memory-lint-baseline.json the first
 // time a repository is touched, so "enable first, clean later" works: old
-// violations do not block, new ones do. Cleanup can prune the baseline with
-// `memory-lint --repo <repo> --write-baseline`.
+// violations do not count as new, new ones do. Cleanup can prune the baseline
+// with `memory-lint --repo <repo> --write-baseline`.
 //
 // This catches edit/write, shell redirection, and execute-based indirect writes
 // because it compares file stamps around every tool call.
@@ -25,30 +25,47 @@ import {
   readdirSync,
   readFileSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 
+const HOME = homedir();
 const LINT_BIN =
-  process.env.MEMORY_LINT_BIN ?? join(homedir(), ".config", "opencode", "bin", "memory-lint");
+  process.env.MEMORY_LINT_BIN ?? join(HOME, ".config", "opencode", "bin", "memory-lint");
 const BASELINE = "memory-lint-baseline.json";
-const LOG = join(homedir(), ".local", "share", "opencode", "log", "memory-guard.log");
+const LOG = join(HOME, ".local", "share", "opencode", "log", "memory-guard.log");
 const MEMORY_DIRS = ["tracking", "memory", "archive"];
+
+// Default roots mirror workspace README「记忆根」; MEMORY_GUARD_ROOTS (path-delimiter
+// separated) overrides them for tests or workspace relocation.
+function configuredRoots(): string[] {
+  const raw = process.env.MEMORY_GUARD_ROOTS;
+  if (raw) {
+    return raw
+      .split(delimiter)
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+  const workspace =
+    process.env.OPENCODE_WORKSPACE ?? (existsSync("/mnt/d/platform") ? "/mnt/d/platform" : join(HOME, "platform"));
+  return [
+    join(HOME, ".config", "opencode", "workspaces"),
+    join(workspace, "Deployment"),
+    join(workspace, "Practice"),
+  ];
+}
 
 type Stamp = { mtime: number; size: number };
 
-type Snapshot = {
+type RootSnapshot = {
   repo: string;
   memoryPath: string;
-  content: string;
   hash: string;
-  topicsPath: string;
-  topicsContent: string;
-  topicsHash: string;
-  topicsExists: boolean;
   stamps: Record<string, Stamp>;
-  target?: { path: string; content: string };
+};
+
+type Snapshot = {
+  roots: RootSnapshot[];
 };
 
 const snapshots = new Map<string, Snapshot>();
@@ -162,45 +179,41 @@ function changedPaths(before: Record<string, Stamp>, after: Record<string, Stamp
 }
 
 function snapshot(id: string, targetPath: string | null, fallback: string): void {
-  // Use the target's directory even when the file does not exist yet, so a new
-  // document under the workspace root is checked against the workspace, not the
-  // session cwd (which may be a repo that has its own MEMORY.md).
-  const repo = findRepo(targetPath ? dirname(targetPath) : fallback);
-  if (!repo) return;
-  const memoryPath = join(repo, ".opencode", "MEMORY.md");
-  ensureBaseline(repo);
-  const content = readFileSync(memoryPath, "utf8");
-  const topicsPath = join(repo, ".opencode", "TOPICS.md");
-  const topicsExists = existsSync(topicsPath);
-  const topicsContent = topicsExists ? readFileSync(topicsPath, "utf8") : "";
-  const snap: Snapshot = {
-    repo,
-    memoryPath,
-    content,
-    hash: hash(content),
-    topicsPath,
-    topicsContent,
-    topicsHash: hash(topicsContent),
-    topicsExists,
-    stamps: collectStamps(join(repo, ".opencode")),
-  };
-  const opencode = join(repo, ".opencode");
-  if (targetPath && targetPath.startsWith(opencode) && targetPath.endsWith(".md") && existsSync(targetPath)) {
-    snap.target = { path: targetPath, content: readFileSync(targetPath, "utf8") };
+  // Check all configured memory roots plus the repo discovered from the direct
+  // target (or cwd fallback), so shell writes and cross-root edits are covered.
+  const discovered = findRepo(targetPath ? dirname(targetPath) : fallback);
+  const candidates = [...configuredRoots()];
+  if (discovered) candidates.push(discovered);
+
+  const entry = snapshots.get(id) ?? { roots: [] };
+  const seen = new Set(entry.roots.map((r) => r.repo));
+  for (const raw of candidates) {
+    const repo = resolve(raw);
+    if (seen.has(repo)) continue;
+    const memoryPath = join(repo, ".opencode", "MEMORY.md");
+    if (!existsSync(memoryPath)) continue;
+    ensureBaseline(repo);
+    entry.roots.push({
+      repo,
+      memoryPath,
+      hash: hash(readFileSync(memoryPath, "utf8")),
+      stamps: collectStamps(join(repo, ".opencode")),
+    });
+    seen.add(repo);
   }
-  snapshots.set(id, snap);
+  if (entry.roots.length > 0) snapshots.set(id, entry);
 }
 
-function violationText(res: LintResult): string {
+function violationText(repo: string, res: LintResult): string {
   const list = (res.new_issues ?? [])
     .filter((i) => i.severity === "error")
     .slice(0, 12)
     .map((i) => `- ${i.code} ${i.path}${i.line ? `:${i.line}` : ""} — ${i.message}`)
     .join("\n");
   return (
-    `[memory-guard] 记忆文档写入被拒绝：新增 ${res.new_errors ?? 0} 个错误，已回滚 MEMORY.md / TOPICS.md / 直接写入目标；shell 的 mv/rm 不在回滚范围，文件需手动修正。\n` +
+    `[memory-guard] 记忆文档校验失败（${repo}）：新增 ${res.new_errors ?? 0} 个错误（未自动回滚文件，请修正后重跑 memory-lint）。\n` +
     list +
-    `\n修复后再写；历史欠账见 .opencode/${BASELINE}。` +
+    `\n历史欠账见 .opencode/${BASELINE}。` +
     `\n规则：tracking 放任务与探索中的主题笔记（note）；memory 放成熟主题（knowledge/howto）；终态任务/笔记移 archive/tracking/ 或 /tmp；frontmatter 必填 title/type/date/repo；同一 topic 只留 1 篇 active task + 1 篇 active note。`
   );
 }
@@ -210,33 +223,29 @@ function validate(id: string): string | null {
   if (!snap) return null;
   snapshots.delete(id);
 
-  const opencode = join(snap.repo, ".opencode");
-  const memoryChanged = existsSync(snap.memoryPath) && hash(readFileSync(snap.memoryPath, "utf8")) !== snap.hash;
-  const topicsChanged = snap.topicsExists
-    ? !existsSync(snap.topicsPath) || hash(readFileSync(snap.topicsPath, "utf8")) !== snap.topicsHash
-    : existsSync(snap.topicsPath);
-  const changed = changedPaths(snap.stamps, collectStamps(opencode));
-  if (!memoryChanged && !topicsChanged && changed.length === 0) return null;
+  const messages: string[] = [];
+  for (const root of snap.roots) {
+    const opencode = join(root.repo, ".opencode");
+    const memoryChanged = existsSync(root.memoryPath) && hash(readFileSync(root.memoryPath, "utf8")) !== root.hash;
+    const changed = changedPaths(root.stamps, collectStamps(opencode));
+    if (!memoryChanged && changed.length === 0) continue;
 
-  const res = runLint(snap.repo);
-  if (res.status === 0) return null;
+    const res = runLint(root.repo);
+    if (res.status === 0) continue;
 
-  if (res.status === 1 && (res.new_errors ?? 0) > 0) {
-    if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
-    if (topicsChanged) writeFileSync(snap.topicsPath, snap.topicsContent);
-    if (snap.target && changed.includes(snap.target.path)) {
-      writeFileSync(snap.target.path, snap.target.content);
+    if (res.status === 1 && (res.new_errors ?? 0) > 0) {
+      log(`violation ${root.repo}: new_errors=${res.new_errors} changed=${changed.length}`);
+      messages.push(violationText(root.repo, res));
+      continue;
     }
-    log(`blocked ${snap.repo}: new_errors=${res.new_errors} changed=${changed.length}`);
-    return violationText(res);
+    if (res.status !== 0) {
+      log(`violation ${root.repo}: linter status=${res.status}`);
+      messages.push(
+        `[memory-guard] memory-lint 失败（${root.repo}, status=${res.status}）；未自动回滚文件，先修 linter 再继续。`,
+      );
+    }
   }
-  if (res.status !== 0) {
-    if (memoryChanged) writeFileSync(snap.memoryPath, snap.content);
-    if (topicsChanged) writeFileSync(snap.topicsPath, snap.topicsContent);
-    log(`blocked ${snap.repo}: linter status=${res.status}`);
-    return `[memory-guard] memory-lint 失败（status=${res.status}），已回滚 MEMORY.md / TOPICS.md；shell 的 mv/rm 未回滚。先修 linter 再写。`;
-  }
-  return null;
+  return messages.length > 0 ? messages.join("\n\n") : null;
 }
 
 export default {

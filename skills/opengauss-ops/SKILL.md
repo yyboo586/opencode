@@ -5,7 +5,7 @@ description: openGauss 日常操作知识（容器部署/建库/授权/账号易
 
 # opengauss-ops：openGauss 日常操作知识
 
-> 本 skill 只装**结论与命令**（可直接执行），深度机制与实验原文在 Practice 仓库 `06-数据库/openGauss/docs/`，按 §来源标注回查。
+> 本 skill 只装**结论与命令**（可直接执行）。
 
 ## 触发方式
 
@@ -338,24 +338,12 @@ grep -nE 'created partition (c_log|iot_message)_p_|已删除过期分区' \
 
 大小写不敏感：`ILIKE`（简单）或 `lower(s) LIKE lower(?)`（可走 lower 索引）；PG 库禁用 utf8mb4_* collation
 
-## 来源标注
+## 来源与维护
 
-> 本 skill 是 Practice 仓库 openGauss 文档的**结论快照**（2026-08-14 提炼）。事实源在仓库，更新时按下列路径回查同步：
+> 本 skill 是 openGauss 日常操作结论与命令的现行快照（2026-08-14 提炼，含后续实证补充）；以本 skill 自身为准，不引用外部仓库文档路径。
 
-| 本 skill 内容 | 事实源 |
-|--------------|--------|
-| 建库/授权/gsql/元数据/排障 | `06-数据库/openGauss/docs/og-基础操作.md` |
-| 写 TIMESTAMP 列 | `og-版本行为矩阵.md §A5` |
-| 写 SQL 占位符 | `og-版本行为矩阵.md §A10` |
-| 执行多条 SQL（gsql） | `og-版本行为矩阵.md §B1` |
-| 建 LIKE 前缀索引 / 建 ILIKE 索引 | `og-通用-LIKE与索引.md` |
-| 连接 openGauss（Go） | `og-版本行为矩阵.md §A12` |
-| 建 JSON/JSONB 列 | `og-版本行为矩阵.md §E2` |
-| 迁移 LIKE 查询（MySQL→openGauss） | `06-数据库/docs/调查-openGauss-PG兼容模式字符集与LIKE大小写.md` |
-| RANGE 分区运维速查 | `06-数据库/openGauss/docs/og-通用-分区.md §6` |
+> 「按日分区健康验证」小节为 rblogserver 生产验证实证快照（2026-09-07）。
 
-> 「按日分区健康验证」小节为 rblogserver 生产验证实证快照（2026-09-07），非 Practice 仓库内容，Practice 无对应原文。
+> 「账号易主 / 库属主迁移」小节为 2026-11-02 平台统一账号 rb_app 的现场实证快照（rblogserver 换账号后 `permission denied for schema log` → REASSIGN 修复；2026-11-03 补充 `current_schema()` NULL 判据与 `ADD PARTITION` owner 要求）。
 
-> 「账号易主 / 库属主迁移」小节为 2026-11-02 平台统一账号 rb_app 的现场实证快照（rblogserver 换账号后 `permission denied for schema log` → REASSIGN 修复；2026-11-03 补充 `current_schema()` NULL 判据与 `ADD PARTITION` owner 要求），Practice 仓库无对应原文。
-
-> 「部署容器（非 root + 目录挂载）」小节为 2026-11-19 本机 `opengauss:7.0.0` 实证快照：`--user 70:70` + ext4 挂载部署成功（数据目录 70:70/700、进程 uid 70、gsql 可连）；9p（`/mnt/d`）上 chown 静默失效、tmpfs（`/tmp`）因不支持 O_DIRECT 导致 `gs_initdb` PANIC，两种失败形态均为实测。Practice 仓库无对应原文。
+> 「部署容器（非 root + 目录挂载）」小节为 2026-11-19 本机 `opengauss:7.0.0` 实证快照：`--user 70:70` + ext4 挂载部署成功（数据目录 70:70/700、进程 uid 70、gsql 可连）；9p（`/mnt/d`）上 chown 静默失效、tmpfs（`/tmp`）因不支持 O_DIRECT 导致 `gs_initdb` PANIC，两种失败形态均为实测。

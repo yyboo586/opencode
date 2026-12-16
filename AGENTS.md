@@ -26,7 +26,7 @@
 
 - 入口、分层、路由、模板以工作区文档 `AGENTS.md` 和 `memory` skill 为准；记忆根、例外仓库、索引与工具路径见工作区文档 README「记忆层」。
 - 写 / 改 / 归档 / 移动记忆前加载 `memory` skill；只读检索按索引直接读。服务仓项目记忆不进入全局配置仓库；工作区记忆根例外（`workspaces/.opencode/`，随全局仓 Git）。
-- **tracking**：新建/更新统一走 `memory` skill 的 `references/tracking-retro.md`；默认当天相关会话，可指定最近 N 天或 `ses_...`；写前确认路径/类型，不自动 commit。
+- **tracking**：新建/更新统一走 `memory` skill：`skills/memory/references/tracking-retro.md`；默认当天相关会话，可指定最近 N 天或 `ses_...`；写前确认路径/类型，不自动 commit。
 
 ### 决策与推进（选择与授权，强约定）
 
@@ -104,8 +104,7 @@
 - 写 / 改 / 重构代码前加载 `engineering-practices`；**部署 / 运维 shell 脚本也算代码**；细则以该 skill 为唯一真相源。
 - 配置单源 / 启动 fail-fast / 数据库时间见工作区文档 AGENTS「工程约束」。
 - 测试走 `tdd`；代码审核走 `code-review`；细则以对应 skill 为唯一真相源。
-- **脚本执行时间**：**落盘脚本**（`sh/*.sh`、补丁脚本、kit 脚本）必须在开头输出 START（`date`），结尾输出 END（`date`）与耗时秒数；失败退出也要输出（优先 `trap ... EXIT`），且不改变脚本退出码。示例：`START_TS=$(date '+%F %T'); START_EPOCH=$(date +%s); echo "START=$START_TS"` → `END_TS=$(date '+%F %T'); echo "END=$END_TS ELAPSED=$((END_EPOCH-START_EPOCH))s"`。
-  - 临时命令块（给用户粘贴的一次性块）只在长操作（备份 / 切换 / 验收 / 观察）加起止时间；短只读块不加。
+- **脚本执行时间**：落盘脚本（`sh/*.sh`、补丁脚本、kit 脚本）必须输出 START/END 与耗时，失败退出也输出且不改变退出码；细则见 `engineering-practices`。
 
 ## 4. 工具与操作
 
@@ -190,5 +189,5 @@
 > 触发：主 agent 需要派发/管理子 agent（文档写入、双审、批量只读检索）。
 
 - 机制（模型池/选择弹框、会话复用/轮换、300K/400K/500K 上下文预算（全局 1000K 窗口）、任务状态、监控/兜底、并发与校验时机）以 `subagent-orchestration` skill 为准；文档写入用 `doc-write` profile，双审用 `review` profile。
-- 只读检索用 `explore`；审核用 `reviewer-a/b`（`code-review` skill）；文档写入用 `general`。
+- 只读检索用 `explore`（派发前同样按 skill 弹窗选模型并显式传 `model`）；审核用 `reviewer-a/b`（`code-review` skill）；文档写入用 `general`。
 - 派发前先加载 `subagent-orchestration` skill；业务规则在调用方 skill（`code-review` / `site-records` 等）。

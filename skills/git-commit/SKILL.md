@@ -35,6 +35,11 @@ git diff --cached --quiet; echo $?    # 0 = 无暂存，非 0 = 有暂存
 
 - 有暂存：继续 Step 3
 - 无暂存：提示用户 `git add <files>` 或 `git add .`，等用户确认后再继续
+- **暂存区与工作区不一致检查（强制）**：
+  ```bash
+  comm -12 <(git diff --name-only | sort) <(git diff --cached --name-only | sort)
+  ```
+  输出非空 → 说明同一文件暂存区与工作区内容不同（暂存的是旧版）；提交前必须列出这些文件并让用户选择：A=只提交当前暂存区（不读、不并入未暂存改动） / B=先列出拟 `git add` 的文件，经用户确认后再 add 提交。未点名不执行 `git add`。
 
 ### Step 3：读取变更
 
@@ -95,6 +100,7 @@ type(scope): 中文描述
 - 同一接口跨多层落地 = **1 个 feat**，不拆成 api/biz/data/service 多条；层内实现细节不进 commit message（Git diff 可查，message 只说清对外行为）
 - 只有**能脱离其他 facet 独立存在**的改动才单列：独立修复的 bug、独立的性能/构建变更、独立的功能
 - 反例：新增一个 REST 接口拆出 feat(api)/feat(biz)/feat(data)/feat(service) 四条——假分层真重复，正确写法是 1 条 feat 说清接口行为
+- 反例：同一功能改 `api/` + `config/` + `data/` 拆成 `feat(api)` / `feat(config)` / `feat(data)` 三条——按顶层目录拆分；正确是 1 条 `feat(<主模块>)` 说清对外行为
 
 #### type 枚举
 
@@ -113,7 +119,7 @@ type(scope): 中文描述
 
 #### scope 推断
 
-按文件路径顶级目录或包名推断 scope，跨 3+ 个目录归 `chore`。根据实际 diff 中的文件路径自行判断，不硬编码路径映射表。
+按改动主体推断 scope：优先取主改动所属的包/模块名（按 diff 主体与对外行为归属判断）；只有**无单一主模块且跨 3+ 个顶级目录**时才归 `chore`，不机械按目录数量或文件数归 `chore`。同一特性跨 config/data/代码/文档时，facet 仍按对外行为合并，不按顶层目录拆条；scope 取主模块。根据实际 diff 自行判断，不硬编码路径映射表。
 
 ### Step 5：展示 + 确认
 

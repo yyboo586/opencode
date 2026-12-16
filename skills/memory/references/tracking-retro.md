@@ -5,7 +5,7 @@
 > 适用：发版复盘、故障过程、问题台账、现场记录。
 > 不适用：当前会话的纯摘要/提炼（用 `session` skill 的 distill）、代码审核。
 > 写盘规则以 `memory` skill 为准；读会话以 `session` skill 的 read 模式为准。
-> 样例（Deployment 仓，若存在）：`.opencode/archive/tracking/边缘服务器-1.7.1发版.md`（note-v1）。
+> 样例（部署域，若存在）：`<deployment-root>/.opencode/archive/tracking/<file>.md`（note-v1）。
 
 ## 0. 触发与范围
 
@@ -77,23 +77,24 @@
 
 ## 4. 主会话组装
 
-完成/归档的复盘用 `note-v1`（时间线）；仍在推进用 `task-v2`（目标/验收/下一步）。建议结构：
+完成/归档的复盘用 `note-v1`（时间线）；仍在推进用 `task-v2`（目标/验收/下一步）。**task 聚合**：单仓待办默认追加到该仓唯一活跃台账（如 `rbEdgeServer.md` / `rbiotserver.md` / `rbIotDataserver.md`；无则新建 `<repo>.md`），每个待办写 `###` 子章节并维护待办表；同仓已有台账不新建平行文档。涉及多个仓库的待办可单独建文档（`repo: workspace`，`related_repos` 列涉及仓库），或用户明确指定独立主题。
+
+**内容边界**：task 台账只留当前状态、未解决待办、关键决策与验证证据；不写部署进度、命令流水、已解决旧问题清单。过程细节留在会话或 `note-v1` 时间线；已解决事项按授权移出/归档或删章节（删章节需用户确认）。
+
+建议结构：
 
 ```text
-frontmatter（type/topic/date/updated/repo/summary/template）
+frontmatter（title/type/topic/date/updated/repo/summary/template）
 目标 / 验收标准（task 才写）
-版本口径与当前状态
-过程记录（### YYYY-MM-DD — 主题）
+当前状态与待办事项（task：待办表 + ### 子章节；note-v1：时间线 ### YYYY-MM-DD）
 决策台账（D1…；日期、采纳/否决、理由、失效条件）
-板测踩坑与误报 / 临时动作与包外留档
-交付内容与状态 / 排查路径 / 未闭环待办
-与包内文档的对照（哪些事实在哪、本文不重复）
+证据 / 排查路径 / 验收结论 / 未闭环待办
 结果 / 遗留·下一步
 来源（直接会话 / 间接素材 / 包内文档 / 发布物）
 ```
 
 - 一份事实只写一处；包内文档已有的事实只放指针。
-- 保留“改口”：后时间结论覆盖前时间，但把旧说法留在过程记录里。
+- `note-v1` 保留时间线与“改口”（旧说法留在时间线）；task 台账只留当前状态与决策台账，不堆过程流水。
 - 不写原始对话、命令输出、密码/密钥/完整 DSN。
 - 文档名描述现象，不描述根因。
 
@@ -101,10 +102,10 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 
 按 `memory` skill §2/§3：
 
-1. 读目标 `MEMORY.md` + `TOPICS.md`；跑 `~/.config/opencode/bin/memory-lint --search <topic>` 查重。
-2. `tracking/` 内 basename 唯一；文件名能看出内容。
+1. 读目标 `MEMORY.md`；跑 `~/.config/opencode/bin/memory-lint --search <topic>` 查重。
+2. 单仓 task 先在 `tracking/` 找该仓活跃台账并追加（不新建平行文档）；跨仓独立文档说明涉及仓库；`tracking/` 内 basename 唯一，文件名能看出内容。
 3. 写 frontmatter；`note-v1` 至少一条 `### YYYY-MM-DD`，按日期升序。
-4. 更新 `MEMORY.md` / `TOPICS.md`；跑 `~/.config/opencode/bin/memory-lint --repo <记忆根>`。
+4. 更新 `MEMORY.md`；跑 `~/.config/opencode/bin/memory-lint --repo <记忆根>`。
 5. 替换旧文档：`mv` 到 `/tmp` 或改名，更新正文链接；不 `rm`。
 6. 已完成/归档：`mv` 到 `archive/tracking/`，同步归档索引。
 7. 不自动 commit / push。
@@ -120,9 +121,11 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 - [ ] 现场/运行态结论是否附证据（截图/命令/哈希/日志片段）？
 - [ ] 图片是否已复制到 `.opencode/assets/<主题>/` 并用相对路径嵌入？
 - [ ] 是否避免微信临时路径、绝对路径或外链作为唯一证据？
-- [ ] frontmatter、MEMORY/TOPICS、memory-lint 都过？
+- [ ] frontmatter、MEMORY、memory-lint 都过？
 - [ ] 文档名描述现象，不描述根因？
 - [ ] 目标路径/类型经用户确认？
+- [ ] 同仓已有活跃 task 台账时已追加子章节，而不是新建平行文档（跨仓待办才独立文档）？
+- [ ] 活跃 task 台账只保留未解决项/决策/证据，没有部署进度、命令流水或已解决旧问题清单？
 
 ## 7. 反例
 
@@ -134,5 +137,7 @@ frontmatter（type/topic/date/updated/repo/summary/template）
 - 把端口/IP/配置值/镜像 tag 从包内文档再抄一遍。
 - 把矛盾说法抹平，只留最后结论。
 - 没有来源清单就写盘。
-- 写完不更新 MEMORY/TOPICS，不跑 lint。
+- 写完不更新 MEMORY，不跑 lint。
 - 自动归档/删除，不确认。
+- 同仓库待办拆成多篇平行 tracking（应聚合到仓库台账，待办作为子章节；仅跨仓待办可独立成文）。
+- 把命令流水、部署进度、已解决旧问题清单灌进活跃 task 台账。

@@ -44,7 +44,7 @@
 | visual_device | visual_device.yml | visual.StartChceckVisual | interval 0 → 忙循环，勿置 0 |
 | grpc | grpc.yml | dataserver.InitGrpcConnect / bypass / rulego / powermeter | dataserver ip 空 → grpc.Dial panic；其余惰性 |
 | https | https.yml | PowerMeterApiForwardInit + CenterApiForwardInit | **PowerMeterApi.Servers 空 → panic**；center 空 url → disabled |
-| server | server.yml | graceful.Run（HTTP 监听） | port 空 → 监听失败；ntp-port 留空跳过 NTP |
+| server | server.yml | graceful.Run（HTTP 监听）+ 控制 API JWT | port 空 → 监听失败；**jwt_secret 缺失/空白 → panic**；ntp-port 留空跳过 NTP |
 | emqx | emqx_api.yml | mqttclient.Connect | ip/port 空 → 连 ":1883" 失败重试 |
 | system_topic | system_topic.yml | exhook 分流 + Intercept 订阅 + NewSystemTopic 正则编译 | 空串正则安全，但设备消息全部不匹配 |
 
@@ -113,6 +113,7 @@
 | port | string | **是** | HTTP 监听（本地 8008；graceful.Run(":"+port)） |
 | ip | string | 否 | 固件升级下载 URL 用 |
 | ntp-port | string | 否 | **留空**跳过 NTP（123 特权端口，非空需 root） |
+| jwt_secret | string | **是** | 控制 API（`/api/command/*`）JWT 签名密钥；缺失/空白启动 panic（`server_config.go:45`）；本地值需与 edge 侧 `jwt-secret` 一致（`nacos-seed.sh` 已同步播种） |
 
 #### session（SessionConfig，config/session_config.go:10）
 

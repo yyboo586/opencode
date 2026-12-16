@@ -61,7 +61,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 ## 2. 启动审核者
 
 - 先按 `subagent-orchestration` skill：
-  1. `opencode models` 预检，`question` 弹框选 A/B 两个**不同**模型（默认池见该 skill 的 `references/models.md`）；建任务状态文件；
+  1. `opencode models` 预检，`question` 弹框选 A/B 两个**不同**模型（默认池见 `skills/subagent-orchestration/references/models.md`）；建任务状态文件；
   2. 并行调用 `reviewer-a` / `reviewer-b`，显式传 `model`；记录 sessionID；
   3. 上下文预算 300K 软 / 400K 硬 / 500K 紧急；同侧轮换、模型兜底、超时检查按该 skill。
 - 两者的 prompt 必须包含：范围、主题、变更画像、分类复核、重点、只读、独立性、输出格式、上下文预算/状态回报（见下）。
@@ -70,7 +70,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 
 ### 模型选择（必须弹框）
 
-- 预检 `opencode models`，用 `question` **一次两问**：Reviewer A 模型、Reviewer B 模型；默认对来自 `subagent-orchestration/references/models.md`（review 默认 `#max`），置顶；
+- 预检 `opencode models`，用 `question` **一次两问**：Reviewer A 模型、Reviewer B 模型；默认对来自 `skills/subagent-orchestration/references/models.md`（review 默认 `#max`），置顶；
 - 允许只改一侧、换档或自由输入池外模型；A/B 必须不同；
 - 用户触发时已给 `A=... B=...` 才跳过；**不得用默认值静默开始**；
 - 选择结果写入任务状态文件，follow-up / 轮换沿用，不重复弹框。
