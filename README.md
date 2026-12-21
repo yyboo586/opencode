@@ -8,9 +8,10 @@
 | 条目 | 职责 | 版本管理 |
 |------|------|---------|
 | `AGENTS.md` | AI 行为约束（跨项目通用规则，所有项目生效） | git |
-| `skills/memory/` | 记忆协同机制 skill（不再常驻注入；AGENTS.md §1 触发，读写记忆前加载；具体事实见工作区文档 README） | git |
+| `skills/tracking-memory/` | 记忆协同机制 skill（原 `memory`，2026-12-19 改名避开 `agy` 内置 `/memory`；AGENTS.md §1 触发，读写记忆前加载；具体事实见工作区文档 README） | git |
 | `README.md` | 全局配置事实说明（本文件，目录结构唯一真相源） | git |
-| `workspaces/` | 工作区文档（当前工作区：`README.md` 事实 + `AGENTS.md` 规则 + `.opencode/` 记忆根；由工作区根 relay 注入；多工作区再加子目录） | git |
+| `workspaces/` | 工作区文档（当前工作区：`README.md` 事实 + `AGENTS.md` 规则 + `.opencode/` 记忆根；由各端全局配置注入；多工作区再加子目录） | git |
+| `adapters/agy/` | Antigravity CLI（`agy`）薄适配层（`skills.json`、本地插件 `plugin/`、`install.sh`；软链映射到 `~/.gemini/config/`） | git |
 | `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；权限；模型由 `subagent-orchestration` 选择） | git |
 | `bin/` | 本地可执行工具（`memory-lint`、`opencode-db`） | 本地（构建产物，`.gitignore` 排除） |
 | `docs/` | 历史设计文档归档（`docs/archive/`） | git |
@@ -34,9 +35,10 @@
 工作区根按以下顺序探测，取首个存在的：
 
 1. 环境变量 `OPENCODE_WORKSPACE`（若设置且目录存在）
-2. 当前目录若不是 git 仓且包含 `.opencode/opencode.json`（relay），用当前目录
-3. Linux 原生：`~/platform/`
-4. WSL：`/mnt/d/platform/`
+2. Linux 原生：`~/platform/`
+3. WSL：`/mnt/d/platform/`
+
+> 2026-12-19 起工作区根 `.opencode/` 已移除（原 relay `opencode.json`、`commands/`、依赖归档到 `/tmp/opencode/`），不再按 `.opencode/opencode.json` 探测工作区根。
 
 其它机器的路径不同时，设置 `OPENCODE_WORKSPACE` 指向工作区根，不改本文件。
 
@@ -50,18 +52,17 @@
 | `workspaces/AGENTS.md` | 工作区行为规则（本机根、目录边界、搜索排除、本地运行、工程约束） |
 | `workspaces/.opencode/` | 工作区记忆根（`MEMORY.md` / `tracking/` / `archive/` / `assets/`；2026-12-16 起无 `memory/`；随本仓 Git） |
 
-注入方式：工作区根的 relay `<工作区根>/.opencode/opencode.json` 用 `instructions` 指向工作区文档 `AGENTS.md`。relay 是机器本地的 bootstrap，不入库：
+注入方式（2026-12-19 起）：全局配置 `~/.config/opencode/opencode.jsonc` 的 `instructions` 指向工作区文档 `AGENTS.md`（`~/` 从 home 解析；`instructions` 与自动加载的全局 `AGENTS.md` 合并生效）：
 
 ```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "instructions": ["~/.config/opencode/workspaces/AGENTS.md"]
-}
+"instructions": ["~/.config/opencode/workspaces/AGENTS.md"]
 ```
 
-- 新机器：clone 本仓后在工作区根 `.opencode/` 放上述 relay，再起会话验证（`opencode debug config` 能看到 relay 与 `instructions`）。
-- relay 丢失 / 路径写错时 opencode 会静默跳过，工作区规则不生效；未见工作区规则即按此自查。
-- 记忆层在本仓 `workspaces/.opencode/`（随本仓 Git）；工作区根 `.opencode/` 只保留 relay、`commands/` 与依赖。
+- 原工作区根 relay `<工作区根>/.opencode/opencode.json` 已移除；全局 `instructions` 对所有项目生效（不只工作区），单机单工作区可接受，多工作区时再拆分。
+- 新机器：clone 本仓即可（`opencode.jsonc` 不随本仓 Git，需按本文件补 `instructions` 字段，或从本机复制）；`opencode debug config` 能看到 `instructions`。
+- 路径写错时 opencode 会静默跳过，工作区规则不生效；未见工作区规则即按此自查。改 `opencode.jsonc` 后热重载生效。
+- **Antigravity CLI（`agy`）**：运行 `bash ~/.config/opencode/adapters/agy/install.sh` 建立 `~/.gemini/config/` 软链，由本地插件 `opencode-compat` 的 `rules/` 分别常驻注入全局 `AGENTS.md` 与工作区 `workspaces/AGENTS.md`。
+- 记忆层在本仓 `workspaces/.opencode/`（随本仓 Git）；工作区根已无 `.opencode/`（2026-12-19 移除，opsx 命令已下沉到各仓库）。
 
 ## 工作区事实
 

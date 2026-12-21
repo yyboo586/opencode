@@ -61,8 +61,10 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 ## 2. 启动审核者
 
 - 先按 `subagent-orchestration` skill：
-  1. `opencode models` 预检，`question` 弹框选 A/B 两个**不同**模型（默认池见 `skills/subagent-orchestration/references/models.md`）；建任务状态文件；
-  2. 并行调用 `reviewer-a` / `reviewer-b`，显式传 `model`；记录 sessionID；
+  1. OpenCode：`opencode models` 预检，`question` 弹框选 A/B 两个**不同**模型（默认池见 `skills/subagent-orchestration/references/models.md`）；建任务状态文件；
+     `agy`：`agy models` 预检，`ask_question` 一次两问选 `invoke_subagent` 的 `Model` 枚举（默认与规则见 `agy` 适配版 `subagent-orchestration`）；建任务状态文件；
+  2. OpenCode：并行调用 `reviewer-a` / `reviewer-b`，显式传 `model`；记录 sessionID；
+     `agy`：并行调用 `invoke_subagent(TypeName="reviewer-a"|"reviewer-b", Model=...)`，记 `conversationId`，续传用 `send_message`；
   3. 上下文预算 300K 软 / 400K 硬 / 500K 紧急；同侧轮换、模型兜底、超时检查按该 skill。
 - 两者的 prompt 必须包含：范围、主题、变更画像、分类复核、重点、只读、独立性、输出格式、上下文预算/状态回报（见下）。
 - 禁止把 A 的结论写进 B 的 prompt，也不要把 A 的报告转给 B。
@@ -70,7 +72,8 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 
 ### 模型选择（必须弹框）
 
-- 预检 `opencode models`，用 `question` **一次两问**：Reviewer A 模型、Reviewer B 模型；默认对来自 `skills/subagent-orchestration/references/models.md`（review 默认 `#max`），置顶；
+- OpenCode：预检 `opencode models`，用 `question` **一次两问**：Reviewer A 模型、Reviewer B 模型；默认对来自 `skills/subagent-orchestration/references/models.md`（review 默认 `#max`），置顶；
+- `agy`：预检 `agy models`，用 `ask_question` **一次两问**选 `invoke_subagent` 的 `Model` 枚举（默认与规则见 `agy` 适配版 `subagent-orchestration`）；
 - 允许只改一侧、换档或自由输入池外模型；A/B 必须不同；
 - 用户触发时已给 `A=... B=...` 才跳过；**不得用默认值静默开始**；
 - 选择结果写入任务状态文件，follow-up / 轮换沿用，不重复弹框。
@@ -86,9 +89,11 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 只读：禁止改文件、git 写、DDL/DML；只允许 SELECT 元数据。
 独立性：不要读取任何其他审核者的报告。
 分类复核：独立复核每个 hunk 的标签；不同意时单列“分类分歧”，并说明按哪套规则审。
-上下文预算：开始、每批文件后、最终报告前跑 `python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_SESSION_ID" | grep -E '^\| [0-9]+ ' | tail -1` 读最后一行 ctx；
+上下文预算：开始、每批文件后、最终报告前读最后一行 ctx：
+             - OpenCode：`python3 ~/.config/opencode/skills/session/scripts/session.py summary "$OPENCODE_SESSION_ID" | grep -E '^\| [0-9]+ ' | tail -1`
+             - `agy`：`python3 ~/.config/opencode/adapters/agy/plugin/skills/session/scripts/agy_session.py summary <conversationId>`（`conversationId` 由主 Agent/环境提供，或由主 Agent 在外侧按 `subagent-orchestration` 监测）
              ≥300K 停止开新文件并输出 handoff；≥400K 只完成当前原子编辑/校验后返回 handoff；≥500K 立即停止，只返回 handoff。
-             handoff 合同按 `subagent-orchestration` §5.1：old_session/key_turns、已审/未审文件、发现+证据、未决、工作区状态、ctx；只写指针，不贴原文、不压缩。
+             handoff 合同按 `subagent-orchestration`（OpenCode §5.1 / `agy` §4）：old_session/key_turns、已审/未审文件、发现+证据、未决、工作区状态、ctx；只写指针，不贴原文、不压缩。
 状态回报：每批文件后一行 `ctx=...；已审=...；剩余=...`；最终报告含 model / ctx_start / ctx_end / 状态 / 已审 / 未审。
 输出：P0–P3，每条 file:line、问题、证据（命令/输出/代码引用）、影响、已证实/推测、来源规则（E/I/B/T/F 或 工程约束）；
       逐 hunk 标注 E/I/B/T/F；先给总体结论（可提交 / 需修复 / 阻断），只指位置和方向，不贴完整补丁。
@@ -97,7 +102,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 ### 不可用兜底
 
 - 模型不可用 / 子 Agent 立即失败：按 `subagent-orchestration` 同 slot 备用模型重派；A/B 仍保持不同；两路都拿不到不同模型才停下问用户。
-- `reviewer-a` / `reviewer-b` 本身不可用：用 `general` + 同 profile 模型，报告注明“未使用专用 reviewer”；只读约束靠 prompt。
+- `reviewer-a` / `reviewer-b` 本身不可用：OpenCode 用 `general` + 同 profile 模型，`agy` 退回 `research`（纯静态只读沙箱，注意无网络）；均在报告注明“未使用专用 reviewer”（OpenCode 只读约束靠 prompt）。
 
 ## 3. 主 Agent 复核
 
@@ -110,7 +115,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 5. **差异裁决**：一致、A 独有、B 独有、冲突。
 6. **分类复核**：对照 A/B 的画像，裁决分类分歧；多标签不得只审一种。
 7. **工作区洁净检查**：审核后重跑 `git status --porcelain`，与 `status.before` 对比；有变化说明 reviewer 写入了工作区，按 P0 处理——先恢复/报告，不继续裁决、不 commit。
-8. **子 Agent 状态**：按 `subagent-orchestration` 看运行表（模型/session/ctx/状态）；上下文切换就同侧接力；模型不可用就换备用；不 sleep/轮询，超时只查一次 `session.py summary <sid>`。
+8. **子 Agent 状态**：按 `subagent-orchestration` 看运行表（模型/session 或 conversationId/ctx/状态）；上下文切换就同侧接力；模型不可用就换备用；不 sleep/轮询，超时只查一次（OpenCode：`session.py summary <sid>`；`agy`：`agy_session.py summary <conversationId>`）。
 
 - 报告必须输出规则覆盖矩阵；每条 finding 标来源规则（E/I/B/T/F）。
 - P2/P3 可采信，但必须标来源（A / B / 一致）。
@@ -129,7 +134,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 
 - 不要只写“主结论一致”；一致项也要列出。
 - 冲突项必须给证据裁决；裁决不了就抛给用户，不擅自二选一。
-- 附两个 subagent session ID，方便用户下钻。
+- 附两个 subagent session ID / conversationId，方便用户下钻。
 
 ## 5. 报告格式
 
@@ -143,7 +148,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 - 变更主题（3–5 条）
 
 ## 审核运行
-| slot | model | session | ctx_start | ctx_end | rotations | status |
+| slot | model | session / conversationId | ctx_start | ctx_end | rotations | status |
 |---|---|---|---|---|---|---|
 
 ## 变更画像
@@ -175,7 +180,7 @@ description: 代码审核流程与清单：自动识别变更类型（E 等价�
 
 - 结论先行；表格优先；不贴大段 diff。
 - 每条 finding 必须带 `file:line` 和证据；没有证据的“感觉”不写进问题清单。
-- 审核运行表按 `subagent-orchestration` skill：模型、session、ctx、轮换/兜底记录。
+- 审核运行表按 `subagent-orchestration` skill：模型、session / conversationId、ctx、轮换/兜底记录。
 
 ## 6. 修复交接
 

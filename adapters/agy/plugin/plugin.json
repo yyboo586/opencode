@@ -1,0 +1,6 @@
+{
+  "name": "opencode-compat",
+  "displayName": "OpenCode Compat",
+  "version": "1.0.0",
+  "description": "Shared rules, safety redline and memory-guard hooks, read-only reviewers, and agy-adapted session/subagent skills bridged from ~/.config/opencode."
+}

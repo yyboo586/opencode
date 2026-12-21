@@ -1,6 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "lsp": true,
+  "instructions": ["~/.config/opencode/workspaces/AGENTS.md"],
   "permissions": [
     { "action": "read", "resource": "*.pem", "effect": "deny" },
     { "action": "read", "resource": "*.key", "effect": "deny" },

@@ -1,7 +1,7 @@
 # rules-audit 评审报告与基线
 
 > 归属：`rules-audit` skill。会话原始读取由 `session` skill 提供；本目录放阶段化评审报告、会话效率审计方法、报告与索引。
-> 工具：`scripts/skill_scan.py`（skill 使用机械全量扫描）、`scripts/session_audit.py`（会话效率指标，只读 SQLite，读取层复用 `~/.config/opencode/lib/opencode_db.py`）、`scripts/memory_scan.py`（记忆库确定性体检，只读）。
+> 工具：`scripts/link_scan.py --budget`（死链与阶段 1/2 体积/frontmatter 红线）、`scripts/memory_scan.py`（记忆库确定性体检，只读）、`scripts/skill_scan.py`（双源 skill 使用机械全量扫描）、`scripts/session_audit.py`（双源会话效率与 `ctx`/`Δctx`/7 桶/compact 审计，只读；OpenCode 复用 `~/.config/opencode/lib/opencode_db.py`，`agy` 复用内部 `_agy_reader.py`）。
 > 报告：一次评审一份文档（`YYYY-MM-DD-<type>.md`）；旧报告不再修改（仅允许在 CHANGELOG 注明口径更正），索引见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 报告类型与生命周期
@@ -61,10 +61,13 @@
 
 ### 数据源与范围
 
-- 数据源：`~/.local/share/opencode/opencode.db`，只读。
+- **双源只读**：
+  - OpenCode：`~/.local/share/opencode/opencode.db`（只读 SQLite）；
+  - Antigravity CLI（`agy`）：`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`（可用 `AGY_BRAIN_DIR` 覆盖，只读 JSONL）。
 - 默认窗口：近 14 天（`--since` 默认 14 天前，`--until` 默认今天含全天）；可用 `--since` / `--until` 指定（含端点，本机时区）。
-- 会话过滤：按 `time_updated` 取窗口内会话（`opencode_db.iter_sessions`，兼容 `session_v2` 与旧 `session` 表）；**默认包含主会话与子 Agent 会话，报告分层展示**；`--exclude` 排除当前实施/审计会话，避免污染。
-- 复测对比主看同口径比率/结构；窗口天数、任务类型不同时不要直接比总数，也不要拿主会话基线和全量复测直接对比。
+- 数据源选择：`--source {both,opencode,agy}`（默认 `both`）；`both` 下某一数据源不存在时温和跳过并注明，单源显式指定但缺失时退出码 2。
+- 会话过滤：OpenCode 按 `time_updated`、 `agy` 按事件 ISO8601 `created_at`（或文件 mtime 兜底）筛选；**默认包含主会话与子 Agent 会话，报告分层展示**；`--exclude` 同时兼容 OpenCode `ses_...` 与 `agy` 会话 UUID。
+- 复测对比主看同口径比率/结构；窗口天数、数据源、任务类型不同时不要直接比总数，也不要拿主会话基线和全量复测直接对比。
 
 ### 指标口径
 
@@ -102,6 +105,20 @@
 
 按会话标题/目录关键词粗分为：规则/skill/会话、文档/台账、发版/部署/升级、排障/验证、代码/审核、其他。只用于分组看差异，不替代人工判断；标题词可能误分类。
 
+#### 上下文水位（`ctx`）与单步暴涨（`Δctx`）口径
+
+`session_audit.py --mode full|ctx` 在同一遍扫描内输出双源上下文水位与增量归因（`--mode efficiency` 仅输出步数与摩擦章节）：
+
+| 指标 | 口径 |
+|---|---|
+| `ctx` 公式 | `agy`：`PLANNER_RESPONSE` 步 `input_tokens + cache_read_tokens`；OpenCode：有效 assistant 消息 `input + cache.read + cache.write`（兼容 `message.raw.tokens` / `usage` / `step-finish`） |
+| 缓存命中率 | `agy`：`cache_read / (input + cache_read)`；OpenCode：`cache.read / (input + cache.read + cache.write)`（按 `source × population` 加权） |
+| 水位分布 | 按 `source × population`（`main` / `subagent` / `all`）输出 `ctx_first`、`ctx_peak`（中位/p90/最大）、`≥200k` 与 `≥300k` 会话数及占比、轮均/步均净增 |
+| `compact` 次数 | OpenCode `compaction` part / `summary=true` 标记，或单步 `ctx` 骤降 `>40%` 且 `≥50k`；`agy` compaction 事件或同等骤降判定 |
+| 同会话重复读 | 同会话内再次读取已读文件路径的次数 / 总读取次数 |
+| `Δctx` 暴涨 | 统计正 `Δctx ≥5,000` 与 `≥10,000` 步数及吃掉的净增占比，并输出 Top-N 暴涨步（脱敏摘要） |
+| 7 桶归因 | 按步内工具载荷字节占比分摊正 `Δctx`（无工具或非工具剩余归 `model_user_overhead`）；7 桶为 `rules_memory` / `skills_refs` / `code_docs` / `shell_ok` / `shell_err_sandbox` / `session_or_search` / `model_user_overhead`；**路径判定 `/skills/` 严格优先于 `/memory/`**（避免旧 `skills/memory/*` 误入 `rules_memory`） |
+
 #### 质量/结果（人工复核）
 
 脚本不判断任务是否完成/正确。优化规则前需按 `rules-audit` 阶段 3.4 读 `summary` → `turn` / `step`，核对：任务是否完成并验证、有没有用户返工、结果是否被接受。**先看质量/结果，再看摩擦和成本，最后才用步数排序。**
@@ -109,15 +126,18 @@
 ### 命令
 
 ```bash
-A=~/.config/opencode/skills/rules-audit/scripts/session_audit.py
-python3 "$A" --since 2026-12-06 --until 2026-12-16 --top 12 --json
-# Markdown（不带 --json）
-python3 "$A" --since 2026-11-20 --until 2026-12-05 --top 12
-# 排除当前会话，可重复
-python3 "$A" --since 2026-12-06 --until 2026-12-19 --exclude ses_xxx --top 12
+# 阶段 1/2：死链 + 规则/skill 体积与 frontmatter 预算红线
+python3 ~/.config/opencode/skills/rules-audit/scripts/link_scan.py --budget
 
-S=~/.config/opencode/skills/rules-audit/scripts/skill_scan.py
-python3 "$S" --since 2026-12-06 --until 2026-12-16 --exclude "$OPENCODE_SESSION_ID" --json
+# 阶段 3：双源 skill 使用机械全量扫描
+python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
+  --source both --since 2026-12-06 --until 2026-12-19 --exclude <SESSION_OR_UUID> --json
+
+# 阶段 3：双源会话效率 + ctx/Δctx/7 桶/compact 审计
+A=~/.config/opencode/skills/rules-audit/scripts/session_audit.py
+python3 "$A" --source both --mode full --since 2026-12-06 --until 2026-12-19 --exclude <SESSION_OR_UUID> --top 12 --json
+# 仅看 ctx 水位与 7 桶
+python3 "$A" --source both --mode ctx --since 2026-12-06 --until 2026-12-19 --top 12
 ```
 
 - `--json` 用于复测对比与归档；`--top` 控制在 Top 表和摩擦候选中显示的条数。

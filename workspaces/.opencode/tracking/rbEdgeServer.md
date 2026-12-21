@@ -3,7 +3,7 @@ title: rbEdgeServer 事实与待办
 type: note
 topic: rbedge-todo
 date: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-17
 repo: rbEdgeServer
 summary: rbEdgeServer 事实（rblog 缺陷 / 慢链取证摘要）与待办台账
 template: fact-todo-v1
@@ -39,6 +39,7 @@ template: fact-todo-v1
 | T3 | 边缘控制回执异常：同设备 ACK 覆盖 | 进行中 | 2026-12-07 | 网关同设备单 pending 覆盖导致 A 无回执/B 双回执；边缘单飞规避，根治需网关修；详见 [需求文档](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) |
 | T4 | 网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0） | 探索中（暂不处理） | 2026-12-07 | 边缘发布 QoS1，EMQX trace 确认投递也是 QoS1；网关日志 qos:0 是字段语义问题；不改 |
 | T5 | P0-A：vd 写路径移出设备锁（单 writer + rename） | 进行中 | 2026-11-30 | 锁内 marshal+置槽，锁外单 writer 写 vd/tmp 再 rename；方案 v2.1 定稿，12-05 完成 init 拆分与测试基建，实现待手写 |
+| T6 | 控制 API 瞬态失败幂等回放（阶段一暂缓） | 待办 | 2026-12-17 | 阶段一移除 `finishTransient`；设备忙/队列满被缓存 10 分钟，同 requestId 重试回放失败；后续恢复瞬态失败可重试 |
 
 
 ### T1 command.ack traceId 未挂到父 span
@@ -88,7 +89,7 @@ template: fact-todo-v1
 
 - 摘要：网关同一子设备只保留一个 pending，同设备并发会 ACK 覆盖（A 无回执、B 双回执）；边缘采用同设备单飞规避，网关固件修仍是根治方向。12/03 规则链测试自触发不纳入。
 - 需求详情（目标/验收、方案决策、证据链、实施现状与边界）见需求文档：[边缘控制回执异常：同设备 ACK 覆盖](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md)。
-- 2026-12-16 更新：工作区已完成设备状态机合并重构（未提交、未部署）；网关 `requestId` 不去重已实测，非幂等命令重试风险仍在，详见需求文档与网关设备文档。
+- 2026-12-16 更新：工作区已完成设备状态机合并重构（未提交、未部署）；网关 `requestId` 不去重已实测，非幂等命令重试风险仍在，详见 [需求文档](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) 与 [网关设备文档](网关设备-CE18ADB08289.md)。
 
 ### T4 网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0）
 
@@ -305,6 +306,13 @@ eMMC 单物理盘；11-15 现场证据（vd `openat`、Nacos 3.9KB `openat`、`S
 - 取证与 P0 定义：`tracking/rulego-send-ruleserver-慢链取证.md`（11-15 04:44 `openat` 持锁栈、11-10 `write_ms 736–2078`、D14/D15；其内容截至 11-23，11-24 后证据在上述会话）。
 - 代码（v1.10.0 `d9ed6ec`）：`visualdevice/visualdevice.go`（`UpdateVisualDeviceData:81-145`、`SendDeviceStateChangeSSEEvent:148-193`、`UpdateVisualDeviceOnlineState:365-402`、`GetVisualDevicesDto:406-432`、`VisualdeviceHeart:496-520`、`newVisualDevice:522-605`、`updateDevcieVdtoFromRemote:687-771`、`loadVDFromFile:823-872`、`writeVisualdevice:874-910`）、`visualdevice/alert.go:10-25`、`worker/worker.go:30-51`、`worker/dispatcher.go:8-16`、`worker/updateVisualDevice.go`、`storage/storage.go:297-334`、`visualdevice/TODO-lock-optimization.md`（P0 / P2-6 / P2-7 编号来源）。
 - 现场：192.168.0.77 容器 rbedge v1.10.0；vd 目录容器内 `/usr/local/edgeserver/vd`（64 文件/199K，overlayfs → /userdata ext4 41%）；`/` 85% 为另一挂载点，与本任务无关。
+
+### T6 控制 API 瞬态失败幂等回放（阶段一暂缓）
+
+- 背景：阶段一移除 `finishTransient` 优化；API 幂等表现在把 `40902 设备忙` / `42900 队列满` 也按普通结果缓存 10 分钟（`commandIdempotencyTTL`）。
+- 影响：同 `requestId`、同内容重试会直接回放缓存的失败结果，不会重新执行；需换新 `requestId` 或等 10 分钟淘汰后才能重试。
+- 待做：后续恢复瞬态失败语义——当前等待者可拿到失败结果，但下一次同 `requestId` 请求允许重新执行（原 `transient` 标记 + `begin` 淘汰方案或等价实现），并补回归测试（原 `TestIdempotencyStore_TransientNotReplayed` 已移除）。
+- 关联：需求文档 [边缘控制回执异常：同设备 ACK 覆盖](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) D6；阶段一暂不做。
 
 
 ## 相关 tracking 文档

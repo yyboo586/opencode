@@ -55,12 +55,12 @@
 
 | lint 规则码 | 对应条款 |
 |---|---|
-| `dead_link` / `absolute_link` / `link_escape` / `duplicate_link` | §2 索引、§4 工具 |
-| `entry_no_link` / `sub_bullet` / `entry_too_long` / `entry_long` / `orphan_doc` | §2 索引 |
-| `duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch` | §2 frontmatter |
-| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | §2 状态机与状态流转、frontmatter |
-| `topic_duplicate_active` | §2 topic |
-| `note_status_forbidden` / `timeline_missing_entry` / `timeline_order` | §2 模板 |
+| `dead_link` / `absolute_link` / `link_escape` / `duplicate_link` | `SKILL.md` §2「索引、关联资产、topic」、§4 |
+| `entry_no_link` / `sub_bullet` / `entry_too_long` / `entry_long` / `orphan_doc` | `SKILL.md` §2「索引、关联资产、topic」 |
+| `duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch` | `SKILL.md` §2「frontmatter 与模板」 |
+| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | `SKILL.md` §2「状态机与状态流转」「frontmatter 与模板」 |
+| `topic_duplicate_active` | `SKILL.md` §2「索引、关联资产、topic」 |
+| `note_status_forbidden` / `timeline_missing_entry` / `timeline_order` | `SKILL.md` §2「frontmatter 与模板」 |
 | `bad_status_enum` / `bad_type` / `memory_too_large` / `memory_too_many_lines` | 执行层补充校验（状态/类型枚举与文档大小） |
 
 完整规则码见工作区文档 README「记忆层」→「工具与例外」；条款以本 skill §2 为准。

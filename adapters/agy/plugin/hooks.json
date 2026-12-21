@@ -1,0 +1,37 @@
+{
+  "safety-redline": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/safety_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "memory-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/memory_guard.py pre",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/memory_guard.py post",
+        "timeout": 20
+      }
+    ]
+  }
+}

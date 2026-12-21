@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""skill_scan: mechanical skill-usage scan across all sessions in a window.
+"""skill_scan: mechanical skill-usage scan across OpenCode and agy sessions.
 
-Reads local opencode SQLite DB (read-only), builds skill -> session index from
-`skill` tool calls, and computes deterministic per-session friction / error /
-shell signals. Method and deep-review policy live in
-`references/skill-audit.md`.
+Reads local opencode SQLite DB and/or Antigravity CLI (agy) transcript.jsonl
+logs (strictly read-only), builds skill -> session index, and computes
+deterministic per-session friction / error / shell signals. Method and
+deep-review policy live in `references/skill-audit.md`.
 
 Usage:
-    python3 skill_scan.py [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+    python3 skill_scan.py [--source {both,opencode,agy}]
+                          [--since YYYY-MM-DD] [--until YYYY-MM-DD]
                           [--exclude SESSION ...] [--low-max 10] [--mid-max 30]
                           [--json]
 
@@ -26,10 +27,14 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+import _agy_reader as agy  # noqa: E402
 import session_audit as sa  # noqa: E402
 
 EXCLUDED_SKILLS = {"archify", "grill-me", "web-tools-guide"}
 HEREDOC_RE = re.compile(r"<<-?\s*[\w'\"]")
+AGY_READ_TOOLS = {"read_file", "view_file"}
+AGY_EDIT_TOOLS = {"edit_file", "write_file", "replace_file_content", "multi_replace_file_content", "write_to_file"}
+AGY_SHELL_TOOLS = {"run_command", "bash", "execute_command"}
 
 
 def skill_name(call):
@@ -180,6 +185,7 @@ def analyze_session(db, sess):
 
     info = {
         "session_id": sess.id,
+        "source": "opencode",
         "title": sess.title or "(untitled)",
         "directory": sess.directory or "",
         "parent_id": sess.parent_id,
@@ -206,8 +212,157 @@ def analyze_session(db, sess):
     return info, skill_invocations
 
 
+def analyze_agy_session(sess):
+    events = sess["events"]
+    turns = sess["turns"]
+    tool_calls = 0
+    tool_errors = 0
+    shell_total = 0
+    shell_cd = 0
+    shell_timeout = 0
+    shell_heredoc = 0
+    skill_invocations = Counter()
+    skill_errors = 0
+
+    def _pair_calls(planner_idx):
+        pev = events[planner_idx]
+        tcs = [tc for tc in (pev.get("tool_calls") or []) if isinstance(tc, dict)]
+        results = []
+        j = planner_idx + 1
+        while j < len(events) and events[j].get("type") != "PLANNER_RESPONSE":
+            if events[j].get("type") not in ("USER_INPUT", "SYSTEM_MESSAGE"):
+                results.append(events[j])
+            j += 1
+        return [(tc, results[i] if i < len(results) else None) for i, tc in enumerate(tcs)]
+
+    correction_turns = 0
+    high_friction_turns = 0
+    repeat_edit_turns = 0
+    repeat_read_turns = 0
+    repeat_cmd_turns = 0
+    error_turns = 0
+    friction_details = []
+
+    for t in turns:
+        edit_counts = Counter()
+        read_counts = Counter()
+        cmd_counts = Counter()
+        turn_errors = 0
+        steps = len(t["planner_indices"])
+        for p_idx in t["planner_indices"]:
+            for tc, res_ev in _pair_calls(p_idx):
+                tool_calls += 1
+                name = str(tc.get("name") or "").lower()
+                args = agy.unwrap_args(tc.get("args") or {})
+                is_err = False
+                if name in AGY_SHELL_TOOLS:
+                    is_err, _, _ = agy.is_shell_error(res_ev)
+                    shell_total += 1
+                    cmd = str(args.get("CommandLine") or args.get("command") or "").strip()
+                    if cmd.startswith("cd "):
+                        shell_cd += 1
+                    if re.search(r"(?:^|&&\s*)timeout\s", cmd):
+                        shell_timeout += 1
+                    if HEREDOC_RE.search(cmd):
+                        shell_heredoc += 1
+                    flat = " ".join(cmd.split())
+                    if flat:
+                        cmd_counts[flat] += 1
+                else:
+                    if res_ev and res_ev.get("error"):
+                        is_err = True
+                    fp = str(args.get("Path") or args.get("path") or args.get("AbsolutePath") or args.get("TargetFile") or "")
+                    if name in AGY_READ_TOOLS and fp:
+                        norm_fp = agy.norm_path(fp)
+                        read_counts[norm_fp] += 1
+                        sname = agy.extract_skill_name(norm_fp)
+                        if sname:
+                            skill_invocations[sname] += 1
+                            if is_err:
+                                skill_errors += 1
+                    elif name in AGY_EDIT_TOOLS and fp:
+                        edit_counts[agy.norm_path(fp)] += 1
+                if is_err:
+                    tool_errors += 1
+                    turn_errors += 1
+
+        max_edit = max(edit_counts.values(), default=0)
+        max_read = max(read_counts.values(), default=0)
+        max_cmd = max(cmd_counts.values(), default=0)
+        user_text = t["user_text"] or ""
+        t_signals = []
+        if max_edit >= 5:
+            t_signals.append("重复编辑")
+            repeat_edit_turns += 1
+        if max_read >= 5:
+            t_signals.append("重复读取")
+            repeat_read_turns += 1
+        if max_cmd >= 3:
+            t_signals.append("重复命令")
+            repeat_cmd_turns += 1
+        if turn_errors >= 2:
+            t_signals.append("工具错误")
+            error_turns += 1
+        if t["index"] > 0 and sa.CORRECTION_RE.search(user_text):
+            t_signals.append("疑似纠正")
+            correction_turns += 1
+        if len(t_signals) >= 2:
+            high_friction_turns += 1
+            friction_details.append(
+                {
+                    "turn": t["index"],
+                    "steps": steps,
+                    "signals": t_signals,
+                    "user": agy.cut(user_text, 120),
+                }
+            )
+
+    signals = []
+    deep_reasons = []
+    if high_friction_turns:
+        signals.append(f"高摩擦轮 {high_friction_turns}")
+        deep_reasons.append(f"高摩擦轮 {high_friction_turns}")
+    if correction_turns:
+        signals.append(f"疑似纠正 {correction_turns}")
+        deep_reasons.append(f"疑似纠正 {correction_turns}")
+    if tool_errors >= 2:
+        signals.append(f"工具错误 {tool_errors}")
+    if shell_heredoc:
+        signals.append(f"heredoc {shell_heredoc}")
+    if skill_errors:
+        signals.append(f"skill 调用失败 {skill_errors}")
+        deep_reasons.append(f"skill 调用失败 {skill_errors}")
+
+    info = {
+        "session_id": sess["id"],
+        "source": "agy",
+        "title": sess["title"],
+        "directory": sess["directory"],
+        "parent_id": sess["parent_id"],
+        "population": sess["population"],
+        "updated": sa.fmt_time(sess["updated_ms"]),
+        "tool_calls": tool_calls,
+        "tool_errors": tool_errors,
+        "skill_calls": sum(skill_invocations.values()),
+        "shell_total": shell_total,
+        "shell_cd": shell_cd,
+        "shell_timeout": shell_timeout,
+        "shell_heredoc": shell_heredoc,
+        "high_friction_turns": high_friction_turns,
+        "user_correction_turns": correction_turns,
+        "repeat_edit_turns": repeat_edit_turns,
+        "repeat_read_turns": repeat_read_turns,
+        "repeat_cmd_turns": repeat_cmd_turns,
+        "error_turns": error_turns,
+        "skill_errors": skill_errors,
+        "friction_details": friction_details,
+        "signals": signals,
+        "deep_reasons": deep_reasons,
+    }
+    return info, skill_invocations
+
+
 def build(args):
-    db = sa.open_db()
     now = datetime.now()
     since = sa.parse_day(args.since) if args.since else int((now - timedelta(days=14)).timestamp() * 1000)
     if args.until:
@@ -220,23 +375,56 @@ def build(args):
     if args.mid_max < args.low_max:
         sa.die("--mid-max 不能小于 --low-max", 2)
 
-    sessions = list(db.iter_sessions(since=since, until=until))
     exclude = set(args.exclude or [])
-    if exclude:
-        sessions = [s for s in sessions if s.id not in exclude]
-    sessions.sort(key=lambda s: s.time_updated, reverse=True)
+    source = args.source
+    want_oc = source in ("both", "opencode")
+    want_agy = source in ("both", "agy")
+    source_notes = []
+    source_counts = {"opencode": 0, "agy": 0}
 
     session_info = {}
     skill_sessions = defaultdict(dict)
     excluded_seen = set()
-    for sess in sessions:
-        info, calls = analyze_session(db, sess)
-        session_info[sess.id] = info
-        for name, count in calls.items():
-            if name.strip().lower() in EXCLUDED_SKILLS:
-                excluded_seen.add(name)
-                continue
-            skill_sessions[name][sess.id] = count
+
+    if want_oc:
+        if os.path.exists(sa.DB_PATH):
+            db = sa.open_db()
+            oc_sessions = list(db.iter_sessions(since=since, until=until))
+            if exclude:
+                oc_sessions = [s for s in oc_sessions if s.id not in exclude]
+            oc_sessions.sort(key=lambda s: s.time_updated, reverse=True)
+            source_counts["opencode"] = len(oc_sessions)
+            for sess in oc_sessions:
+                info, calls = analyze_session(db, sess)
+                session_info[sess.id] = info
+                for name, count in calls.items():
+                    if name.strip().lower() in EXCLUDED_SKILLS:
+                        excluded_seen.add(name)
+                        continue
+                    skill_sessions[name][sess.id] = skill_sessions[name].get(sess.id, 0) + count
+        elif source == "opencode":
+            sa.die(f"找不到 opencode.db：{sa.DB_PATH}", 2)
+        else:
+            source_notes.append(f"跳过 opencode（不存在）：{sa.DB_PATH}")
+
+    if want_agy:
+        if agy.BRAIN_DIR.is_dir():
+            agy_sessions = agy.iter_agy_sessions(since, until, exclude=exclude)
+            source_counts["agy"] = len(agy_sessions)
+            for sess in agy_sessions:
+                info, calls = analyze_agy_session(sess)
+                session_info[sess["id"]] = info
+                for name, count in calls.items():
+                    if name.strip().lower() in EXCLUDED_SKILLS:
+                        excluded_seen.add(name)
+                        continue
+                    skill_sessions[name][sess["id"]] = skill_sessions[name].get(sess["id"], 0) + count
+        elif source == "agy":
+            sa.die(f"找不到 agy 会话目录：{agy.BRAIN_DIR}", 2)
+        else:
+            source_notes.append(f"跳过 agy（不存在）：{agy.BRAIN_DIR}")
+
+    total_sessions = source_counts["opencode"] + source_counts["agy"]
 
     skills_out = {}
     for name in sorted(
@@ -300,14 +488,18 @@ def build(args):
             "since_ms": since,
             "until_ms": until,
         },
+        "source": source,
+        "sources": source_counts,
+        "source_notes": source_notes,
         "excluded_sessions": sorted(exclude),
         "excluded_skills": sorted(EXCLUDED_SKILLS),
         "thresholds": {"low_max": args.low_max, "mid_max": args.mid_max},
         "totals": {
-            "sessions": len(sessions),
+            "sessions": total_sessions,
             "sessions_with_skill_calls": sum(
                 1 for i in session_info.values() if i["skill_calls"] > 0
             ),
+            "sources": source_counts,
         },
         "skills": skills_out,
     }
@@ -316,8 +508,9 @@ def build(args):
 def main():
     ap = argparse.ArgumentParser(
         prog="skill_scan.py",
-        description="skill 使用机械扫描：skill→会话索引、摩擦/错误/heredoc 信号与深读清单",
+        description="skill 使用机械扫描（OpenCode + agy）：skill→会话索引、摩擦/错误/heredoc 信号与深读清单",
     )
+    ap.add_argument("--source", choices=("both", "opencode", "agy"), default="both", help="数据源（默认 both）")
     ap.add_argument("--since", help="YYYY-MM-DD，默认 14 天前")
     ap.add_argument("--until", help="YYYY-MM-DD，默认今天")
     ap.add_argument("--exclude", action="append", metavar="SESSION", help="排除会话，可重复")
@@ -349,11 +542,13 @@ def print_markdown(data):
     print("## 总览")
     print("| 指标 | 值 |")
     print("|---|---:|")
-    print(f"| 会话 | {totals['sessions']} |")
+    print(f"| 会话 | {totals['sessions']}（opencode {data['sources']['opencode']} / agy {data['sources']['agy']}） |")
     print(f"| 有 skill 调用的会话 | {totals['sessions_with_skill_calls']} |")
     print(f"| skill 数（未排除） | {len(data['skills'])} |")
     print(f"| 排除 skill | {', '.join(data['excluded_skills']) or '（无）'} |")
     print(f"| 排除会话 | {', '.join(data['excluded_sessions']) or '（无）'} |")
+    for note in data.get("source_notes") or []:
+        print(f"\n> {note}")
     print()
     print("## 各 skill")
     print("| Skill | 加载会话 | 调用 | 主/子 | 档位 | 深读策略 | 需深读 | 信号会话 |")
@@ -367,8 +562,8 @@ def print_markdown(data):
         )
     print()
     print("## 需深读会话")
-    print("| # | Skill | 会话 | 会话 id | 类型 | 原因/信号 |")
-    print("|---:|---|---|---|---|---|")
+    print("| # | 源 | Skill | 会话 | 会话 id | 类型 | 原因/信号 |")
+    print("|---:|---|---|---|---|---|---|")
     i = 0
     for name, s in data["skills"].items():
         by_id = {e["session_id"]: e for e in s["sessions"]}
@@ -378,7 +573,7 @@ def print_markdown(data):
             reason = "、".join(e["deep_reasons"]) if e["deep_reasons"] else "低频全读"
             pop = {"main": "主会话", "subagent_doc_write": "doc-write子Agent", "subagent_other": "子Agent"}[e["population"]]
             print(
-                f"| {i} | {name} | {sa.cell(e['title'], 30)} | `{sid}` | {pop} | {sa.cell(reason, 50)} |"
+                f"| {i} | {e.get('source', 'opencode')} | {name} | {sa.cell(e['title'], 30)} | `{sid}` | {pop} | {sa.cell(reason, 50)} |"
             )
     if not i:
         print("（无）")

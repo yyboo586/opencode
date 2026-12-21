@@ -17,13 +17,14 @@
 - [日志与链路治理](tracking/日志与链路治理.md) — 受阻（2026-11-04）
 - [rb_trace 链路分析](tracking/rb_trace链路分析.md) — 2026-12-16
 - [edge / rule 日志输出去向（现状）](tracking/log-output-edge-rule.md) — 2026-12-16
+- [网关设备 CE18ADB08289（Wi-Fi Mesh + Modbus RTU）](tracking/网关设备-CE18ADB08289.md) — 现行（2026-12-17）
 
 ### rblogserver
 - [rblogserver 事实与待办](tracking/rblogserver.md) — 现行（2026-12-16）
 
 ### rbEdgeServer
-- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-16）
-- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-16）
+- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-17）
+- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-19）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
 - [rblog 模块设计缺陷分析](tracking/rblog模块设计缺陷分析.md) — 2026-12-16
 

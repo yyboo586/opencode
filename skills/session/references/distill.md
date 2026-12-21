@@ -1,7 +1,7 @@
 # 会话沉淀（distill 模式）
 
 > 把一次会话拆成 topic，先给候选，再由用户选择写什么；默认不写。
-> 规则源：`memory` skill（`~/.config/opencode/skills/memory/SKILL.md`，分层、模板、写入授权）；目录/记忆根事实见工作区文档 `README.md` 的「记忆层」。
+> 规则源：`tracking-memory` skill（`~/.config/opencode/skills/tracking-memory/SKILL.md`，分层、模板、写入授权）；目录/记忆根事实见工作区文档 `README.md` 的「记忆层」。
 > 本模式只负责“提取 → 提案 → 写入”流程；读原始会话用本 skill 的 read 模式（`references/read.md`），代码审核用 `code-review`。
 
 ## 1. 边界
@@ -27,7 +27,7 @@
 
 开始前按需读：
 
-1. 加载 `memory` skill（§2 文档规范、§3 写入授权）；
+1. 加载 `tracking-memory` skill（§2 文档规范、§3 写入授权）；
 2. 工作区 `MEMORY.md`（按工作区文档 README 指定的索引分组 / 入口读取）；
 3. 任务涉及仓库时：服务仓读工作区对应仓库分组；例外根读本仓 `MEMORY.md`；
 4. 跨仓主题再读工作区 `MEMORY.md`；

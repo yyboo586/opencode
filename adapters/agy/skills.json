@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "path": "~/.config/opencode/skills",
+      "exclude": [
+        "session",
+        "subagent-orchestration",
+        "grill-me"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 ---
 name: opengauss-ops
-description: openGauss 日常操作知识（容器部署/建库/授权/账号易主/gsql/元数据查询/排障/踩坑/兼容模式/分区表维护）。触发：部署 openGauss / 起 openGauss 容器 / docker run openGauss / 目录挂载 / 数据目录挂载 / openGauss 建库 / 授权 / 账号易主 / 库属主迁移 / REASSIGN OWNED / permission denied for schema / gsql / 查元数据 / 排障 / 踩坑 / 兼容模式 / ADD PARTITION / DROP PARTITION / 分区表维护
+description: openGauss 运维：容器部署、建库授权、账号易主（REASSIGN OWNED/permission denied）、gsql/元数据、兼容模式、分区表维护。触发：部署 openGauss、建库、授权、gsql、排障。
 ---
 
 # opengauss-ops：openGauss 日常操作知识

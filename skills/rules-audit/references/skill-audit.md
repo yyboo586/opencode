@@ -12,7 +12,7 @@
 
 | 类型 | 例子 | 阶段 2 静态 | 阶段 3 会话证据 |
 |---|---|---|---|
-| 流程/清单型 | `code-review`、`rules-audit`、`session`、`memory`、`git-commit`、`run-local`、`subagent-orchestration` | 全量 | 加载过该 skill 的会话：低频全读；中高频机械全覆盖 + 必深读异常全读；核对流程、闸门、判据是否执行 |
+| 流程/清单型 | `code-review`、`rules-audit`、`session`、`tracking-memory`、`git-commit`、`run-local`、`subagent-orchestration` | 全量 | 加载过该 skill 的会话：低频全读；中高频机械全覆盖 + 必深读异常全读；核对流程、闸门、判据是否执行 |
 | 原则/约束型 | `engineering-practices`、`tdd` | 全量 | 不做逐场语义精读；查可量化硬规则信号（如 timeout / heredoc / 分段停点 / 测试先行 / 重复修改）+ 必深读异常全读；必要时补少量正常样本并标注抽样 |
 | 知识/操作手册型 | `field-ops`、`opengauss-ops`、`tdsql-ops` | 全量 | 加载过且出现工具错误/用户纠正/返工的会话全读；核对事实、命令与操作流程 |
 | 非自写/工具型 | `archify`、`grill-me`、`web-tools-guide` | 不审 | 不审 |
@@ -27,7 +27,8 @@
 - **引用与脚本一致**：references/ 路径存在（用 `scripts/link_scan.py`）；文档里的命令、参数、退出码与脚本实现一致；脚本有用法与错误处理。
 - **不引外部仓库**：skill 与 references/scripts 不引用外部仓库的文档、脚本、代码；所需事实写入 skill 自身，或指向本仓 `go.mod` / 配置文件约定（机制/审计类 skill 可写通用路径规范或本 skill/全局仓路径，不固定业务仓文件路径）。
 - **边界与重叠**：与其它 skill 的触发词/职责边界清晰；重叠判断读规则段落，不只看标题/触发词，同一规则换说法也算重叠。
-- **体积**：`SKILL.md` 保持精简，长清单/示例下沉 references；新增 skill 索引成本约 60 token/个。
+- **体积与预算红线**：统一跑 `scripts/link_scan.py --budget` 实测（覆盖全局 `skills/`、`adapters/agy/plugin/skills/`、`~/.agents/skills/` 与非生成项目 `<repo>/.opencode/skills/`）：非排除 skill frontmatter `description > 80 tok` 为硬违规（退出码 1）；单篇 `SKILL.md > 4,000 tok` 或复合技能链 `> 8,000 tok` 记软告警，长清单/示例下沉 `references/`；`~/.agents/skills/` 存在托管外 skill 时告警登记。
+- **P4 分级防失真护栏**：生产运维类 Skill（如 `field-ops`、`opengauss-ops`、`tdsql-ops`、`run-local`）瘦身或迁移时，必须做「实体/红线自动差集核对（数值阈值 / 路径 / 命令 / 状态码 / 例外 / 禁止项）+ 逐条复核」；优先物理拆分下沉与去重去水，禁语义抽象吞约束。普通 Skill 做常规语义复核。
 - **项目副本**：`<repo>/.opencode/skills/<skill>/SKILL.md`（含 `z_rb/*`）与全局比对，先 `diff --strip-trailing-cr` 排除 CRLF 噪音，再按内容判断：
   - SAME / DIFF（漂移 or 本仓特化，特化须在文件头写明差异）/ 无全局源；
   - 无全局源的跨项目副本（如 `anti-fake-test`）考虑提升为全局 skill 或说明各仓为何不同；
@@ -42,17 +43,18 @@
 
 ```bash
 python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
-  --since YYYY-MM-DD --until YYYY-MM-DD --exclude "$OPENCODE_SESSION_ID" --json
+  --source both --since YYYY-MM-DD --until YYYY-MM-DD --exclude <SESSION_OR_UUID> --json
 ```
 
-- 一次遍历窗口内所有会话（排除当前审计会话；`--exclude` 可重复），从 `skill` 工具调用入参建立 skill→会话索引。
-- 输出每个 skill：
+- 一次遍历窗口内 OpenCode（`opencode.db`）与 `agy`（`transcript.jsonl`）全部会话（`--source` 支持 `both` / `opencode` / `agy`；`--exclude` 兼容 OpenCode `ses_...` 与 `agy` 会话 UUID，可重复）。
+- 识别口径：OpenCode 从 `skill` 工具调用入参识别；`agy` 从 `read_file` / `view_file` 读取 `.../skills/<name>/SKILL.md` 路径识别（对应工具响应报错计入 `skill_errors`）。
+- 输出按数据源计数（`sources: {opencode, agy}`）及每个 skill：
   - 加载会话数、调用次数、主会话 / 子 Agent 分布；
   - 信号（全量记录）：高摩擦轮（同轮 ≥2 项摩擦信号）、疑似用户纠正、工具错误 ≥2、shell heredoc、skill 调用失败；
   - **必深读异常**：高摩擦轮、疑似用户纠正、skill 调用失败；`field-ops` 额外将 shell heredoc 视为必深读；工具错误 ≥2 / 非 field-ops 的 heredoc 作为辅助信号记录，可人工追加深读；
   - 体量档位（低频/中频/高频）、深读策略、需深读会话清单（`required_deep_sessions`）。
 - 确定性信号 100% 覆盖；语义质量仍需深读，不得写成“已全量深读”。
-- 索引只覆盖显式 `skill` 工具加载；直接 Read 或提示词注入不在内，“该加载没加载”属于触发遗漏线索，报告单独标未覆盖风险 / 人工核查。
+- 索引覆盖 OpenCode 显式 `skill` 工具加载与 `agy` `read_file`/`view_file` 读取 `SKILL.md`；系统提示词直接注入或仅读 `references/` 不在内，“该加载没加载”属于触发遗漏线索，报告单独标未覆盖风险 / 人工核查。
 - 排除名单中的 skill（`archify`、`grill-me`、`web-tools-guide`）在结果中忽略。
 
 ### 体量分档与深读规则
