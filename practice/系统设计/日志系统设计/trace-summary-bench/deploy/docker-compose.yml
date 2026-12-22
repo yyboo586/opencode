@@ -1,0 +1,25 @@
+# trace-summary-bench 专用 openGauss 实例
+# 与 run-local 的 opengauss 容器完全隔离：独立容器名 / 端口 / 数据卷，
+# 实验表只建在 trace_bench 库内，禁止碰业务库。
+services:
+  og-trace-bench:
+    container_name: ${OG_CONTAINER:-og-trace-bench}
+    image: ${OG_IMAGE:-opengauss:7.0.0}
+    environment:
+      GS_PASSWORD: ${GS_PASSWORD}
+    ports:
+      - "${OG_PORT:-15432}:5432"
+    shm_size: 1g
+    privileged: true
+    volumes:
+      - og_trace_bench_data:/var/lib/opengauss/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "LD_LIBRARY_PATH=/usr/local/opengauss/lib /usr/local/opengauss/bin/gsql -h localhost -U gaussdb -d postgres -W $${GS_PASSWORD} -c 'SELECT 1'"]
+      interval: 10s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  og_trace_bench_data:
+    driver: local

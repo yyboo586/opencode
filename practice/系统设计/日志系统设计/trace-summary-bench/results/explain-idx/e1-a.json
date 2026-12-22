@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-11-04T16:05:33.883682548+08:00",
+  "label": "A",
+  "sql": "SELECT trace_id FROM s.rb_trace_summary\nWHERE root_ts_ms BETWEEN $1 AND $2\nORDER BY e2e_ns DESC, start_ns ASC\nLIMIT $3",
+  "results": [
+    {
+      "label": "A",
+      "window": "720h0m0s",
+      "start_ms": 1790704800192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 0.481,
+      "min_ms": 0.478,
+      "max_ms": 0.503,
+      "explain_total_runtime_ms": 1.488,
+      "plan": [
+        "Limit  (cost=0.00..26.91 rows=10 width=53) (actual time=1.414..1.448 rows=10 loops=1)",
+        "  -\u003e  Index Scan using idx_summary_e2e2 on rb_trace_summary  (cost=0.00..8070511.11 rows=2999188 width=53) (actual time=1.413..1.447 rows=10 loops=1)",
+        "        Filter: ((root_ts_ms \u003e= 1790704800192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "        (Buffers: shared hit=3 read=11)",
+        "Total runtime: 1.488 ms"
+      ],
+      "has_sort": false,
+      "indexes_used": [
+        "idx_summary_e2e2"
+      ],
+      "rows_in_window": 3000000,
+      "returned_rows": 10
+    },
+    {
+      "label": "A",
+      "window": "240h0m0s",
+      "start_ms": 1792432800192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 0.572,
+      "min_ms": 0.464,
+      "max_ms": 0.611,
+      "explain_total_runtime_ms": 0.145,
+      "plan": [
+        "Limit  (cost=0.00..81.86 rows=10 width=53) (actual time=0.021..0.101 rows=10 loops=1)",
+        "  -\u003e  Index Scan using idx_summary_e2e2 on rb_trace_summary  (cost=0.00..8070511.11 rows=985939 width=53) (actual time=0.020..0.099 rows=10 loops=1)",
+        "        Filter: ((root_ts_ms \u003e= 1792432800192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "        Rows Removed by Filter: 20",
+        "        (Buffers: shared hit=20 read=13)",
+        "Total runtime: 0.145 ms"
+      ],
+      "has_sort": false,
+      "indexes_used": [
+        "idx_summary_e2e2"
+      ],
+      "rows_in_window": 1000000,
+      "returned_rows": 10
+    },
+    {
+      "label": "A",
+      "window": "24h0m0s",
+      "start_ms": 1793210400192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 0.52,
+      "min_ms": 0.514,
+      "max_ms": 0.558,
+      "explain_total_runtime_ms": 0.182,
+      "plan": [
+        "Limit  (cost=0.00..761.81 rows=10 width=53) (actual time=0.024..0.146 rows=10 loops=1)",
+        "  -\u003e  Index Scan using idx_summary_e2e2 on rb_trace_summary  (cost=0.00..8070511.11 rows=105939 width=53) (actual time=0.023..0.144 rows=10 loops=1)",
+        "        Filter: ((root_ts_ms \u003e= 1793210400192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "        Rows Removed by Filter: 50",
+        "        (Buffers: shared hit=43 read=20)",
+        "Total runtime: 0.182 ms"
+      ],
+      "has_sort": false,
+      "indexes_used": [
+        "idx_summary_e2e2"
+      ],
+      "rows_in_window": 100001,
+      "returned_rows": 10
+    }
+  ]
+}

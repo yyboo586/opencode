@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-11-04T16:06:49.039422914+08:00",
+  "label": "B-bracket",
+  "sql": "SELECT trace_id FROM s.rb_trace_summary\nWHERE root_ts_ms BETWEEN $1 AND $2\nORDER BY e2e_ns DESC, start_ns ASC\nLIMIT $3",
+  "results": [
+    {
+      "label": "B-bracket",
+      "window": "3h0m0s",
+      "start_ms": 1793286000192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 10.363,
+      "min_ms": 10.172,
+      "max_ms": 10.458,
+      "explain_total_runtime_ms": 11.151,
+      "plan": [
+        "Limit  (cost=24144.31..24144.33 rows=10 width=53) (actual time=11.088..11.091 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=24144.31..24184.27 rows=15985 width=53) (actual time=11.086..11.087 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: top-N heapsort  Memory: 27kB",
+        "        (Buffers: shared hit=16742)",
+        "        -\u003e  Index Scan using idx_summary_window on rb_trace_summary  (cost=0.00..23798.88 rows=15985 width=53) (actual time=0.013..9.060 rows=16667 loops=1)",
+        "              Index Cond: ((root_ts_ms \u003e= 1793286000192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              (Buffers: shared hit=16742)",
+        "Total runtime: 11.151 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [
+        "idx_summary_window"
+      ],
+      "rows_in_window": 16667,
+      "returned_rows": 10
+    },
+    {
+      "label": "B-bracket",
+      "window": "30m0s",
+      "start_ms": 1793295000192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 1.9,
+      "min_ms": 1.876,
+      "max_ms": 1.999,
+      "explain_total_runtime_ms": 1.625,
+      "plan": [
+        "Limit  (cost=4701.06..4701.08 rows=10 width=53) (actual time=1.592..1.594 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=4701.06..4707.72 rows=2664 width=53) (actual time=1.590..1.591 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: top-N heapsort  Memory: 27kB",
+        "        (Buffers: shared hit=2794)",
+        "        -\u003e  Index Scan using idx_summary_window on rb_trace_summary  (cost=0.00..4643.49 rows=2664 width=53) (actual time=0.007..1.213 rows=2779 loops=1)",
+        "              Index Cond: ((root_ts_ms \u003e= 1793295000192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              (Buffers: shared hit=2794)",
+        "Total runtime: 1.625 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [
+        "idx_summary_window"
+      ],
+      "rows_in_window": 2779,
+      "returned_rows": 10
+    },
+    {
+      "label": "B-bracket",
+      "window": "5m0s",
+      "start_ms": 1793296500192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 0.75,
+      "min_ms": 0.708,
+      "max_ms": 0.751,
+      "explain_total_runtime_ms": 0.314,
+      "plan": [
+        "Limit  (cost=811.47..811.49 rows=10 width=53) (actual time=0.286..0.288 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=811.47..812.58 rows=444 width=53) (actual time=0.286..0.287 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: top-N heapsort  Memory: 28kB",
+        "        (Buffers: shared hit=466)",
+        "        -\u003e  Index Scan using idx_summary_window on rb_trace_summary  (cost=0.00..801.87 rows=444 width=53) (actual time=0.009..0.218 rows=463 loops=1)",
+        "              Index Cond: ((root_ts_ms \u003e= 1793296500192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              (Buffers: shared hit=466)",
+        "Total runtime: 0.314 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [
+        "idx_summary_window"
+      ],
+      "rows_in_window": 463,
+      "returned_rows": 10
+    }
+  ]
+}

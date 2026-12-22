@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-04T16:06:02.664580148+08:00",
+  "label": "A-narrow",
+  "sql": "SELECT trace_id FROM s.rb_trace_summary\nWHERE root_ts_ms BETWEEN $1 AND $2\nORDER BY e2e_ns DESC, start_ns ASC\nLIMIT $3",
+  "results": [
+    {
+      "label": "A-narrow",
+      "window": "1h0m0s",
+      "start_ms": 1793293200192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 0.757,
+      "min_ms": 0.726,
+      "max_ms": 0.774,
+      "explain_total_runtime_ms": 1.435,
+      "plan": [
+        "Limit  (cost=0.00..15159.85 rows=10 width=53) (actual time=0.092..1.211 rows=10 loops=1)",
+        "  -\u003e  Index Scan using idx_summary_e2e2 on rb_trace_summary  (cost=0.00..8071103.02 rows=5324 width=53) (actual time=0.090..1.207 rows=10 loops=1)",
+        "        Filter: ((root_ts_ms \u003e= 1793293200192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "        Rows Removed by Filter: 920",
+        "        (Buffers: shared hit=934 read=3)",
+        "Total runtime: 1.435 ms"
+      ],
+      "has_sort": false,
+      "indexes_used": [
+        "idx_summary_e2e2"
+      ],
+      "rows_in_window": 5556,
+      "returned_rows": 10
+    },
+    {
+      "label": "A-narrow",
+      "window": "10m0s",
+      "start_ms": 1793296200192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 271.705,
+      "min_ms": 261.148,
+      "max_ms": 281.72,
+      "explain_total_runtime_ms": 265.867,
+      "plan": [
+        "Limit  (cost=82076.80..82076.82 rows=10 width=53) (actual time=265.760..265.761 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=82076.80..82078.03 rows=492 width=53) (actual time=265.759..265.759 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: top-N heapsort  Memory: 27kB",
+        "        (Buffers: shared hit=37066)",
+        "        -\u003e  Seq Scan on rb_trace_summary  (cost=0.00..82066.17 rows=492 width=53) (actual time=249.572..265.571 rows=927 loops=1)",
+        "              Filter: ((root_ts_ms \u003e= 1793296200192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              Rows Removed by Filter: 2999073",
+        "              (Buffers: shared hit=37066)",
+        "Total runtime: 265.867 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [],
+      "rows_in_window": 927,
+      "returned_rows": 10
+    },
+    {
+      "label": "A-narrow",
+      "window": "1m0s",
+      "start_ms": 1793296740192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 268.075,
+      "min_ms": 265.44,
+      "max_ms": 268.376,
+      "explain_total_runtime_ms": 274.485,
+      "plan": [
+        "Limit  (cost=82066.18..82066.18 rows=1 width=53) (actual time=274.373..274.375 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=82066.18..82066.18 rows=1 width=53) (actual time=274.371..274.371 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: top-N heapsort  Memory: 27kB",
+        "        (Buffers: shared hit=37066)",
+        "        -\u003e  Seq Scan on rb_trace_summary  (cost=0.00..82066.17 rows=1 width=53) (actual time=258.177..274.323 rows=93 loops=1)",
+        "              Filter: ((root_ts_ms \u003e= 1793296740192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              Rows Removed by Filter: 2999907",
+        "              (Buffers: shared hit=37066)",
+        "Total runtime: 274.485 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [],
+      "rows_in_window": 93,
+      "returned_rows": 10
+    },
+    {
+      "label": "A-narrow",
+      "window": "10s",
+      "start_ms": 1793296790192,
+      "end_ms": 1793296800192,
+      "limit": 10,
+      "median_ms": 263.129,
+      "min_ms": 261.598,
+      "max_ms": 267.949,
+      "explain_total_runtime_ms": 266.552,
+      "plan": [
+        "Limit  (cost=82066.18..82066.18 rows=1 width=53) (actual time=266.490..266.491 rows=10 loops=1)",
+        "  -\u003e  Sort  (cost=82066.18..82066.18 rows=1 width=53) (actual time=266.487..266.488 rows=10 loops=1)",
+        "        Sort Key: e2e_ns DESC, start_ns",
+        "        Sort Method: quicksort  Memory: 27kB",
+        "        (Buffers: shared hit=37066)",
+        "        -\u003e  Seq Scan on rb_trace_summary  (cost=0.00..82066.17 rows=1 width=53) (actual time=250.810..266.380 rows=17 loops=1)",
+        "              Filter: ((root_ts_ms \u003e= 1793296790192::bigint) AND (root_ts_ms \u003c= 1793296800192::bigint))",
+        "              Rows Removed by Filter: 2999983",
+        "              (Buffers: shared hit=37066)",
+        "Total runtime: 266.552 ms"
+      ],
+      "has_sort": true,
+      "indexes_used": [],
+      "rows_in_window": 17,
+      "returned_rows": 10
+    }
+  ]
+}

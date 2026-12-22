@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "name": "row_counts_d1",
+      "ok": true,
+      "detail": "spans=150 roots=30 summary=30"
+    },
+    {
+      "name": "sample_e2e",
+      "ok": true,
+      "detail": "sampled=1000 mismatches=0"
+    },
+    {
+      "name": "sample_root_ts",
+      "ok": true,
+      "detail": "sampled=1000 mismatches=0"
+    },
+    {
+      "name": "detail_query_10x5",
+      "ok": true,
+      "detail": "spans=50 want=50 p50=8.10ms"
+    }
+  ],
+  "detail_p50_ms": 8.104,
+  "generated_unix": 1793353047,
+  "schema": "r"
+}

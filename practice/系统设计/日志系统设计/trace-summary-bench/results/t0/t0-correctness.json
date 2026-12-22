@@ -1,0 +1,57 @@
+{
+  "checks": [
+    {
+      "name": "row_counts",
+      "ok": true,
+      "detail": "spans=500000 roots=100000 summary=100000 (expect spans=5*roots, summary=roots)"
+    },
+    {
+      "name": "sample_e2e",
+      "ok": true,
+      "detail": "sampled=1000 mismatches=0"
+    },
+    {
+      "name": "sample_root_ts",
+      "ok": true,
+      "detail": "sampled=1000 mismatches=0"
+    },
+    {
+      "name": "late_root_before",
+      "ok": true,
+      "detail": "children first: root_ts_ms IS NULL"
+    },
+    {
+      "name": "late_root_after",
+      "ok": true,
+      "detail": "root_ts=1792022400020 want=1792022400020 e2e=25000000 want=25000000"
+    },
+    {
+      "name": "late_async_after",
+      "ok": true,
+      "detail": "before=1792022400020000000 after=1792022400700000000 want=1792022400700000000"
+    },
+    {
+      "name": "replay_idempotent",
+      "ok": true,
+      "detail": "rows=10 affected=10 unchanged=true"
+    },
+    {
+      "name": "batch_merge_20",
+      "ok": true,
+      "detail": "spans=100 summary_rows_affected=20 want=20"
+    },
+    {
+      "name": "detail_query_10x5",
+      "ok": true,
+      "detail": "spans=50 want=50 p50=1.03ms"
+    },
+    {
+      "name": "r_c_parity",
+      "ok": true,
+      "detail": "prefix\u003c=264000 r=264000 c=264000 diff=0"
+    }
+  ],
+  "detail_p50_ms": 1.029,
+  "generated_unix": 1793345050,
+  "schema": "t_r"
+}

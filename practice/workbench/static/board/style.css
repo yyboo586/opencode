@@ -1,0 +1,538 @@
+/* 设计语言：层次靠"明度 + 字重 + 间距"，颜色只用于状态。
+   唯一的彩色是三列的状态圆点；没有任何渐变、投影色、位移动画。 */
+
+:root {
+  --bg: #0d1014;
+  --col: #141920;
+  --card: #1b212a;
+  --card-hover: #1f2630;
+  --panel: #171c23;
+  --panel-2: #12161c;
+
+  --line: #262e39;
+  --line-strong: #36404d;
+
+  --text: #d8dde4;
+  --text-dim: #9aa4b0;
+  --muted: #78828f;
+
+  --accent: #4da3ff;
+  --accent-soft: rgba(77, 163, 255, .15);
+  --green: #7ec699;
+  --red: #e5735f;
+
+  --dot-todo: #5a6572;
+  --dot-doing: #4da3ff;
+  --dot-done: #7ec699;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, .28);
+  --shadow-3: 0 16px 48px rgba(0, 0, 0, .5);
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 10px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC",
+               "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono",
+               Consolas, "Courier New", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: .02em; }
+.err { color: var(--red); min-height: 20px; margin: 8px 0 0; font-size: 13px; }
+
+/* ---------- 顶栏 ---------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.brand a.home { color: var(--text-dim); text-decoration: none; }
+.brand a.home:hover { color: var(--accent); }
+.brand .sep { color: var(--line-strong); margin: 0 -6px; }
+
+.top-actions { display: flex; gap: 8px; }
+
+button {
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  transition: background .15s, border-color .15s, box-shadow .15s, opacity .15s;
+}
+
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08111c;
+  font-weight: 600;
+}
+.primary:hover { opacity: .9; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.ghost { background: transparent; color: var(--text-dim); }
+.ghost:hover { background: rgba(255, 255, 255, .04); border-color: var(--line-strong); color: var(--text); }
+
+.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  padding: 6px 2px;
+  font-size: 12px;
+}
+.link:hover { color: var(--accent); background: none; }
+
+/* ---------- 捕获框 ---------- */
+
+.capture {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding: 14px 24px;
+}
+
+.capture input,
+.login input {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--col);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.capture input::placeholder,
+.login input::placeholder { color: var(--muted); }
+
+.capture input:focus,
+.login input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---------- 看板 ---------- */
+
+.board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+
+/* 云库不可达时占满三列，说明原因而不是留三个空列。 */
+.board-err {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 24px;
+  color: var(--red);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--col);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+}
+
+.col h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+
+/* 三列的状态圆点：整套界面唯一的彩色 */
+.col h2::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot-todo);
+}
+.col[data-status="doing"] h2::before { background: var(--dot-doing); }
+.col[data-status="done"] h2::before { background: var(--dot-done); }
+
+.count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .05);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.list {
+  flex: 1;
+  min-height: 60px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.list::-webkit-scrollbar { width: 8px; }
+.list::-webkit-scrollbar-track { background: transparent; }
+.list::-webkit-scrollbar-thumb { background: #2b333e; border-radius: 4px; }
+.list::-webkit-scrollbar-thumb:hover { background: #3a4552; }
+
+/* ---------- 卡片 ---------- */
+
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 56px 12px 14px; /* 右侧给 ∞ 和 × 两个悬停按钮留位 */
+  box-shadow: var(--shadow-1);
+  cursor: grab;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.card:hover {
+  background: var(--card-hover);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-2);
+}
+.card.dragging { opacity: .35; cursor: grabbing; }
+
+.card-title {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .005em;
+  word-break: break-word;
+  cursor: text;
+}
+
+.card-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  min-height: 16px;
+}
+
+.age { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.age-old { font-size: 11px; color: var(--red); font-variant-numeric: tabular-nums; }
+
+.del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  line-height: 1;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  font-size: 15px;
+  transition: opacity .15s, color .15s;
+}
+.card:hover .del { opacity: 1; }
+.del:hover { color: var(--red); background: transparent; }
+
+/* 长期任务开关：和删除按钮并排，平时隐藏；长期任务常显并高亮。 */
+.flag {
+  position: absolute;
+  top: 8px;
+  right: 32px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  line-height: 1;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  font-size: 14px;
+  transition: opacity .15s, color .15s;
+}
+.card:hover .flag, .flag.on { opacity: 1; }
+.flag.on { color: var(--accent); }
+.flag:hover { color: var(--accent); background: transparent; }
+
+/* 已完成分组是只读视图：虚线边框 + 默认光标，和真实任务卡区分。 */
+.card.group {
+  cursor: default;
+  padding-right: 14px;
+  border-style: dashed;
+}
+.card.group:hover {
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: var(--shadow-1);
+}
+.group-badge {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 插入指示线：fixed 定位 + pointer-events:none，拖拽中只改 style。
+   换成往列表里插占位块会顶动布局，Chrome 会把 drop 目标丢掉。 */
+.drop-line {
+  position: fixed;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  display: none;
+  z-index: 5;
+}
+
+.empty {
+  color: #4b5561;
+  font-size: 12px;
+  padding: 16px 4px;
+  text-align: center;
+}
+
+/* ---------- 卡内子项 ---------- */
+
+.subwrap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.progress {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width .25s ease, background .25s ease;
+}
+
+/* 全部完成时转绿：有含义，不是装饰 */
+.progress.done i { background: var(--green); }
+
+.progress-label {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 长期任务不画进度条：完成数会一直涨，进度条会永远像"快完成了"。 */
+.sub-stat {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-hint {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 0;
+}
+
+.subs { display: flex; flex-direction: column; gap: 3px; }
+
+.sub {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 1px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sub input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sub-title { flex: 1; word-break: break-word; cursor: text; }
+
+.sub-day {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-del {
+  flex: none;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.2;
+  opacity: 0;
+}
+.sub:hover .sub-del { opacity: 1; }
+.sub-del:hover { color: var(--red); background: transparent; }
+
+.sub-add { margin-top: 8px; }
+
+.sub-add input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+.sub-add input::placeholder { color: var(--muted); opacity: .8; }
+.sub-add input:hover { border-color: var(--line); }
+.sub-add input:focus { border-color: var(--accent); background: var(--panel-2); }
+
+.toggle { margin-top: 4px; font-size: 11px; }
+
+/* 行内编辑：继承目标元素的排版位置 */
+.inline-edit {
+  width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 1px 6px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---------- 弹层 ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 12, .68);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: var(--shadow-3);
+}
+
+.login { width: 300px; display: flex; flex-direction: column; gap: 12px; }
+.login h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
+
+.daily { width: min(760px, 92vw); display: flex; flex-direction: column; gap: 14px; }
+.daily h2 { font-size: 15px; font-weight: 600; margin: 0; display: flex; gap: 10px; align-items: baseline; }
+
+#daily-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  height: min(52vh, 460px);
+  resize: vertical;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+#daily-text:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+#daily-text::-webkit-scrollbar { width: 8px; }
+#daily-text::-webkit-scrollbar-track { background: transparent; }
+#daily-text::-webkit-scrollbar-thumb { background: #2b333e; border-radius: 4px; }
+
+.daily-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font-size: 13px;
+  box-shadow: var(--shadow-2);
+  z-index: 30;
+}

@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-11-04T00:00:00Z",
+  "label": "E4-mysql8",
+  "engine": "MySQL 8.0.30-txsql (TDSQL)",
+  "schema": "trace_bench_e4.rb_trace_summary",
+  "rows_total": 1000000,
+  "days": 10,
+  "index": "idx_summary_e2e (e2e_ns DESC, start_ns ASC)",
+  "sql": "SELECT trace_id FROM rb_trace_summary WHERE root_ts_ms BETWEEN ? AND ? ORDER BY e2e_ns DESC, start_ns ASC LIMIT 10",
+  "results": [
+    {"window": "10d", "rows_in_window": 1000000, "explain_actual_ms": 0.283, "warm_profile_ms": [0.308, 0.155, 0.136, 0.163], "has_sort": false, "access": "Index scan using idx_summary_e2e"},
+    {"window": "1d", "rows_in_window": 100001, "explain_actual_ms": 0.858, "warm_profile_ms": [0.436, 0.297, 0.269, 0.245], "has_sort": false, "access": "Index scan using idx_summary_e2e", "index_rows_emitted": 97},
+    {"window": "1h", "rows_in_window": 4167, "explain_actual_ms": 20.897, "warm_profile_ms": [9.618, 8.152, 7.704, 7.760], "has_sort": false, "access": "Index scan using idx_summary_e2e", "index_rows_emitted": 2322},
+    {"window": "10m", "rows_in_window": 695, "explain_actual_ms": 359.101, "warm_profile_ms": [112.324, 96.803, 86.323, 83.276], "has_sort": false, "access": "Index scan using idx_summary_e2e", "index_rows_emitted": 14299}
+  ],
+  "baseline_b": [
+    {"window": "1d", "explain_actual_ms": 41.953, "access": "Index range scan using idx_summary_window + Sort"},
+    {"window": "6h", "warm_profile_ms": [8.369, 8.075, 8.014]},
+    {"window": "3h", "warm_profile_ms": [4.314, 4.128, 4.091]},
+    {"window": "1h", "explain_actual_ms": 1.668, "access": "Index range scan using idx_summary_window + Sort"},
+    {"window": "30m", "warm_profile_ms": [1.028, 0.800, 0.845]},
+    {"window": "10m", "explain_actual_ms": 0.344, "access": "Index range scan using idx_summary_window + Sort"}
+  ],
+  "warm_a_bracket": [
+    {"window": "6h", "warm_profile_ms": [4.532, 2.276, 1.796]},
+    {"window": "3h", "warm_profile_ms": [6.675, 5.125, 5.437]},
+    {"window": "30m", "warm_profile_ms": [33.182, 22.733, 22.001]}
+  ],
+  "notes": [
+    "warm_profile_ms 用 SET profiling=1 + SHOW PROFILES 采集，不含连接开销",
+    "explain_actual_ms 来自 EXPLAIN ANALYZE，含 instrumentation 开销",
+    "idx_summary_window 为对照索引 (root_ts_ms, e2e_ns DESC, start_ns ASC)，实验后已删除并恢复 idx_summary_e2e"
+  ]
+}

@@ -1,0 +1,33 @@
+# ============================================================
+# TiDB unistore 测试环境（单容器，快速验证用途）
+# ============================================================
+#
+# 说明:
+#   - 拆分自原 06-数据库/scripts/docker-compose.yml 的 tidb 服务
+#   - 单容器 unistore 模式，资源占用小，启动快
+#   - 完整集群（PD + TiKV + TiDB + TiFlash）见同目录 docker-compose.yml
+#     （docker-compose.yml 为完整集群，本文件为快速验证版，两套并存）
+#
+# 注意:
+#   - TiDB 官方镜像不支持自动执行挂载的初始化脚本
+#   - 需在容器启动后手动执行 init.tidb.sql（见 env.sh）
+#
+# 使用:
+#   docker compose -f docker-compose.unistore.yml up -d
+#   docker compose -f docker-compose.unistore.yml down -v --remove-orphans
+#
+# 管理脚本:
+#   ./env.sh up       # 启动 + 手动执行 init.tidb.sql
+#   ./env.sh down     # 停止并清理
+
+services:
+  tidb:
+    container_name: tidb
+    image: pingcap/tidb:v8.5.0
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null http://127.0.0.1:10080/status 2>/dev/null || exit 1"]
+      interval: 10s
+      retries: 15
+      start_period: 30s

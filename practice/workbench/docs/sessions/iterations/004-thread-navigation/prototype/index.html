@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型 004 · 长会话导航</title>
+<!-- 原型：直接引用真实样式，不复制；新增样式定稿后搬进 static/sessions/style.css -->
+<link rel="stylesheet" href="../../../../../static/sessions/style.css">
+<style>
+  /* prototype-only chrome */
+  .p-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 8px 10px; border: 1px dashed var(--border); border-radius: 8px;
+    margin: 8px 0 14px; background: var(--panel); font-size: 12px; }
+  .p-tools b { color: var(--accent); }
+  .p-check { display: flex; gap: 4px; align-items: center; color: var(--muted); cursor: pointer; }
+  .p-check input { width: auto; min-width: 0; margin: 0; }
+  .p-thread { margin-bottom: 16px; }
+
+  /* fixed bottom pager */
+  .thread-nav { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+    width: min(1120px, calc(100vw - 24px)); z-index: 30;
+    background: rgba(11, 14, 19, .96); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+    padding: 7px 12px; }
+  .thread-nav-inner { display: flex; gap: 8px; align-items: center;
+    justify-content: center; flex-wrap: wrap; }
+  .thread-nav button { padding: 3px 8px; font-size: 13px; }
+  .page-wrap { display: flex; gap: 4px; align-items: center; color: var(--muted);
+    font-size: 13px; white-space: nowrap; }
+  .page-input { width: 3.9em; text-align: center; padding: 2px 4px; }
+  .turn-select { max-width: 250px; font-size: 12px; padding: 3px 6px;
+    text-overflow: ellipsis; }
+  .kbd-hint { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .nav-sep { width: 1px; height: 18px; background: var(--border); }
+
+  /* right rail */
+  .rail { position: fixed; right: max(12px, calc(10vw - 36px)); top: 50%;
+    transform: translateY(-50%); height: min(62vh, 620px); width: 22px;
+    z-index: 20; display: flex; justify-content: center; user-select: none; }
+  .rail-track { position: relative; width: 18px; height: 100%; cursor: pointer;
+    background: transparent; }
+  .rail-track::before { content: ""; position: absolute; left: 6px; top: 0;
+    width: 6px; height: 100%; background: rgba(42, 49, 58, .85);
+    border-radius: 999px; }
+  .rail-tick { position: absolute; left: 2px; width: 14px; height: 1px;
+    background: rgba(214, 219, 225, .22); transform: translateY(-50%);
+    pointer-events: none; }
+  .rail-tick.current { height: 2px; background: var(--accent); }
+  .rail-thumb { position: absolute; left: 4px; width: 10px; min-height: 6px;
+    background: var(--accent); opacity: .55; border-radius: 999px;
+    pointer-events: none; z-index: 2; }
+  .rail-turn { position: absolute; left: 1px; width: 16px; height: 3px;
+    background: #e0b04a; border-radius: 2px; transform: translateY(-50%);
+    cursor: pointer; z-index: 3; }
+  .rail-tip { position: fixed; z-index: 40; display: none; pointer-events: none;
+    background: #0b0e13; border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; color: var(--text);
+    white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+    transform: translateY(-50%); }
+
+  /* jump target must not hide under the sticky header */
+  .msg { scroll-margin-top: 76px; }
+  main.detail { padding-bottom: 118px; }
+  .no-rail .rail { display: none !important; }
+
+  @media (max-width: 1200px) {
+    .rail { display: none !important; }
+  }
+  @media (max-width: 900px) {
+    .thread-nav { width: calc(100vw - 16px); bottom: 8px; }
+    .thread-nav-inner { gap: 5px; }
+    .hide-mobile { display: none; }
+    .turn-wrap { display: none; }
+    .page-input { width: 3.2em; }
+  }
+  @media (max-width: 700px) {
+    .page-wrap { font-size: 12px; }
+    .thread-nav button { padding: 2px 6px; }
+    .kbd-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="#" class="back">← 工作台</a>
+  <a href="#" id="home">opencode sessions</a>
+  <span class="muted"> · 004 原型</span>
+</header>
+
+<main id="app" class="detail"><p class="muted">loading…</p></main>
+
+<div class="thread-nav" id="threadNav">
+  <div class="thread-nav-inner">
+    <button id="firstBtn" title="首页">⏮ 首</button>
+    <button id="prevBtn" title="上一页">←</button>
+    <span class="page-wrap">第
+      <input id="pageInput" class="page-input" type="number" min="1" value="1" inputmode="numeric">
+      / <span id="pageTotal">1</span> 页
+    </span>
+    <button id="nextBtn" title="下一页">→</button>
+    <button id="lastBtn" title="末页">尾 ⏭</button>
+    <span class="nav-sep hide-mobile"></span>
+    <label class="turn-wrap">轮次
+      <select id="turnSelect" class="turn-select"><option value="">跳转轮次…</option></select>
+    </label>
+    <span class="kbd-hint hide-mobile">[ ] 翻页 · Shift 首尾</span>
+  </div>
+</div>
+
+<div class="rail" id="rail">
+  <div class="rail-track" id="railTrack">
+    <div id="railTicks"></div>
+    <div class="rail-thumb" id="railThumb"></div>
+  </div>
+</div>
+<div class="rail-tip" id="railTip"></div>
+
+<script>
+"use strict";
+
+const PAGE = 50;
+const app = document.getElementById("app");
+const pageInput = document.getElementById("pageInput");
+const pageTotal = document.getElementById("pageTotal");
+const firstBtn = document.getElementById("firstBtn");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const lastBtn = document.getElementById("lastBtn");
+const turnSelect = document.getElementById("turnSelect");
+const rail = document.getElementById("rail");
+const railTrack = document.getElementById("railTrack");
+const railTicks = document.getElementById("railTicks");
+const railThumb = document.getElementById("railThumb");
+const railTip = document.getElementById("railTip");
+
+const QUESTIONS = [
+  "workbench 会话详情页长会话怎么翻页更顺手",
+  "右侧导轨应该显示页码还是轮次",
+  "翻页后为什么停在新页底部",
+  "timeline 数据能不能用来做轮次跳转",
+  "固定底栏会不会遮挡最后一条消息",
+  "窄屏下导轨和翻页条怎么收",
+  "轮次下拉的摘要多长合适",
+  "键盘翻页用哪些键不冲突",
+  "context 面板跳转怎么复用 ?o= 分页",
+  "report 视图要不要加跳到对话按钮",
+  "长会话 761 条消息的实际滚动体验",
+  "原型验收后生产代码改哪几个文件",
+];
+const TOOLS = ["read", "grep", "edit", "bash", "glob"];
+const ASSIST = [
+  "已确认当前改动范围，继续下一步。",
+  "这里需要保留旧行为，先把调用方列出来再改。",
+  "验证通过：编译、vet、相关测试均无报错。",
+  "发现一个边界：跨页跳转后要等渲染完成再滚动。",
+  "先把页码和轮次拆开，避免一个控件承担两种语义。",
+  "右侧导轨放在留白里，不占正文宽度。",
+  "底栏固定后，最后一条消息需要额外的 padding-bottom。",
+  "轮次摘要过长时截断，完整内容放到 title 属性。",
+];
+
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") el.className = v;
+    else if (k === "onclick") el.onclick = v;
+    else if (k === "textContent") el.textContent = v;
+    else if (k === "dataset") Object.assign(el.dataset, v);
+    else el[k] = v;
+  }
+  for (const c of kids) if (c != null) el.append(c);
+  return el;
+}
+
+const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M"
+  : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n ?? 0);
+
+function toolOutput(tool, i) {
+  const payload = {
+    tool,
+    index: i,
+    ok: true,
+    files: [`internal/sessions/web/server.go`, `static/sessions/app.js`],
+    note: "原型假数据：这里模拟折叠的工具输出，真实页面里的输出可能更大。",
+    rows: Array.from({ length: 6 }, (_, k) => ({ k, key: `field_${k}`, value: `value_${i}_${k}` })),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+function makeData(kind) {
+  const long = kind === "long";
+  const total = long ? 761 : 100;
+  const starts = long
+    ? [0, 35, 80, 130, 190, 250, 310, 380, 450, 520, 600, 690]
+    : [0, 35, 70];
+  const messages = [];
+  const turns = [];
+  for (let t = 0; t < starts.length; t++) {
+    const start = starts[t];
+    const end = t + 1 < starts.length ? starts[t + 1] : total;
+    const q = QUESTIONS[t % QUESTIONS.length];
+    turns.push({ k: t, i: start, text: q, steps: Math.max(1, Math.round((end - start) / 6)) });
+    for (let i = start; i < end; i++) {
+      if (i === start) {
+        messages.push({
+          i,
+          role: "user",
+          text: `第 ${t + 1} 轮：${q}\n${t % 3 === 0 ? "请先看相关代码，再给出结论。" : "继续处理，注意保留现有行为。"}`,
+        });
+      } else {
+        const rel = i - start;
+        if (rel % 19 === 0) {
+          const tool = TOOLS[(i + t) % TOOLS.length];
+          messages.push({ i, role: "assistant", kind: "tool", tool, output: toolOutput(tool, i) });
+        } else if (rel % 14 === 0) {
+          messages.push({
+            i,
+            role: "assistant",
+            kind: "thinking",
+            text: `先核对第 ${i} 条消息相关的依赖和边界，再决定下一步。`,
+          });
+        } else {
+          messages.push({
+            i,
+            role: "assistant",
+            kind: "text",
+            text: `第 ${t + 1} 轮 · 第 ${i} 条：${ASSIST[i % ASSIST.length]}`,
+          });
+        }
+      }
+    }
+  }
+  return { messages, turns };
+}
+
+const state = {
+  kind: "long",
+  data: makeData("long"),
+  page: 1,
+  rail: true,
+};
+
+function pageCount() {
+  return Math.max(1, Math.ceil(state.data.messages.length / PAGE));
+}
+
+function renderHead() {
+  const n = state.data.messages.length;
+  const head = h("div", { class: "session-head" },
+    h("h2", { textContent: `原型会话 · ${state.kind === "long" ? "长会话" : "短会话"}` }),
+    h("div", { class: "muted", textContent:
+      `${n} 条消息 · ${state.data.turns.length} 轮 · 50 条/页 · ${pageCount()} 页` }));
+  const actions = h("div", { class: "actions" });
+  for (const label of ["🧭 时间线", "📊 context", "🧠 memory"]) {
+    actions.append(h("button", { textContent: label, title: "原型不实现该按钮" }));
+  }
+  head.append(actions);
+  return head;
+}
+
+function renderTools() {
+  const bar = h("div", { class: "p-tools" });
+  bar.append(h("b", { textContent: "004 原型" }));
+  bar.append(h("span", { class: "muted", textContent: "固定底部翻页 + 右侧导轨 + 轮次跳转" }));
+
+  const longBtn = h("button", { textContent: "长会话 761 条 / 12 轮", onclick: () => setKind("long") });
+  const shortBtn = h("button", { textContent: "短会话 100 条 / 3 轮", onclick: () => setKind("short") });
+  longBtn.disabled = state.kind === "long";
+  shortBtn.disabled = state.kind === "short";
+  bar.append(longBtn, shortBtn);
+
+  const cb = h("input", { type: "checkbox" });
+  cb.checked = state.rail;
+  cb.onchange = () => {
+    state.rail = cb.checked;
+    document.body.classList.toggle("no-rail", !state.rail);
+    updateRail();
+  };
+  const label = h("label", { class: "p-check" }, cb, document.createTextNode(" 右侧导轨"));
+  bar.append(label);
+
+  bar.append(h("span", { class: "muted", textContent:
+    "试试：滚到页底点 next / 页码输入 10 / [ ] / 轮次 #5 / 点右侧导轨" }));
+  return bar;
+}
+
+function renderMsg(m) {
+  const box = h("div", { class: "msg" + (m.role === "user" ? " user" : "") });
+  box.dataset.i = String(m.i);
+  box.dataset.mid = "m" + m.i;
+  box.append(h("div", { class: "msg-role", textContent: m.role === "user" ? "USER" : "ASSISTANT" }));
+
+  if (m.role === "assistant") {
+    box.append(h("div", { class: "call-meta" },
+      h("span", { textContent: "⚡ 调用条" }),
+      h("span", { class: "muted", textContent: `in ${fmt((m.i * 37) % 9000 + 1200)} · out ${fmt((m.i * 13) % 800 + 80)}` }),
+      h("span", { class: "muted", textContent: `#${m.i}` })));
+  }
+
+  if (m.kind === "tool") {
+    const d = h("details", { class: "st-completed" });
+    d.append(h("summary", { textContent: `tool · ${m.tool} · completed` }));
+    d.append(h("pre", { class: "code", textContent: m.output }));
+    box.append(h("div", { class: "behave" }, d));
+  } else if (m.kind === "thinking") {
+    const d = h("details", { class: "reasoning" });
+    d.append(h("summary", { textContent: "thinking" }));
+    d.append(h("div", { class: "text", textContent: m.text }));
+    box.append(d);
+  } else {
+    box.append(h("div", { class: "text", textContent: m.text }));
+  }
+  return box;
+}
+
+function render(opts = {}) {
+  const pages = pageCount();
+  if (state.page > pages) state.page = pages;
+  const start = (state.page - 1) * PAGE;
+  const thread = h("div", { class: "p-thread" });
+  for (const m of state.data.messages.slice(start, start + PAGE)) thread.append(renderMsg(m));
+
+  app.replaceChildren(renderHead(), renderTools(), thread);
+  updateNav();
+  updateRail();
+  if (opts.scrollTop) window.scrollTo(0, 0);
+  if (opts.mid != null) requestAnimationFrame(() => scrollToMsg(opts.mid));
+}
+
+function updateNav() {
+  const pages = pageCount();
+  pageTotal.textContent = String(pages);
+  pageInput.max = String(pages);
+  if (document.activeElement !== pageInput) pageInput.value = String(state.page);
+  firstBtn.disabled = prevBtn.disabled = state.page <= 1;
+  nextBtn.disabled = lastBtn.disabled = state.page >= pages;
+}
+
+function fillTurnSelect() {
+  turnSelect.replaceChildren(new Option("跳转轮次…", ""));
+  for (const t of state.data.turns) {
+    const label = `#${t.k} ${t.text.length > 28 ? t.text.slice(0, 27) + "…" : t.text}`;
+    turnSelect.append(new Option(label, String(t.k)));
+  }
+  turnSelect.closest(".turn-wrap").style.display = state.data.turns.length ? "" : "none";
+}
+
+function updateRail() {
+  const pages = pageCount();
+  const show = state.rail && pages > 1;
+  rail.style.display = show ? "" : "none";
+  if (!show) return;
+
+  railTicks.replaceChildren();
+  for (let p = 1; p <= pages; p++) {
+    const tick = h("div", { class: "rail-tick" + (p === state.page ? " current" : "") });
+    tick.style.top = ((p - 1) / pages * 100) + "%";
+    tick.title = `第 ${p} 页 · 消息 ${(p - 1) * PAGE + 1}–${Math.min(p * PAGE, state.data.messages.length)}`;
+    railTicks.append(tick);
+  }
+  for (const t of state.data.turns) {
+    const tp = Math.floor(t.i / PAGE) + 1;
+    const mark = h("div", { class: "rail-turn" });
+    // 位置按消息序号算，不按页起点：同一页内的多个轮次不会重叠。
+    mark.style.top = (t.i / state.data.messages.length * 100) + "%";
+    mark.title = `#${t.k} ${t.text} · 第 ${tp} 页`;
+    mark.onclick = (e) => { e.stopPropagation(); setPage(tp, t.i); };
+    mark.onmouseenter = (e) => showTip(`#${t.k} ${t.text}`, e.clientY);
+    mark.onmouseleave = hideTip;
+    railTicks.append(mark);
+  }
+
+  railThumb.style.top = ((state.page - 1) / pages * 100) + "%";
+  railThumb.style.height = Math.max(6, 100 / pages) + "%";
+}
+
+function showTip(text, y) {
+  railTip.textContent = text;
+  const r = railTrack.getBoundingClientRect();
+  railTip.style.right = (window.innerWidth - r.left + 10) + "px";
+  railTip.style.top = y + "px";
+  railTip.style.display = "block";
+}
+
+function hideTip() {
+  railTip.style.display = "none";
+}
+
+function scrollToMsg(i) {
+  const el = app.querySelector(`[data-i="${i}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: "start" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1500);
+}
+
+function setPage(p, mid = null) {
+  const pages = pageCount();
+  p = Math.max(1, Math.min(pages, Number(p) || 1));
+  if (p === state.page && mid == null) {
+    updateNav();
+    return;
+  }
+  if (p === state.page && mid != null) {
+    scrollToMsg(mid);
+    return;
+  }
+  state.page = p;
+  history.replaceState(null, "", "#p=" + p);
+  render({ scrollTop: true, mid });
+}
+
+function setKind(kind) {
+  state.kind = kind;
+  state.data = makeData(kind);
+  state.page = 1;
+  fillTurnSelect();
+  history.replaceState(null, "", "#p=1");
+  render({ scrollTop: true });
+}
+
+firstBtn.onclick = () => setPage(1);
+prevBtn.onclick = () => setPage(state.page - 1);
+nextBtn.onclick = () => setPage(state.page + 1);
+lastBtn.onclick = () => setPage(pageCount());
+
+pageInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    setPage(pageInput.value);
+    pageInput.blur();
+  }
+});
+pageInput.addEventListener("change", () => setPage(pageInput.value));
+
+turnSelect.addEventListener("change", () => {
+  const v = turnSelect.value;
+  if (!v) return;
+  const t = state.data.turns[Number(v)];
+  turnSelect.value = "";
+  if (!t) return;
+  setPage(Math.floor(t.i / PAGE) + 1, t.i);
+});
+
+railTrack.addEventListener("mousemove", (e) => {
+  if (e.target.closest(".rail-turn")) return;
+  const pages = pageCount();
+  const r = railTrack.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const p = Math.min(pages, Math.floor(ratio * pages) + 1);
+  const start = (p - 1) * PAGE + 1;
+  const end = Math.min(p * PAGE, state.data.messages.length);
+  showTip(`第 ${p} 页 · 消息 ${start}–${end}`, e.clientY);
+});
+railTrack.addEventListener("mouseleave", hideTip);
+railTrack.addEventListener("click", (e) => {
+  if (e.target.closest(".rail-turn")) return;
+  const pages = pageCount();
+  const r = railTrack.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  setPage(Math.min(pages, Math.floor(ratio * pages) + 1));
+});
+
+function isTyping(el) {
+  const tag = (el.tagName || "").toLowerCase();
+  return tag === "input" || tag === "select" || tag === "textarea" || el.isContentEditable;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (isTyping(e.target)) return;
+  if (e.code === "BracketLeft") {
+    e.preventDefault();
+    setPage(e.shiftKey ? 1 : state.page - 1);
+  } else if (e.code === "BracketRight") {
+    e.preventDefault();
+    setPage(e.shiftKey ? pageCount() : state.page + 1);
+  }
+});
+
+window.addEventListener("scroll", hideTip, { passive: true });
+
+fillTurnSelect();
+const m = (location.hash || "").match(/p=(\d+)/);
+if (m) state.page = Number(m[1]);
+document.body.classList.toggle("no-rail", !state.rail);
+render({ scrollTop: true });
+</script>
+</body>
+</html>

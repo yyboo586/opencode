@@ -1,0 +1,14 @@
+{
+  "schema": "t_c",
+  "batch_spans": 10,
+  "spans": 20000,
+  "traces": 4000,
+  "days": 1,
+  "per_day": 4000,
+  "elapsed_ms": 63420,
+  "spans_per_sec": 315.3555988238833,
+  "traces_per_sec": 63.07111976477667,
+  "summary_rows_affected": 4000,
+  "summary_rows_per_batch": 2,
+  "offset": 1012030
+}

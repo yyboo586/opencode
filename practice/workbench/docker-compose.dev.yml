@@ -1,0 +1,29 @@
+# 本地 PostgreSQL：只用于测试和离线开发，日常数据建议指向云端实例（-dsn）。
+#   docker compose -f docker-compose.dev.yml up -d
+# 端口故意用 55432，避免与本机既有 PG 冲突。
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: workbench-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: daily
+      POSTGRES_PASSWORD: daily
+      POSTGRES_DB: daily
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U daily -d daily"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+    # 历史卷名（原 daily 项目），故意不改：保住本地已有的任务与日报，
+    # 等数据迁到云库后再重建。改这里等于换一个空库。
+    # external：卷由历史项目创建，compose 只管用不接管，避免 down -v 误删。
+    external: true
+    name: daily_daily-pg-data

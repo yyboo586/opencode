@@ -1,0 +1,41 @@
+# ============================================================
+# MySQL 测试环境（单容器，快速验证用途）
+# ============================================================
+#
+# 说明:
+#   - 自 06-数据库/scripts/docker-compose.yml 拆分而来（原为三库统一编排）
+#   - 仅用于快速功能验证，不推荐用于性能基准测试
+#   - 密码统一：Test@1234
+#
+# ── 平台适配说明 ──
+# 统一使用 opengauss:7.0.0 镜像的简化遗留说明已删除；本文件只含 mysql 服务。
+#
+# 使用:
+#   docker compose up -d
+#   docker compose down -v --remove-orphans   # 停止并清理数据卷
+#
+# 管理脚本:
+#   ./env.sh up       # 启动并等待健康
+#   ./env.sh down     # 停止并清理
+
+services:
+  mysql:
+    container_name: mysql
+    image: mysql:5.7.34
+    environment:
+      MYSQL_ROOT_PASSWORD: Test@1234
+      MYSQL_DATABASE: "test_db"
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./init.mysql.sql:/docker-entrypoint-initdb.d/init.mysql.sql
+    # 关键配置：buffer_pool 1G + 连接数 500 + 双 1 刷盘（默认事务安全）
+    command: >
+      --innodb_buffer_pool_size=1G
+      --max_connections=500
+      --innodb_flush_log_at_trx_commit=1
+      --innodb_log_file_size=256M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pTest@1234"]
+      interval: 10s
+      retries: 5

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>个人工作台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0d1014; --panel: #171c23; --card: #1b212a; --line: #262e39;
+    --text: #d8dde4; --dim: #9aa4b0; --muted: #78828f; --accent: #4da3ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, sans-serif; }
+  header { padding: 14px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; }
+  .brand { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  button { background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; font: inherit; cursor: pointer; }
+  button:hover { color: var(--text); border-color: #36404d; }
+  main { max-width: 760px; margin: 80px auto; padding: 0 22px; display: grid; gap: 16px; }
+  .card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; text-decoration: none; color: inherit; }
+  .card:hover { background: #1f2630; border-color: #36404d; }
+  .card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card .arrow { float: right; color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="brand">个人工作台</span>
+  <button id="logout">退出</button>
+</header>
+
+<main>
+  <a class="card" href="/board/">
+    <span class="arrow">→</span>
+    <h2>日报看板</h2>
+    <p>待办 / 进行中 / 已完成，一键生成今日日报。</p>
+  </a>
+  <a class="card" href="/sessions/">
+    <span class="arrow">→</span>
+    <h2>会话浏览</h2>
+    <p>查看本机 opencode 会话：消息、工具调用、上下文与记忆健康。</p>
+  </a>
+</main>
+
+<script>
+  document.getElementById('logout').onclick = async () => {
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } finally { location.href = '/login'; }
+  };
+</script>
+</body>
+</html>

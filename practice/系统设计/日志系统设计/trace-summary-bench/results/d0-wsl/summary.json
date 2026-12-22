@@ -1,0 +1,72 @@
+{
+  "dataset": {
+    "traces": 3000000,
+    "spans": 15000000,
+    "days": 30,
+    "spans_per_trace": 5,
+    "summary_rows": 3000000
+  },
+  "query_30d": {
+    "r": {
+      "a_coarse_ms": 26600,
+      "a_coarse_ms_cold": 38049,
+      "b_coarse_no_index_ms": 2336,
+      "b_coarse_e2e_index_ms": 0.6,
+      "detail_ms": 0.6,
+      "a_total_ms": 26600,
+      "b_total_ms": 1.2
+    },
+    "c": {
+      "a_coarse_ms": 10310,
+      "a_coarse_ms_slow": 12157,
+      "b_coarse_no_index_ms": 2362,
+      "detail_ms": 5700,
+      "a_total_ms": 16100,
+      "b_total_ms": 5700
+    }
+  },
+  "http_e2e_30d_r": {
+    "a_ms": 26830,
+    "b_ms": 3.6,
+    "top10_same": true
+  },
+  "disk": {
+    "r_rb_trace_mb": 7031,
+    "c_rb_trace_mb": 2875,
+    "summary_mb": 678,
+    "summary_with_e2e_index_mb": 833,
+    "bytes_per_span_r": 491,
+    "bytes_per_span_c": 201,
+    "bytes_per_trace_summary": 291
+  },
+  "write_spans_per_sec_single_partition": {
+    "r": {"batch10": 1575, "batch100": 10965, "batch1000": 13061},
+    "c": {"batch10": 200, "batch100": 1779, "batch1000": 9717},
+    "c_cross_partition_batch100": 147
+  },
+  "correctness": {
+    "t0_checks_passed": 10,
+    "t0_checks_total": 10,
+    "d1_e2e_sample_mismatch": 0,
+    "d1_root_ts_sample_mismatch": 0,
+    "rc_sample_mismatch": 0,
+    "top10_same": true,
+    "boundary_case": {
+      "a_e2e_ns": 10000000,
+      "b_e2e_ns": 1728000100000000,
+      "note": "旧接口按 timestamp 过滤截断窗口外 span"
+    }
+  },
+  "extrapolation_30d": {
+    "old_query_us_per_span": 1.77,
+    "d1_spans": 150000000,
+    "d1_old_query_s": 266,
+    "d2_spans": 750000000,
+    "d2_old_query_s": 1330,
+    "d3_spans": 1500000000,
+    "d3_old_query_s": 2660,
+    "d3_row_disk_gb": 736,
+    "d3_column_disk_gb": 301,
+    "d3_summary_disk_gb": 87
+  }
+}
