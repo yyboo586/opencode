@@ -1,6 +1,6 @@
 ---
 name: session
-description: 会话读取与记忆沉淀（Antigravity CLI 适配版）：只读检索本机 agy 会话（transcript.jsonl）与 OpenCode 历史会话（opencode.db），输出列表/搜索/轮次摘要/单轮/接手摘要/原文；沉淀模式按 tracking-memory 规则生成候选、经用户勾选后再写。触发：读/看/查 session、上次会话、session 记录、接手会话、会话提取/分析/整理/沉淀、写进记忆。
+description: 只读查看本机 agy 与 OpenCode 历史会话（列表、搜索、摘要、单轮、原文或接手会话），也可整理成记忆候选，经用户勾选后才写入。触发：读/查 session、上次会话、接手会话、会话复盘整理、沉淀进记忆。
 ---
 
 # session — 会话读取与沉淀（`agy` 适配版）

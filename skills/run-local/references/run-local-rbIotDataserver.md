@@ -76,7 +76,7 @@ template: howto-v1
 | `forwardhost` | string | 否 | 转发主机；**空 → 转发跳过**，零值装载不 panic |
 | `forwardhttp` | string | 否 | 协议前缀 `"http://"` |
 
-本地回退 `configs/forward.yml`；Nacos 分支缺失/空内容 fail-fast panic。
+本地回退 `configs/forward.yml`（按需自建，仓内无模板）；Nacos 分支缺失/空内容 fail-fast panic。
 
 ### dataId=mqtt_forward（mqttforward.Start → MqttForwardConfigData）
 

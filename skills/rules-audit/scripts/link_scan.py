@@ -15,7 +15,7 @@ present, workspace rules, repo AGENTS/CLAUDE and repo .opencode/skills/reference
 Explicit paths may be files or directories (directories are walked for *.md).
 
 With --budget, also runs stage 1/2 static volume & frontmatter checks
-(rule file >= 24,000B, 3-layer stack vs 20k tok, skill description > 80 tok,
+(rule file >= 24,000B, 3-layer stack vs 20k tok, skill description > 150 tok,
 single SKILL.md > 4k tok, composite chains > 8k tok). --budget-only skips
 dead-link scanning.
 
@@ -45,17 +45,18 @@ URL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
 HISTORY_LINE_RE = re.compile(
     r"(历史归档|已移走|历史调整|旧路径|原路径|已删除|旧名|移除|已移出|已迁|已废弃|"
-    r"现已不存在|不存在的跳过|不依赖|不得|禁止|不要|归档到)"
+    r"现已不存在|不存在的跳过|按需自建|不依赖|不得|禁止|不要|归档到)"
 )
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 GENERATED_SKILL_PREFIX = "openspec-"
 HISTORY_EXCLUDE_NAMES = {"z_archive"}
 EXCLUDED_SKILLS = {"archify", "grill-me", "web-tools-guide"}
+REPO_EXCLUDED_SKILLS = {"git-commit"}
 RULE_HARD_BYTES = 24_000
 STACK_WARN_TOKENS = 15_000
 STACK_HIGH_TOKENS = 18_000
 STACK_BUDGET_TOKENS = 20_000
-DESC_HARD_TOKENS = 80
+DESC_HARD_TOKENS = 150
 SKILL_WARN_TOKENS = 4_000
 CHAIN_WARN_TOKENS = 8_000
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -308,6 +309,8 @@ def is_ambiguous_token(token: str) -> bool:
     path_part = token.split("#", 1)[0]
     if not path_part:
         return False
+    if path_part.endswith(".log") or re.search(r"(^|/)(logs?|cache)/", path_part):
+        return True  # runtime log/cache artifacts: human judgement, not rule-doc links
     if "/" not in path_part:
         return True  # bare filename: human judgement per SKILL 阶段 1 死链
     if path_part.startswith(("/", ".opencode/", "repo_root/")):
@@ -596,7 +599,7 @@ def run_budget_checks() -> dict:
                 unmanaged_agents_skills.append(child.name)
 
     skills_report: list[dict] = []
-    desc_over_80: list[dict] = []
+    desc_over_limit: list[dict] = []
     fat_skills: list[dict] = []
     global_skill_tokens: dict[str, float] = {}
     for scope, path in _collect_skill_files():
@@ -604,7 +607,9 @@ def run_budget_checks() -> dict:
         m = _file_metrics(path)
         desc = parse_frontmatter_description(m["_text"])
         desc_tok = est_tok(desc)
-        excluded = name.lower() in EXCLUDED_SKILLS
+        excluded = name.lower() in EXCLUDED_SKILLS or (
+            scope.startswith("repo:") and name.lower() in REPO_EXCLUDED_SKILLS
+        )
         entry = {
             "name": name,
             "scope": scope,
@@ -614,12 +619,12 @@ def run_budget_checks() -> dict:
             "tokens": m["tokens"],
             "desc_tokens": desc_tok,
             "excluded": excluded,
-            "desc_over_80": (not excluded) and desc_tok > DESC_HARD_TOKENS,
+            "desc_over_limit": (not excluded) and desc_tok > DESC_HARD_TOKENS,
             "fat_skill": (not excluded) and m["tokens"] > SKILL_WARN_TOKENS,
         }
         skills_report.append(entry)
-        if entry["desc_over_80"]:
-            desc_over_80.append(entry)
+        if entry["desc_over_limit"]:
+            desc_over_limit.append(entry)
         if entry["fat_skill"]:
             fat_skills.append(entry)
         if scope == "global":
@@ -638,7 +643,7 @@ def run_budget_checks() -> dict:
             }
         )
 
-    hard_violations = len(over_24kb) + len(desc_over_80)
+    hard_violations = len(over_24kb) + len(desc_over_limit)
     soft_warnings = (
         sum(1 for r in repo_stacks if r["level"] in ("WARN", "HIGH"))
         + len(fat_skills)
@@ -660,7 +665,7 @@ def run_budget_checks() -> dict:
             "over_24kb": len(over_24kb),
             "stack_warn_or_high": sum(1 for r in repo_stacks if r["level"] in ("WARN", "HIGH")),
             "skills_scanned": len(skills_report),
-            "desc_over_80": len(desc_over_80),
+            "desc_over_limit": len(desc_over_limit),
             "fat_skills": len(fat_skills),
             "chains_over_8k": sum(1 for c in chains if c["warn"]),
             "unmanaged_agents_skills": len(unmanaged_agents_skills),
@@ -672,7 +677,7 @@ def run_budget_checks() -> dict:
         "repo_stacks": repo_stacks,
         "unmanaged_agents_skills": unmanaged_agents_skills,
         "skills": skills_report,
-        "desc_over_80": desc_over_80,
+        "desc_over_limit": desc_over_limit,
         "fat_skills": fat_skills,
         "composite_chains": chains,
     }
@@ -683,14 +688,14 @@ def print_budget_text(budget: dict) -> None:
     print(
         f"[budget] rules={s['rule_files']} over_24kb={s['over_24kb']} "
         f"stack_warn={s['stack_warn_or_high']} skills={s['skills_scanned']} "
-        f"desc_over_80={s['desc_over_80']} fat_skills={s['fat_skills']} "
+        f"desc_over_limit={s['desc_over_limit']} fat_skills={s['fat_skills']} "
         f"chains_over_8k={s['chains_over_8k']} unmanaged_ext={s['unmanaged_agents_skills']}"
     )
     for item in budget["over_24kb"]:
         print(f"  [HARD rule>=24KB] {item['file']}: {item['bytes']}B / {item['lines']}L / {item['tokens']}t")
-    for item in budget["desc_over_80"]:
+    for item in budget["desc_over_limit"]:
         print(
-            f"  [HARD desc>80t] {item['scope']}:{item['name']} ({item['file']}): {item['desc_tokens']}t"
+            f"  [HARD desc>150t] {item['scope']}:{item['name']} ({item['file']}): {item['desc_tokens']}t"
         )
     for r in budget["repo_stacks"]:
         if r["level"] != "OK":

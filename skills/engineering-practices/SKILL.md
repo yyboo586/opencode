@@ -1,12 +1,12 @@
 ---
 name: engineering-practices
-description: 工程实践原则：错误不吞、依赖注入、标准库优先、不做无谓封装、契约与实现一致；写 / 改 / 重构代码、代码审核前加载。
+description: 代码与脚本工程实践原则：错误不吞、显式依赖注入、标准库优先、不做无谓封装、契约与实现一致。写/改/重构业务代码、运维部署脚本及代码审核前加载。
 ---
 
 # engineering-practices — 工程实践原则
 
 > 本 skill 是工程实践原则的唯一真相源；`AGENTS.md` §3 只负责触发，具体定义、反例、自检都在这里。
-> 配置单源 / 启动 fail-fast / 数据库时间约定见工作区 `AGENTS.md` 的「工程约束」；测试走 `tdd`；审核流程走 `code-review`。
+> 配置单源见工作区 `AGENTS.md` 的「工程约束」；启动 fail-fast / 数据库时间约定见各仓 `AGENTS.md`；测试走 `tdd`；审核流程走 `code-review`。
 
 ## 错误不吞
 
@@ -115,6 +115,7 @@ type UserFinder interface {
 ## 编辑与检查节奏
 
 - **同一文件 3 次阈值**：同一文件第 3 次 edit 前先停下来输出 ≤5 行变更清单（要改哪几段、验证什么），或改用一次 write/脚本；连续 read/edit 同一文件 3 次以上照此执行；≥10 次禁止继续增量 edit，改脚本一次写回；批量文档追加算一次变更。
+- **批量改动/迁移**：单文件 edit ≤5 次，>10 个文件改用脚本；动手前先出清单 + diff 再执行（与上条的 3 次停顿阈值、≥10 次硬禁并行执行）。
 - **重复检查合并**：同一目标连续 3 条以上检查命令（`grep` / `sed` / `ls` / `git diff` / `git status`）合并成一次调用或一个脚本，避免来回往返。
 - **长文档先定结构**：改大型 README / 规则文档前先列章节和事实清单，再一次写回；不要边改边反复全文重读。
 
@@ -144,4 +145,5 @@ END_TS=$(date '+%F %T'); echo "END=$END_TS ELAPSED=$((END_EPOCH-START_EPOCH))s"
 |---|---|
 | 测试规范 | `tdd` skill |
 | 审核流程 / 清单 / 不变量 | `code-review` skill |
-| 配置单源 / 启动 fail-fast / 数据库时间 | 工作区 `AGENTS.md` 的「工程约束」 |
+| 配置单源 | 工作区 `AGENTS.md` 的「工程约束」 |
+| 启动 fail-fast / 数据库时间 | 各仓 `AGENTS.md` |

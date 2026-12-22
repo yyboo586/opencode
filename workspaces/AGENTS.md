@@ -47,11 +47,11 @@
 
 > `/mnt/d` 是 9p 机械盘，全树搜索会打满磁盘；本节优先于全局「工具选型」。
 
-- 从工作区根启动时，先按全局「跨仓库引用约定」定位仓库并进入或指定路径；搜索路径只能是具体仓库/子目录，禁止 `.`、工作区根绝对路径、`..`。专用搜索/枚举工具（若有）或 `rg`/`find` 必须显式带路径。
+- 从工作区根启动时，先按全局「工作区契约」定位仓库并进入或指定路径；搜索路径只能是具体仓库/子目录，禁止 `.`、工作区根绝对路径、`..`。专用搜索/枚举工具（若有）或 `rg`/`find` 必须显式带路径。
 - 仓内优先 `git grep -n '<pattern>'`；非 git 或未跟踪文件用专用搜索工具（带路径）或 `rg`（带路径+排除）；shell `grep -r` 不作为入口。
 - 禁止 `rg --hidden`；禁止在工作区根跑 `rg`/`grep -r`/`find`；跨仓搜索先说明范围，无法确定仓库时逐仓 `git grep`。
 - `rg`/`grep` 必须排除：`.git`、`node_modules`、`vendor`、`.venv`、`bin`、`dist`、`cache`、`logs`、`z_刷机`、`z_archive`、`local`、`cmd/replay/data`、`*.iso`、`*.img`、`*.tar*`、`*.jsonl`。
-- 单次搜索 >60s 无结果先停并缩小范围；单次命令时限不替代全局「工具预算」。
+- 单次搜索 >60s 无结果先停并缩小范围。
 
 ## 本地运行（AI 执行）
 
@@ -76,36 +76,3 @@
 - 环境差异用显式变量或渲染表达，不靠"本地改一份"。
 - 改配置走同一入口，改完校验渲染结果。
 - 自检：同一个 key 全仓 grep 是否多处定义？改一个值要改几个地方（>1 就是双源）？
-
-### 启动 fail-fast
-
-**定义**：关键依赖缺失、非法、结构不匹配时，启动必须失败；不允许带病运行、静默降级、读缓存兜底。
-
-- 必填配置缺失或非法 → 返回 error，`main` 退出，错误写清缺什么、怎么修。
-- 不在启动路径做重活（大表 DDL、全量迁移）；DDL 与启动解耦，单步独立预算。
-- 结构不匹配只读预检查 + fail-fast，不自动 ALTER；错误内联可执行的手工 SQL。
-- 不允许"Nacos 不可用就读本地 cache/明文配置"的兜底。
-- 健康检查要探真实依赖，固定返回 pong 不算。
-- 自检：删一个必填配置，服务是否起不来且报错可操作？启动路径有没有全表扫描、建索引、数据迁移？
-
-### 数据库时间约定
-
-- **时间列一律 `BIGINT` epoch ms（UTC 毫秒）**，禁止 `timestamptz` / `timestamp` / `DATETIME` 列。
-- **禁止 SQL 侧时间函数**：`now()` / `current_date` / `current_timestamp` / `date_trunc` / `to_timestamp`。时间在应用侧计算后以 int64 入参。
-- 例外：一次性迁移脚本读取历史 DATETIME 列时，必须显式锁定会话时区（如 `SET SESSION time_zone='+00:00'`）并在脚本内注明。
-
-## 仓库搬迁 checklist
-
-移动/重命名仓库后，同一次操作内更新：
-
-1. `README.md` 仓库表。
-2. 工作区记忆根 `MEMORY.md`（全局仓 `workspaces/.opencode/MEMORY.md`）对应分组（Deployment/Practice 例外读本仓）。
-3. 各仓 `go.mod` 的 `replace` 相对路径（含 `rbIotDataserver/cmd/verify` 这类深层子模块）。
-4. 启动/构建脚本里的相对路径（`../<repo>`、`/mnt/d/platform/<repo>`）。
-5. 跨仓文档里的绝对路径（`Practice/`、`Deployment/.opencode/`）；历史归档不改。
-
-## 验证与归档
-
-- 搬完先 `ls <新路径>`，再跑受影响模块的 `go list`/`go build`；现行文档不应再有旧路径（历史归档除外）。
-- 记忆改动后按 `tracking-memory` skill 跑 `memory-lint`（工作区根 + Deployment/Practice 各一次）。
-- 根 `z_archive/` 的保留策略以 `README.md` 为准；归档不删除，清理按全局 `AGENTS.md` 操作红线（含 `/tmp` 余量检查）。

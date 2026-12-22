@@ -3,7 +3,7 @@ title: rbEdgeServer 事实与待办
 type: note
 topic: rbedge-todo
 date: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-22
 repo: rbEdgeServer
 summary: rbEdgeServer 事实（rblog 缺陷 / 慢链取证摘要）与待办台账
 template: fact-todo-v1
@@ -90,6 +90,7 @@ template: fact-todo-v1
 - 摘要：网关同一子设备只保留一个 pending，同设备并发会 ACK 覆盖（A 无回执、B 双回执）；边缘采用同设备单飞规避，网关固件修仍是根治方向。12/03 规则链测试自触发不纳入。
 - 需求详情（目标/验收、方案决策、证据链、实施现状与边界）见需求文档：[边缘控制回执异常：同设备 ACK 覆盖](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md)。
 - 2026-12-16 更新：工作区已完成设备状态机合并重构（未提交、未部署）；网关 `requestId` 不去重已实测，非幂等命令重试风险仍在，详见 [需求文档](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) 与 [网关设备文档](网关设备-CE18ADB08289.md)。
+- 2026-12-22 更新：需求分析按 R1–R8 重写并定阶段一口径（覆盖仅 `CommandDispatcher` 控制 API、同网关同设备；ACK 超时不重试、保留 publishWithRetry 风险边界 D9；阶段一不加 cooldown；async 最终结果保持现状；统一网关级 250ms + 测试环境观察）；方案台账移除废弃项、阶段二/暂缓事项后移并重编号 D1–D11，实施现状按 `deviceLane`/`ringQueue` 校正。详见 [需求文档](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md)。
 
 ### T4 网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0）
 

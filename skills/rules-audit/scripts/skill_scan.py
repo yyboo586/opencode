@@ -31,7 +31,21 @@ import _agy_reader as agy  # noqa: E402
 import session_audit as sa  # noqa: E402
 
 EXCLUDED_SKILLS = {"archify", "grill-me", "web-tools-guide"}
+GLOBAL_SKILLS_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 HEREDOC_RE = re.compile(r"<<-?\s*[\w'\"]")
+
+
+def list_installed_global_skills(skills_dir=GLOBAL_SKILLS_DIR):
+    if not os.path.isdir(skills_dir):
+        return []
+    names = []
+    for entry in sorted(os.listdir(skills_dir)):
+        if entry.lower() in EXCLUDED_SKILLS:
+            continue
+        full = os.path.join(skills_dir, entry)
+        if os.path.isdir(full) and os.path.isfile(os.path.join(full, "SKILL.md")):
+            names.append(entry)
+    return names
 AGY_READ_TOOLS = {"read_file", "view_file"}
 AGY_EDIT_TOOLS = {"edit_file", "write_file", "replace_file_content", "multi_replace_file_content", "write_to_file"}
 AGY_SHELL_TOOLS = {"run_command", "bash", "execute_command"}
@@ -480,6 +494,10 @@ def build(args):
             "sessions": session_entries,
         }
 
+    installed_skills = list_installed_global_skills()
+    seen_lower = {k.strip().lower() for k in skills_out}
+    zero_sample_skills = [n for n in installed_skills if n.lower() not in seen_lower]
+
     return {
         "generated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "window": {
@@ -493,6 +511,8 @@ def build(args):
         "source_notes": source_notes,
         "excluded_sessions": sorted(exclude),
         "excluded_skills": sorted(EXCLUDED_SKILLS),
+        "installed_global_skills": installed_skills,
+        "zero_sample_skills": zero_sample_skills,
         "thresholds": {"low_max": args.low_max, "mid_max": args.mid_max},
         "totals": {
             "sessions": total_sessions,
@@ -544,7 +564,9 @@ def print_markdown(data):
     print("|---|---:|")
     print(f"| 会话 | {totals['sessions']}（opencode {data['sources']['opencode']} / agy {data['sources']['agy']}） |")
     print(f"| 有 skill 调用的会话 | {totals['sessions_with_skill_calls']} |")
+    zero_samples = data.get("zero_sample_skills") or []
     print(f"| skill 数（未排除） | {len(data['skills'])} |")
+    print(f"| 0 样本全局 skill | {len(zero_samples)}（{', '.join(zero_samples) or '无'}） |")
     print(f"| 排除 skill | {', '.join(data['excluded_skills']) or '（无）'} |")
     print(f"| 排除会话 | {', '.join(data['excluded_sessions']) or '（无）'} |")
     for note in data.get("source_notes") or []:

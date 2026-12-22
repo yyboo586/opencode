@@ -57,7 +57,7 @@
 
 ## 会话效率审计（方法与口径）
 
-**步数只是筛查信号，不是效率判定。** 长轮可能是复杂任务正常推进；短轮也可能反复失败/返工。本审计先用步数和不重复操作筛出候选，再用摩擦信号、任务类型与结果复核判断是否值得改规则；只有按 `rules-audit` 阶段 3.4 下钻（`session_id + turn + 步骤`）后才能得出根因结论。
+**步数只是筛查信号，不是效率判定。** 长轮可能是复杂任务正常推进；短轮也可能反复失败/返工。本审计先用步数和不重复操作筛出候选，再用摩擦信号、任务类型与结果复核判断是否值得改规则；只有按 `rules-audit` 阶段 3.3 下钻（`session_id + turn + 步骤`）后才能得出根因结论。
 
 ### 数据源与范围
 
@@ -121,18 +121,13 @@
 
 #### 质量/结果（人工复核）
 
-脚本不判断任务是否完成/正确。优化规则前需按 `rules-audit` 阶段 3.4 读 `summary` → `turn` / `step`，核对：任务是否完成并验证、有没有用户返工、结果是否被接受。**先看质量/结果，再看摩擦和成本，最后才用步数排序。**
+脚本不判断任务是否完成/正确。优化规则前需按 `rules-audit` 阶段 3.3 读 `summary` → `turn` / `step`，核对：任务是否完成并验证、有没有用户返工、结果是否被接受。**先看质量/结果，再看摩擦和成本，最后才用步数排序。**
 
 ### 命令
 
+阶段 1/2 静态与 skill 扫描命令见 [static-audit.md](../static-audit.md) 与 [skill-audit.md](../skill-audit.md)；以下为会话效率审计（阶段 3）命令：
+
 ```bash
-# 阶段 1/2：死链 + 规则/skill 体积与 frontmatter 预算红线
-python3 ~/.config/opencode/skills/rules-audit/scripts/link_scan.py --budget
-
-# 阶段 3：双源 skill 使用机械全量扫描
-python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
-  --source both --since 2026-12-06 --until 2026-12-19 --exclude <SESSION_OR_UUID> --json
-
 # 阶段 3：双源会话效率 + ctx/Δctx/7 桶/compact 审计
 A=~/.config/opencode/skills/rules-audit/scripts/session_audit.py
 python3 "$A" --source both --mode full --since 2026-12-06 --until 2026-12-19 --exclude <SESSION_OR_UUID> --top 12 --json
@@ -169,4 +164,4 @@ python3 "$A" --source both --mode ctx --since 2026-12-06 --until 2026-12-19 --to
 1. 按固定窗口运行 `session_audit.py`（含 `--json`），记录命令、窗口、排除会话、执行时间。
 2. 阶段化全量评审：把效率指标写入阶段 3 报告；独立效率审计：新开 `YYYY-MM-DD-<baseline|retest>.md`。两者都须含分层汇总（主会话 / 子 Agent / 全量）+ 步数筛查（标注仅候选）+ 摩擦信号 + 任务类型分层 + 短轮高摩擦/高摩擦候选（doc-write 子 Agent 单列）；趋势对比只用同口径，不要用步数指标直接下“效率达标/未达标”结论。
 3. 在 `CHANGELOG.md` 对应表追加一行摘要和链接；不修改旧报告。
-4. 优化规则前按 `rules-audit` 阶段 3.4 下钻候选（先看结果/返工，再定根因：规则/skill、工具/脚本、任务性质）；只有根因在规则/skill 才改规则，并在下一份报告验证。
+4. 优化规则前按 `rules-audit` 阶段 3.3 下钻候选（先看结果/返工，再定根因：规则/skill、工具/脚本、任务性质）；只有根因在规则/skill 才改规则，并在下一份报告验证。

@@ -71,7 +71,7 @@ make lint          # golangci-lint run ./storage/...
 | 依赖 | 端口 | 用途 | 缺失后果 |
 |---|---|---|---|
 | openGauss | 5432 | 主库 `rb_edge`（统一账号 `rb_app`/口令见 run-local；表启动自建于 schema `edge`，服务启动链只建 schema 不自动建库） | 启动 fail-fast |
-| Nacos | 8848 | `rbEdgeServer/run.yaml` + `DEFAULT_GROUP/cipher-aes-platform-base.yaml`（`scripts/run-local.sh` 启动前覆盖发布） | 配置缺失/非法 → 启动 panic |
+| Nacos | 8848 | `rbEdgeServer` 组 `run.yaml` + `DEFAULT_GROUP/cipher-aes-platform-base.yaml`（`scripts/run-local.sh` 启动前覆盖发布） | 配置缺失/非法 → 启动 panic |
 | EMQX | 1883 | 本地 + 远端 MQTT（本地播种均指向它） | 连接重试，消息链路不可用 |
 | endpoint mock | 9096 | 替代 rbendpoint（gRPC） | `endpoint-port` 空/"0" → 启动 panic；mock 未起 → 启动可过、转发报错重试 |
 | http mock | 9999 | 替代 DU + 远端 IoT（device-serial/serverready/license/alert/query） | `device-serial-url` 请求失败 → 启动 panic |

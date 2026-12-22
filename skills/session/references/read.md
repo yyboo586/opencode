@@ -42,7 +42,7 @@ python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 - `--full` 关闭文字/工具输出截断；`--system` 仅为兼容保留，SQLite 模式
   没有请求快照，会明确提示。
 - `raw` 默认截断工具输出；用户没要全文就不要加 `--full`。
-- 会话效率审计/长轮分析不属于本 skill：见 `~/.config/opencode/skills/rules-audit/SKILL.md` 与 `references/audit/`。
+- 会话效率审计/长轮分析不属于本 skill：见 `~/.config/opencode/skills/rules-audit/SKILL.md` 与 `~/.config/opencode/skills/rules-audit/references/audit/`。
 
 ## 读取层级
 

@@ -23,10 +23,11 @@
 - [rblogserver 事实与待办](tracking/rblogserver.md) — 现行（2026-12-16）
 
 ### rbEdgeServer
-- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-17）
-- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-19）
+- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-22）
+- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-22）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
 - [rblog 模块设计缺陷分析](tracking/rblog模块设计缺陷分析.md) — 2026-12-16
+- [rbEdgeServer ACK 改造代码掌控与接管](tracking/rbEdgeServer_ACK改造代码掌控与接管.md) — 2026-12-22
 
 ### rbiotserver
 - [rbiotserver 事实与待办](tracking/rbiotserver.md) — 现行（2026-12-16）

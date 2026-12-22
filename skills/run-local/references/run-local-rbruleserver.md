@@ -40,7 +40,7 @@ template: howto-v1
   - `log_event_min_level`（trace/debug/info/warn/error/off，默认 info）、`log_event_queue_size`（默认 1024）、`node_span`（false 只记录链 span，true 恢复逐节点 span）。
 - TSL 平台：`[tsl_platform] enable/base_url/token/tsl_api_path/command_service_path/command_property_path/lastdata_path/page_size/request_timeout_seconds`（当前 base_url `http://192.168.0.218:8008`）。
 - 生产配置路径（现行）：
-  - 边缘包：`Deployment/边缘服务器/1.7.3/config/rule/config/config.conf`（`emq_server=172.172.0.12:1883`；镜像 `rbruleserver:1.2.0`），编辑器资源在同目录 `editor/`。
+  - 边缘包：`Deployment/边缘服务器/1.7.2b/config/rule/config/config.conf`（`emq_server=172.172.0.12:1883`；镜像 `rbruleserver:1.2.0`），编辑器资源在同目录 `editor/`。
   - 物联网包：`Deployment/物联网服务器/1.7.1-ChengDu-Bank/arm/config/rule/config/config.conf`（`emq_server=172.172.0.12:1883`）；仓库内这份配置本来就是本机地址版。
 - 生效方式：改文件后重启进程；没有热更新，也不需要播种配置。
 
@@ -51,7 +51,7 @@ template: howto-v1
    - `go.mod` 要求 go 1.24.7；本机 Go 1.22.12 会由 `GOTOOLCHAIN=auto` 自动下载工具链（需网络，首次较慢）。
 3. 启动（**仓根**）：`./bin/rbruleserver -c ./config/config.conf`
    - `data/`、`log/` 启动自建；端口需空闲：9393 / 9527。
-4. 可选 Web 编辑器：把 `Deployment/边缘服务器/1.7.3/config/rule/editor/` 拷到仓根 `editor/`（HTTP UI 静态资源；纯 API/数据链路不需要）。
+4. 可选 Web 编辑器：把 `Deployment/边缘服务器/1.7.2b/config/rule/editor/` 拷到仓根 `editor/`（HTTP UI 静态资源；纯 API/数据链路不需要）。
 
 ## 成功判据
 

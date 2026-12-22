@@ -1,6 +1,6 @@
 ---
 name: session
-description: 会话读取与记忆沉淀：读本机 opencode 会话（摘要/单轮/单步/原文/接手摘要），或把当前会话按 topic 拆成 task/note/topic 候选；读取只读，沉淀需用户勾选后才写。触发：读/看/查 session、上次会话、session 记录、接手会话、会话提取/分析/整理/沉淀、写进记忆。
+description: 读取本机 OpenCode 会话记录（看列表、摘要、单轮、原文或接手上次会话），也可把讨论整理成记忆候选，经用户勾选后才写入。触发：读/查 session、上次会话、接手会话、会话复盘整理、沉淀进记忆。
 ---
 
 # session — 会话读取与沉淀
