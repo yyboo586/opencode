@@ -1,3 +1,6 @@
 {
-  "roots": ["/mnt/d/platform"]
+  "roots": [
+    "/mnt/d/platform",
+    "/home/yyboo/.config/opencode/practice"
+  ]
 }

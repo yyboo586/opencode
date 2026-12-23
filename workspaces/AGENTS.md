@@ -17,7 +17,7 @@
 ## 记忆入口
 
 - 记忆根、索引、例外仓库的事实见 `README.md`「记忆层」；工作区记忆根 = `~/.config/opencode/workspaces/.opencode/`（2026-12-15 迁入，随全局仓 Git）。本文件只写加载顺序。
-- 记忆根 `MEMORY.md` 按需读：跨仓/历史排障、记忆读写或需要活跃索引时先读 `~/.config/opencode/workspaces/.opencode/MEMORY.md`（例外根读本仓索引）；纯概念问答或单点编码可跳过。主题检索用 `memory-lint --search <关键词>`；涉及仓库时按 README 分组，Deployment/Practice 读本仓索引。
+- 记忆根 `MEMORY.md` 按需读：跨仓/历史排障、记忆读写或需要活跃索引时先读 `~/.config/opencode/workspaces/.opencode/MEMORY.md`（例外根读本仓索引）；纯概念问答或单点编码可跳过。主题检索用 `memory-lint --search <关键词>`；涉及仓库时按 README 分组，Deployment 读本仓索引（Practice 记忆根已停用，原文档暂存 `wiki/memory/`）。
 - 写 / 改 / 归档 / 移动前加载 `tracking-memory` skill（含更新已有 tracking 台账；仅授权执行任务不等于授权写记忆，需用户明确要求或先问）；分层、路由、模板以该 skill 为准。
 - 工作区根无 `.opencode/`（2026-12-19 起 relay / commands / 依赖已移除，规则改由全局 `instructions` 注入）；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`archive/`、`MEMORY.md`；仍保留 memory 的例外根另含 `memory/`）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
 
@@ -28,7 +28,7 @@
 | 代码、配置源文件、可编辑工程 | 对应仓库；不放 `z_archive/` |
 | 跨服务黑盒测试 | `z_pytest/<服务>/` |
 | 单仓测试 | 对应仓库的测试目录 |
-| 记忆（任务 / 主题 / 参考） | 按全局 `tracking-memory` skill：工作区只保留 `tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/`；部署域 `Deployment/.opencode/` 与未迁仓例外 `Practice/.opencode/` 均用 `tracking/` 的 `fact-todo-v1` 事实+待办文档（2026-12-16 起无 `memory/`） |
+| 记忆（任务 / 主题 / 参考） | 按全局 `tracking-memory` skill：工作区只保留 `tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/`；部署域 `Deployment/.opencode/` 用 `tracking/` 的 `fact-todo-v1` 事实+待办文档（2026-12-16 起无 `memory/`）；Practice 知识库原记忆文档暂存 `~/.config/opencode/practice/wiki/memory/`（2026-12-23 记忆根已停用，待整理） |
 | 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs） |
 | 图表产物、现场证据（含 archify 产物） | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README（清单/SHA/再生成命令）；archify 产物用全局 `archify` skill 生成 |
 | 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |

@@ -1,0 +1,4 @@
+deploy/.env
+bin/
+results/*.csv
+*.log

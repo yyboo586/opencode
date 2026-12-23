@@ -17,7 +17,7 @@
 
 - `MEMORY.md` 是位置索引：按位置列文档，不复制摘要。
 - `MEMORY-ARCHIVE.md` 只收终态文档；活跃文档不进。
-- 工作区 `MEMORY.md` 只列本根 `tracking/` 条目；例外根（Deployment / Practice）`MEMORY.md` 只列本仓 `tracking/` 条目；各根均无 `memory/` 层。例外根条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
+- 工作区 `MEMORY.md` 只列本根 `tracking/` 条目；例外根（Deployment）`MEMORY.md` 只列本仓 `tracking/` 条目；各根均无 `memory/` 层。例外根条目只在本仓 `MEMORY.md` 维护，工作区 `MEMORY.md` 只在 `## 仓库记忆入口` 放链接，不复制详情。
 
 ## 2. 原子顺序
 

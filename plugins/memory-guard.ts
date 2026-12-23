@@ -51,7 +51,6 @@ function configuredRoots(): string[] {
   return [
     join(HOME, ".config", "opencode", "workspaces"),
     join(workspace, "Deployment"),
-    join(workspace, "Practice"),
   ];
 }
 

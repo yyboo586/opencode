@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package lab;
+
+option go_package = "lab/pb";
+
+// 复刻 rbiotserver bypass 服务的最小形态：
+// 服务端 server-stream 推送，客户端只 Recv 不 Send。
+service RbBypassData {
+  rpc ForwardData(ForwardDataRequest) returns (stream ForwardDeviceData);
+}
+
+message ForwardDataRequest {
+  string data = 1;
+}
+
+message ForwardDeviceData {
+  uint32 datatype = 1;
+  string data = 2;
+}

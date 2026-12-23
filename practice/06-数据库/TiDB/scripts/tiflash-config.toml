@@ -1,0 +1,28 @@
+# TiFlash 配置文件
+# 用于 TiDB 完整集群部署
+#
+# 关键配置说明：
+# 1. listen_host = "0.0.0.0" - 允许跨容器访问
+# 2. pd_addr = "pd:2379" - 注册到 PD
+# 3. status-addr = "0.0.0.0:20292" - TiFlash proxy 状态端口（跨容器）
+
+listen_host = "0.0.0.0"
+tmp_path = "/tmp/tiflash"
+
+[storage.main]
+dir = [ "/var/lib/tiflash/data" ]
+
+[flash]
+service_addr = "0.0.0.0:3930"
+
+[flash.proxy]
+addr = "0.0.0.0:20170"
+advertise-addr = "tiflash:20170"
+engine-addr = "tiflash:3930"
+advertise-engine-addr = "tiflash:3930"
+data-dir = "/var/lib/tiflash/proxy"
+status-addr = "0.0.0.0:20292"
+advertise-status-addr = "tiflash:20292"
+
+[raft]
+pd_addr = "pd:2379"

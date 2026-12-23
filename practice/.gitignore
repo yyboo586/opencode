@@ -1,0 +1,17 @@
+*.txt
+*.rdb
+*.prof
+*.exe
+*.pyc
+__pycache__/
+
+.*/bin/
+[Bb]in/
+*.tar.gz
+*.tar
+*.log
+
+系统设计/日志系统设计/*/bin/
+系统设计/日志系统设计/log-server-mvp/bench-results
+系统设计/日志系统设计/rblogclient/scripts/bench-results
+workbench/bin/

@@ -13,10 +13,10 @@
 | 层 | 位置 | 放什么 | 生命周期 |
 |---|---|---|---|
 | 索引 | 记忆根 `MEMORY.md`（工作区唯一入口）+ 例外根 `MEMORY.md` | 按位置列本根/本仓 `tracking/` 文档；工作区只放例外根入口链接，不复制条目 | 人工维护分组 |
-| 任务 | `<memory-root>/tracking/` 或 `<deployment-root>/.opencode/tracking/` 或 `Practice/.opencode/tracking/` | `type: task` + `template: feature-v1`：有交付物、会结束的工作项；单仓 task 默认聚合到一篇主台账（待办为 `###` 子章节）；跨仓或用户指定主题可单独立文 | 有生命周期（见状态机） |
+| 任务 | `<memory-root>/tracking/` 或 `<deployment-root>/.opencode/tracking/` | `type: task` + `template: feature-v1`：有交付物、会结束的工作项；单仓 task 默认聚合到一篇主台账（待办为 `###` 子章节）；跨仓或用户指定主题可单独立文 | 有生命周期（见状态机） |
 | 主题/参考笔记 | 同上 | `type: note` + `template: note-v1`（时间线）或 `fact-todo-v1`（`## 事实` + `## 待办`：长期事实/参考/仓库主文档）；无 `status` | 持续更新或归档 |
 | 关联资产 | 工作区/跨仓：`<memory-root>/assets/<资产名>/`；单仓：`<repo>/.opencode/assets/<资产名>/` | 测试工具、操作脚本、任务证据截图（含归档文档截图）；每目录一份 `README.md` | 只过时，不闭环 |
-| 归档 | `<memory-root>/archive/tracking/<repo>/`、`<deployment-root>/.opencode/archive/tracking/`、`Practice/.opencode/archive/` | 终态任务/终态笔记本体；索引在各根 `archive/MEMORY-ARCHIVE.md` | 只追加，不删除 |
+| 归档 | `<memory-root>/archive/tracking/<repo>/`、`<deployment-root>/.opencode/archive/tracking/` | 终态任务/终态笔记本体；索引在各根 `archive/MEMORY-ARCHIVE.md` | 只追加，不删除 |
 
 - 服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json`、`assets/` 和运行时产物；记忆文件（`MEMORY.md`/`tracking/`/`archive/`/`memory/`）只在记忆根。本 skill 不硬编码仓库清单。
 
@@ -41,7 +41,7 @@
 
 **流转细则**（核心不变量与准入原则见 `../SKILL.md §2`）：
 
-1. **活跃 → 终态**：改 `status`（仅 task）→ `mv` 到所在根 `archive/tracking/<repo>/`（部署域 `<deployment-root>/.opencode/archive/tracking/`；Practice `Practice/.opencode/archive/`）→ 活跃索引移出、归档索引追加（例外根只改本仓）→ 清理/改写其它活跃文档指针 → 跑 `memory-lint`。文件动作与索引改动同批完成（授权见 `../SKILL.md §3`），不自动 commit；步骤见 `index-sync.md`。
+1. **活跃 → 终态**：改 `status`（仅 task）→ `mv` 到所在根 `archive/tracking/<repo>/`（部署域 `<deployment-root>/.opencode/archive/tracking/`）→ 活跃索引移出、归档索引追加（例外根只改本仓）→ 清理/改写其它活跃文档指针 → 跑 `memory-lint`。文件动作与索引改动同批完成（授权见 `../SKILL.md §3`），不自动 commit；步骤见 `index-sync.md`。
 2. **终态准入补充**：实现完未验收只能保持活跃态，必要时在 `blocker` 写受阻原因；`已放弃` 需用户拍板；`已被取代` 必写 `superseded_by`。
 3. **独立需求/专题文档与主台账联动**：独立 `task` 活跃期由主台账 `<repo>.md` 留简要摘要/待办行/指针；需求文档「实施现状」活跃期留空，不填进度或流水；归档时该节补一句话并关联 Git commit hash，同批删主台账对应待办行、摘要章节与活跃指针。
 4. **位置/状态不变量**：`archive/MEMORY-ARCHIVE.md` 只收终态文档；活跃 `tracking/` 无终态 status；note 类无 `status`。

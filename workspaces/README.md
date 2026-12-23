@@ -15,7 +15,6 @@
 | 目录 | 职责 | 备注 |
 |------|------|------|
 | `Deployment/` | 部署包与现场交付（物联网服务器 / 边缘服务器安装包、配置、脚本、现场记录）及 Nacos 升级验证工程（`Nacos/`） | 固件制作 / 刷机工具已移到 `z_刷机/` |
-| `Practice/` | 知识库（Go / 网络 / 数据库 / 中间件 / Docker）与 `workbench` 工具 | 未迁仓的记忆存量在本仓 `.opencode/` |
 | `rbEdgeServer/` | 边缘网关 Go 服务 | |
 | `rbiotserver/` | IoT Go 服务 | |
 | `rblogserver/` | 日志 / 链路 Go 服务 | |
@@ -23,6 +22,8 @@
 | `rbIotDataserver/` | IoT 数据服务（gRPC、openGauss） | |
 | `ruibo_bank/` | 银行侧 PHP 应用 | |
 | `z_rb/` | 共享库 / 辅助仓分组（`z_` 前缀使非主仓排序靠后） | 见下表 |
+
+> 2026-12-23 起知识库 `Practice` 迁入全局配置仓 `~/.config/opencode/practice/`（只保留这一份），工作区根不再有 `Practice/`；人类导航见 `practice/README.md`，AI 规则见 `practice/AGENTS.md`，记忆层见下方「记忆层」。
 
 ### z_rb/ 下的仓库
 
@@ -73,7 +74,7 @@
 |----|------|------|------|
 | 工作区 | `~/.config/opencode/workspaces/.opencode/` | `MEMORY.md` | 只有 `tracking/` + `archive/` + `assets/`（无 `memory/`）；随全局仓 Git |
 | 部署域例外 | `Deployment/.opencode/` | `MEMORY.md` | 保留 `tracking/`（含 `fact-todo-v1` 事实+待办专题）、`archive/`、`assets/`；2026-12-16 起无 `memory/`，随 Git 追踪 |
-| 未迁仓例外 | `Practice/.opencode/` | `MEMORY.md` | 保留项目级 `tracking/`（含 `fact-todo-v1`）、`archive/`；2026-12-16 起无 `memory/`，随 Git 归档 |
+| Practice 知识库（已停用） | `~/.config/opencode/practice/wiki/memory/` | `MEMORY.md` | 2026-12-23 原 `.opencode/` 记忆根文档（MEMORY / tracking / archive / baseline）暂迁至此，待后续整理；不再按记忆根校验 |
 
 > 2026-12-16 起 `TOPICS.md` 主题索引退役：工作区 / Deployment / Practice 均已移除，`memory-lint` 不再校验。
 
@@ -86,7 +87,7 @@
 | `archive/tracking/<repo>/` | 上述笔记的终态本体；索引在 `archive/MEMORY-ARCHIVE.md`；部署域归档在 Deployment 仓 |
 | `assets/` | 跨仓资产（可选）；单仓资产放各仓 `.opencode/assets/`；结构同项目根 |
 | `memory-lint-baseline.json` | 工作区记忆根的历史欠账基线 |
-| `external-roots.json` | 跨根链接白名单（`/mnt/d/platform`），供 `memory-lint` 校验外链 |
+| `external-roots.json` | 跨根链接白名单（`/mnt/d/platform`、`/home/yyboo/.config/opencode/practice`），供 `memory-lint` 校验外链 |
 
 > 2026-12-16 工作区 `memory/` 退役明细：5 篇 `run-local.md` 迁 `skills/run-local/references/run-local-<repo>.md`；参考/分析/决策备查 5 篇转 `tracking/` note；网关设备画像迁 `Deployment/.opencode/tracking/`（2026-12-17 改归工作区 `tracking/`，供 rbEdge 分析与无 Deployment 主机复用）。Practice 5 篇 `memory/`（WSL 运维 2 + Q-A 3）转 `tracking/` `fact-todo-v1`。`memory-lint --repo ~/.config/opencode/workspaces` 继续校验 `tracking/`/`archive/` 与外链。
 
@@ -95,7 +96,7 @@
 - 2026-12-19 起工作区根 `.opencode/` 已移除（原 relay、opsx 命令、`package*.json` 与 `node_modules/` 归档到 `/tmp/opencode/`；opsx 命令已下沉到各仓库）；工作区规则改由全局 `opencode.jsonc` 的 `instructions` 注入。
 - 服务仓只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 和运行时产物；`assets/` 可选。记忆目录的位置与例外根见上表，规则见 `tracking-memory` skill §1。
 - 已迁仓（2026-11-03；2026-11-24 项目索引与 memory 迁工作区）：`rblogserver` / `rbEdgeServer` / `rbiotserver` / `rbIotDataserver` / `rbruleserver` / `rbstorage` / `rb-mqtt-server-page` / `rb_log_go`。`rbstorage` / `rb_log_go` 在 `z_rb/` 下，`log` 为 `rb_log_go` 的旧名。
-- `Deployment`（2026-11-04；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1` 事实+待办专题）与 `Practice`（未迁仓；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1`）按上表维护；服务仓、工作区、Deployment、Practice 均无 `memory/` 层。
+- `Deployment`（2026-11-04；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1` 事实+待办专题）与 `Practice`（知识库，位于 `~/.config/opencode/practice/`；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1`）按上表维护；服务仓、工作区、Deployment、Practice 均无 `memory/` 层。
 
 ### 记忆协同机制（事实）
 
@@ -103,20 +104,20 @@
 
 | 层 | 位置 | 归属 |
 |----|------|------|
-| 索引 `MEMORY.md` | 记忆根 `~/.config/opencode/workspaces/.opencode/`（服务仓唯一入口）+ `Deployment` / `Practice` 本仓 | 工作区 / 项目例外 |
+| 索引 `MEMORY.md` | 记忆根 `~/.config/opencode/workspaces/.opencode/`（服务仓唯一入口）+ `Deployment/.opencode/`（Practice 原文档暂存 `practice/wiki/memory/`，记忆根已停用） | 工作区 / 项目例外 |
 | 记忆 `memory/` | 2026-12-16 起工作区 / Deployment / Practice 均已退役（当前无活跃 memory 根） | 机制保留给未来例外根 |
 | 关联资产 `assets/` | 工作区/跨仓：记忆根 `assets/<资产名>/`；单仓：`<repo>/.opencode/assets/<资产名>/`（唯一资产根，含归档文档的截图） | 项目 |
-| 任务 / 主题笔记 `tracking/` | 记忆根 `tracking/`（平铺，代码/跨仓域）+ `Deployment/.opencode/tracking/`（部署域）+ `Practice/.opencode/tracking/`（未迁仓例外） | 工作区 / Deployment / Practice |
-| 归档 `archive/` | 记忆根 `archive/tracking/<repo>/` + `Deployment/.opencode/archive/tracking/` + `Practice/.opencode/archive/` | 工作区 / Deployment / Practice（终态条目 + 文档本体） |
+| 任务 / 主题笔记 `tracking/` | 记忆根 `tracking/`（平铺，代码/跨仓域）+ `Deployment/.opencode/tracking/`（部署域） | 工作区 / Deployment（Practice 记忆根已停用） |
+| 归档 `archive/` | 记忆根 `archive/tracking/<repo>/` + `Deployment/.opencode/archive/tracking/` | 工作区 / Deployment（终态条目 + 文档本体；Practice 原归档暂存 `practice/wiki/memory/archive/`） |
 
-- 工作区 `MEMORY.md` 的 `## Tracking` 只列工作区/服务仓条目，无 `## Memory` 分组；`Deployment` / `Practice` 仍按 `## 仓库记忆入口` 列本仓 `MEMORY.md` 链接，其活跃条目只在本仓 `MEMORY.md` 维护，工作区不复制详情。
-- **Git（2026-12-15 起）**：工作区记忆根随全局仓 `~/.config/opencode` Git 追踪；工作区根已无 `.opencode/`（2026-12-19 移除）。服务仓项目层、工作区、Deployment、Practice 均无记忆 `memory/` 层（2026-12-16 全部退役）。Deployment 的 `tracking/` / `archive/` / `assets/` 随 Deployment 仓追踪；Practice 的 `tracking/` / `archive/` 随 Practice 仓追踪。
-- **Practice 是存储策略不是例外**：`storage=git`，记忆层随 Git 归档（2026-08-18 起）；其余仓库维持透明（工作区记忆根例外，见上条）。
+- 工作区 `MEMORY.md` 的 `## Tracking` 只列工作区/服务仓条目，无 `## Memory` 分组；`Deployment` 仍按 `## 仓库记忆入口` 列本仓 `MEMORY.md` 链接（`Deployment/.opencode/MEMORY.md`）；Practice 记忆根已停用，原文档暂存 `~/.config/opencode/practice/wiki/memory/`，工作区入口链接指向暂存的 `MEMORY.md`。例外根活跃条目只在各自 `MEMORY.md` 维护，工作区不复制详情。
+- **Git（2026-12-15 起）**：工作区记忆根随全局仓 `~/.config/opencode` Git 追踪；工作区根已无 `.opencode/`（2026-12-19 移除）。服务仓项目层、工作区、Deployment、Practice 均无记忆 `memory/` 层（2026-12-16 全部退役）。Deployment 的 `tracking/` / `archive/` / `assets/` 随 Deployment 仓追踪；Practice 原 `tracking/` / `archive/` 文档现暂存于全局仓 `practice/wiki/memory/`（2026-12-23 起记忆根停用，待整理）。
+- **Practice 是存储策略不是例外**：`storage=git`，历史记忆文档随 Git 归档（2026-08-18 起）；2026-12-23 起知识库位于全局仓 `~/.config/opencode/practice/`，原记忆文档暂存 `practice/wiki/memory/`、记忆根已停用（待整理）；其余仓库维持透明（工作区记忆根例外，见上条）。
 
 ### 工具与例外
 
-- `memory-lint` 单一实现：`Practice/workbench/cmd/memory-lint` → 安装到 `~/.config/opencode/bin/memory-lint`；写入门：`~/.config/opencode/plugins/memory-guard.ts`。
-- 校验按记忆根跑：工作区记忆根执行 `memory-lint --repo ~/.config/opencode/workspaces`（目录包含 `.opencode`）；Deployment / Practice 各跑一次；服务仓不单独跑。
+- `memory-lint` 单一实现：`~/.config/opencode/practice/workbench/cmd/memory-lint` → 安装到 `~/.config/opencode/bin/memory-lint`；写入门：`~/.config/opencode/plugins/memory-guard.ts`。
+- 校验按记忆根跑：工作区记忆根执行 `memory-lint --repo ~/.config/opencode/workspaces`（目录包含 `.opencode`）；Deployment（`--repo /mnt/d/platform/Deployment`）跑一次（Practice 记忆根已停用，不再校验）；服务仓不单独跑。
 - 跨根链接：记忆根 `.opencode/external-roots.json` 列出允许的出仓根（当前 `/mnt/d/platform`），`memory-lint` 只放行白名单内的绝对/逃逸链接，其余仍报 `absolute_link` / `link_escape`。
 - 全局 `skills/` 是实体目录、所有项目共用；**例外**：`git-commit` 在 7 个存量仓仍有项目级副本（`z_rb/rb_log_go` / `z_rb/tsl` / `z_rb/visualdevice` / `rbEdgeServer` / `rbiotserver` / `rbruleserver` / `z_rb/rb-mqtt-server-page`），改动全局后须同步这 7 份，避免规则漂移。
 

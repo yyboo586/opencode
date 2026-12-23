@@ -1,0 +1,152 @@
+# ============================================================
+# TiDB 完整集群部署（PD + TiKV + TiDB + TiFlash）
+# ============================================================
+#
+# 启动命令：
+#   docker compose up -d
+#
+# 初始化（容器启动后手动执行）：
+#   mysql -h 127.0.0.1 -P 4000 -u root < init.tidb.sql
+#
+# 停止并清理：
+#   docker compose down -v
+#
+# 连接方式：
+#   mysql -h 127.0.0.1 -P 4000 -u root
+#
+# 验证集群状态：
+#   docker compose ps
+#   mysql -h 127.0.0.1 -P 4000 -u root -e "SHOW CONFIG WHERE name LIKE '%store%';"
+#
+# 排障文档：
+#   ../docs/tidb-deploy-troubleshooting.md
+#
+# ─── 启停顺序 ───
+# 启动: PD → TiKV → TiDB + TiFlash（并行）
+# 停止: docker compose down（无严格要求）
+#
+# ─── 资源限制 ───
+# PD: 0.5C / 512M    TiKV: 2C / 2G
+# TiDB: 2C / 3G      TiFlash: 2C / 2G
+# 总计：约 6.5C / 7.5G
+#
+# ─── 关键配置说明 ───
+# 1. TiKV gRPC/status 必须绑定 0.0.0.0（跨容器访问）
+# 2. TiDB 必须显式指定 --store=tikv（默认是 unistore）
+# 3. TiFlash 使用 TOML 配置文件注册 PD（不支持 --join）
+# 4. 数据卷未持久化，容器销毁后数据丢失
+
+services:
+  # ─── PD (Placement Driver) ───
+  # 集群调度中心，首次启动生成唯一 cluster ID
+  pd:
+    image: pingcap/pd:v8.5.0
+    container_name: tidb-pd
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+    ports:
+      - "2379:2379"
+      - "2380:2380"
+    command:
+      - --name=pd
+      - --client-urls=http://0.0.0.0:2379
+      - --peer-urls=http://0.0.0.0:2380
+      - --advertise-client-urls=http://pd:2379
+      - --advertise-peer-urls=http://pd:2380
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null http://localhost:2379/health 2>/dev/null || exit 1"]
+      interval: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - tidb-cluster
+
+  # ─── TiKV (Key-Value Store) ───
+  # 底层存储引擎，依赖 PD
+  tikv:
+    image: pingcap/tikv:v8.5.0
+    container_name: tidb-tikv
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "2G"
+    command:
+      - --pd-endpoints=pd:2379
+      - --addr=0.0.0.0:20160
+      - --advertise-addr=tikv:20160
+      - --status-addr=0.0.0.0:20180
+    depends_on:
+      pd:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null http://localhost:20180/status 2>/dev/null || exit 1"]
+      interval: 10s
+      retries: 6
+      start_period: 60s
+    networks:
+      - tidb-cluster
+
+  # ─── TiDB (SQL Layer) ───
+  # SQL 解析层，依赖 TiKV
+  # 注意：TiDB 不支持自动初始化，需手动执行 init.tidb.sql
+  tidb:
+    image: pingcap/tidb:v8.5.0
+    container_name: tidb-tidb
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "3G"
+    ports:
+      - "4000:4000"
+    command:
+      - --store=tikv
+      - --path=pd:2379
+    volumes:
+      - ./init.tidb.sql:/init/init.tidb.sql:ro
+    depends_on:
+      tikv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null http://127.0.0.1:10080/status 2>/dev/null || exit 1"]
+      interval: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - tidb-cluster
+
+  # ─── TiFlash (Columnar Store) ───
+  # 列存引擎，依赖 TiKV，通过 TOML 配置注册 PD
+  tiflash:
+    image: pingcap/tiflash:v8.5.0
+    container_name: tidb-tiflash
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "2G"
+    ports:
+      - "3930:3930"
+    command:
+      - server
+      - --config-file=/config/tiflash.toml
+    depends_on:
+      tikv:
+        condition: service_healthy
+    volumes:
+      - ./tiflash-config.toml:/config/tiflash.toml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null http://localhost:20292/status 2>/dev/null || exit 1"]
+      interval: 10s
+      retries: 6
+      start_period: 180s
+    networks:
+      - tidb-cluster
+
+networks:
+  tidb-cluster:
+    driver: bridge

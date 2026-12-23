@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型 001 · 请求快照 + 人话时间线</title>
+<!-- 原型：直接引用真实样式，不复制；新样式定稿后原样搬进 static/style.css -->
+<link rel="stylesheet" href="../../../../../static/sessions/style.css">
+<style>
+  .p-note { margin: 6px 0 14px; padding: 8px 12px; border: 1px dashed var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 13px; }
+  .p-note b { color: #e0b04a; }
+
+  /* floating prototype switcher */
+  .p-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: center; z-index: 9;
+    background: #0b0e13; border: 1px solid var(--accent); border-radius: 999px;
+    padding: 6px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
+  .p-bar button { border-radius: 999px; }
+  .p-bar .p-name { font-weight: 600; color: var(--accent); min-width: 148px; text-align: center; font-size: 13px; }
+  .p-bar .p-sep { width: 1px; height: 20px; background: var(--border); }
+  .p-toggle { display: flex; gap: 4px; align-items: center; color: var(--muted);
+    font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .p-toggle input { width: auto; min-width: 0; margin: 0; }
+  .p-toggle.off { opacity: .4; }
+
+  /* timeline (shared by A) */
+  .p-tl table { margin-top: 6px; table-layout: fixed; }
+  .p-tl td, .p-tl th { font-size: 13px; padding: 4px 8px; white-space: nowrap; }
+  .p-tl th:first-child { width: 40px; }
+  .p-tl th:nth-child(2) { width: 32%; }
+  .p-tl th:nth-child(3) { width: 52px; }
+  .p-tl th:nth-child(4) { width: 200px; }
+  .p-tl th:nth-child(5) { width: 30%; }
+  .p-tl th:nth-child(6) { width: 88px; }
+  .p-tl td.q, .p-tl td.ans { white-space: normal; max-width: none; }
+  .p-tl td.ans { color: var(--muted); }
+  .p-tl tbody tr { cursor: pointer; }
+  .p-tl tbody tr:hover { background: rgba(77,163,255,.07); }
+  .p-tl .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .p-sum { display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
+
+  /* request snapshot */
+  .req { margin: 4px 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+  .req-head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline;
+    padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .req-head .req-title { color: var(--accent); font-weight: 600; }
+  .req-warn { margin: 0; padding: 4px 10px; font-size: 12px; color: #e0b04a;
+    border-bottom: 1px solid var(--border); }
+  .req-sec { padding: 6px 10px 2px; color: var(--muted); font-size: 12px;
+    text-transform: uppercase; letter-spacing: .02em; }
+  .req-hist { max-height: 260px; overflow-y: auto; padding: 2px 0 6px; }
+  .req-row { display: flex; gap: 8px; align-items: baseline; padding: 2px 10px;
+    font-size: 12px; cursor: default; }
+  .req-row.jump { cursor: pointer; }
+  .req-row.jump:hover { background: rgba(77,163,255,.08); }
+  .req-idx { color: var(--muted); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .req-role { min-width: 68px; color: var(--ai-accent); }
+  .req-role.user { color: var(--user-accent); }
+  .req-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .req-bytes { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .req-empty { padding: 4px 10px 8px; color: var(--muted); font-size: 12px; }
+  .req .prompt-segs { padding: 4px 10px 8px; }
+
+  /* variant B: debugger */
+  .p-dbg { display: grid; grid-template-columns: 260px minmax(0,1fr); gap: 12px; align-items: start; }
+  .p-steps { max-height: 72vh; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--panel); }
+  .p-steps .p-steps-head { position: sticky; top: 0; background: var(--panel);
+    padding: 6px 10px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+  .p-step { display: flex; gap: 6px; align-items: baseline; padding: 3px 10px;
+    font-size: 12px; border-bottom: 1px solid rgba(42,49,58,.45); cursor: pointer; }
+  .p-step:hover { background: rgba(77,163,255,.07); }
+  .p-step.cur { background: var(--user-bg); border-left: 2px solid var(--user-accent); padding-left: 8px; }
+  .p-step .n { color: var(--muted); min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+  .p-step .ctx { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .p-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
+  .p-col-head { color: var(--muted); font-size: 12px; text-transform: uppercase; margin: 4px 0 6px; }
+  .p-col { border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+    padding: 8px; min-width: 0; }
+  .p-col .msg { margin: 0; }
+  .p-col .req { margin: 0; }
+
+  /* variant C: report cards */
+  .p-rep { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+  .p-card { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 10px 12px; }
+  .p-card.open { border-color: var(--accent); }
+  .p-card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  .p-card .p-card-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+  .p-card .p-card-ans { margin-top: 8px; font-size: 13px; color: var(--text); }
+  .p-card .p-toggle-chain { margin-top: 8px; font-size: 12px; }
+  .p-chain { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; display: none; }
+  .p-card.open .p-chain { display: block; }
+  .p-chain-row { display: flex; gap: 8px; align-items: baseline; padding: 3px 2px;
+    font-size: 12px; cursor: pointer; border-bottom: 1px solid rgba(42,49,58,.45); }
+  .p-chain-row:hover { color: var(--accent); }
+  .p-chain-row .n { color: var(--muted); min-width: 30px; text-align: right; }
+  .p-chain-detail { padding: 6px 0 2px; }
+  .p-kv { color: var(--muted); font-size: 12px; }
+  .p-badge { display: inline-block; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border);
+    font-size: 11px; color: var(--muted); margin-right: 4px; }
+  .p-badge.hot { color: #e0b04a; border-color: rgba(224,176,74,.5); }
+  .p-badge.cold { color: var(--accent); border-color: rgba(77,163,255,.5); }
+
+  /* keep the floating bar from covering the last message */
+  main { padding-bottom: 96px; }
+</style>
+</head>
+<body>
+<header><a href="#">session-viewer</a> <span class="muted">· 原型 001</span></header>
+<main id="app"></main>
+<div id="bar"></div>
+<script src="data.js"></script>
+<script>
+"use strict";
+
+const P = window.PROTO;
+const VARIANTS = { A: "文档式", B: "调试器式", C: "报告式" };
+const S = {
+  variant: (location.hash || "#A").slice(1).toUpperCase(),
+  tlOpen: true,
+  mergePrompt: true,
+  step: P.focal,
+  openReq: new Set([P.focal]),
+  openCard: new Set(),
+};
+if (!VARIANTS[S.variant]) S.variant = "A";
+
+/* ---------- helpers ---------- */
+const fmtTokens = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M"
+  : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n ?? 0);
+const fmtBytes = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + "MB"
+  : n >= 1024 ? (n / 1024).toFixed(1) + "KB" : (n ?? 0) + "B";
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleString() : "—";
+const ctxOf = (t) => (t?.input ?? 0) + (t?.cache_read ?? 0) + (t?.cache_write ?? 0);
+
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") el.className = v;
+    else if (k === "onclick") el.onclick = v;
+    else if (k === "textContent") el.textContent = v;
+    else if (k === "dataset") Object.assign(el.dataset, v);
+    else el[k] = v;
+  }
+  for (const c of kids) if (c != null) el.append(c);
+  return el;
+}
+
+const msgByI = (i) => P.messages.find((m) => m.i === i);
+const historyOf = (i) => P.messages.filter((m) => m.i < i);
+const turnIdx = (i) => P.messages.filter((m) => m.role === "user" && m.i <= i).length - 1;
+const turnOf = (i) => P.turns[turnIdx(i)];
+
+function topTools(tools, n = 3) {
+  return Object.entries(tools || {}).sort((a, b) => b[1] - a[1]).slice(0, n)
+    .map(([k, v]) => k + "×" + v).join(" ");
+}
+
+function jumpTo(i) {
+  const el = document.querySelector(`.msg[data-i="${i}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1500);
+}
+
+/* ---------- shared pieces ---------- */
+function renderSegments() {
+  const wrap = h("div", { class: "prompt-segs" });
+  for (const s of P.system.segments) {
+    wrap.append(h("details", { class: "prompt-seg" },
+      h("summary", { textContent: `${s.label} · ${fmtBytes(s.bytes)}` }),
+      h("pre", { class: "code", textContent: s.text })));
+  }
+  return wrap;
+}
+
+// systemBlock is the standalone "📜 系统提示" panel used when the merge toggle
+// is off (variant A button, variants B/C left column).
+function systemBlock() {
+  return h("div", { class: "req" },
+    h("div", { class: "req-head" },
+      h("span", { class: "req-title", textContent: "📜 系统提示" }),
+      h("span", { class: "muted", textContent:
+        `${fmtBytes(P.system.bytes)} · ${P.system.segments.length} 段（插件日志实录）` })),
+    renderSegments());
+}
+
+// renderRequest is the "📤 本次请求" panel: the history the model received
+// (inferred from local rows) plus the real billed tokens reported by the
+// provider. System prompt is logged separately and merged here by default.
+function renderRequest(i, opts = {}) {
+  const m = msgByI(i);
+  const hist = historyOf(i);
+  const bytes = hist.reduce((a, x) => a + x.bytes, 0);
+  const t = m.tokens || {};
+  const miss = t.cache_read === 0 && t.input > 2000;
+
+  const box = h("div", { class: "req" });
+  box.append(h("div", { class: "req-head" },
+    h("span", { class: "req-title", textContent: "📤 本次请求（推定重建）" }),
+    h("span", { class: "muted", textContent:
+      `实际计费 in ${(t.input ?? 0).toLocaleString()} · cache ${((t.cache_read ?? 0) + (t.cache_write ?? 0)).toLocaleString()} · out ${(t.output ?? 0).toLocaleString()}` })));
+
+  if (miss) {
+    const cold = i <= 1;
+    box.append(h("p", { class: "req-warn", textContent: cold
+      ? "首次调用：没有历史可命中缓存，系统提示按全价计费"
+      : "⚠ 本次缓存未命中（常见于中途切换模型/provider）" }));
+  }
+
+  box.append(h("div", { class: "req-sec", textContent:
+    `历史 ${hist.length} 条 · ${fmtBytes(bytes)}${opts.jump ? "（点击行跳到该消息）" : ""}` }));
+  if (!hist.length) {
+    box.append(h("div", { class: "req-empty", textContent: "（第一条消息：模型只收到系统提示 + 本条输入）" }));
+  } else {
+    const list = h("div", { class: "req-hist" });
+    for (const x of hist) {
+      const row = h("div", { class: "req-row" + (opts.jump ? " jump" : ""),
+        dataset: { i: String(x.i) } },
+        h("span", { class: "req-idx", textContent: "#" + x.i }),
+        h("span", { class: "req-role " + x.role, textContent: x.role }),
+        h("span", { class: "req-sum", textContent: x.summary, title: x.summary }),
+        h("span", { class: "req-bytes", textContent: fmtBytes(x.bytes) }));
+      if (opts.jump) row.onclick = () => jumpTo(x.i);
+      list.append(row);
+    }
+    box.append(list);
+  }
+
+  if (S.mergePrompt) {
+    box.append(h("div", { class: "req-sec", textContent: `系统提示 ${fmtBytes(P.system.bytes)} · ${P.system.segments.length} 段` }));
+    box.append(renderSegments());
+  }
+  return box;
+}
+
+function renderParts(m) {
+  const wrap = h("div");
+  for (const p of m.parts || []) {
+    if (p.type === "text") {
+      wrap.append(h("div", { class: "text", textContent: p.text }));
+    } else if (p.type === "reasoning") {
+      wrap.append(h("div", { class: "behave" },
+        h("details", { class: "reasoning" },
+          h("summary", { textContent: "thinking" }),
+          h("div", { class: "text", textContent: p.text }))));
+    } else if (p.type === "tool") {
+      const body = h("div", { class: "tool-body" });
+      body.append(h("div", { class: "sec-label", textContent: "input" }),
+        h("pre", { class: "code", textContent: JSON.stringify(p.input, null, 2) }));
+      if (p.output) {
+        body.append(h("div", { class: "sec-label", textContent: "output" }),
+          h("pre", { class: "code", textContent: p.output }));
+      }
+      wrap.append(h("div", { class: "behave" },
+        h("details", { class: "tool st-completed" },
+          h("summary", { textContent: `completed · ${p.name} · ${fmtBytes(p.bytes)}` }), body)));
+    }
+  }
+  return wrap;
+}
+
+function renderUser(m) {
+  const box = h("div", { class: "msg user", dataset: { i: String(m.i) } },
+    h("div", { class: "msg-role", textContent: "user" }),
+    h("div", { class: "text", textContent: m.summary }));
+  return box;
+}
+
+function callMeta(m) {
+  const t = m.tokens || {};
+  const hist = historyOf(m.i);
+  const bytes = hist.reduce((a, x) => a + x.bytes, 0);
+  const row = h("div", { class: "call-meta" },
+    h("span", { class: "muted", title: "真实上下文 = input + cache",
+      textContent: `⚡ in ${fmtTokens(ctxOf(t))} · out ${fmtTokens(t.output)}` }));
+
+  const btn = h("button", { class: "prompt-btn",
+    title: "这一次请求发给模型的系统提示 + 历史消息清单（推定重建）",
+    textContent: `📤 本次请求 ${hist.length} 条/${fmtBytes(bytes)}` });
+  row.append(btn);
+
+  const holder = h("div");
+  const sysHolder = h("div");
+  if (!S.mergePrompt) {
+    const sys = h("button", { class: "prompt-btn", textContent: `📜 系统提示 ${fmtBytes(P.system.bytes)}` });
+    row.append(sys);
+    sys.onclick = () => {
+      sysHolder.firstChild ? sysHolder.replaceChildren() : sysHolder.append(systemBlock());
+    };
+  }
+
+  const draw = () => holder.replaceChildren(...(S.openReq.has(m.i) ? [renderRequest(m.i, { jump: true })] : []));
+  btn.onclick = () => {
+    S.openReq.has(m.i) ? S.openReq.delete(m.i) : S.openReq.add(m.i);
+    draw();
+  };
+  draw();
+
+  const holderWrap = h("div");
+  holderWrap.append(holder, sysHolder);
+  return { row, holder: holderWrap };
+}
+
+function renderAssistant(m) {
+  const box = h("div", { class: "msg", dataset: { i: String(m.i) } },
+    h("div", { class: "msg-role", textContent: "assistant" }));
+  const { row, holder } = callMeta(m);
+  box.append(row, holder, renderParts(m));
+  return box;
+}
+
+/* ---------- variant A: 文档式 ---------- */
+function timelinePanel() {
+  const box = h("details", { class: "ctx p-tl", open: S.tlOpen });
+  box.addEventListener("toggle", () => { S.tlOpen = box.open; });
+  box.append(h("summary", { textContent: "🧭 人话时间线（点击行跳到该轮）" }));
+  const sum = h("div", { class: "p-sum" },
+    h("span", { class: "ctx-title", textContent: "总览" }),
+    h("span", { textContent: `${P.totals.turns} 个问题 · ${P.totals.steps} 步 · ${P.totals.tool_calls} 次工具` }),
+    h("span", { class: "muted", textContent: `峰值 ${fmtTokens(P.totals.peak_context)} tokens` }),
+    h("span", { class: "muted", textContent: `账单 ${fmtTokens(P.totals.billed_tokens)} tokens` }),
+    h("span", { class: "muted", textContent: `$${(P.totals.cost || 0).toFixed(4)}` }));
+  box.append(sum);
+
+  const tbl = h("table");
+  tbl.append(h("tr", {},
+    h("th", { textContent: "#" }), h("th", { textContent: "问题" }),
+    h("th", { textContent: "步" }), h("th", { textContent: "工具" }),
+    h("th", { textContent: "结论" }), h("th", { textContent: "结束时 ctx" })));
+  for (const [k, t] of P.turns.entries()) {
+    const tr = h("tr", { onclick: () => jumpTo(t.index) },
+      h("td", { class: "num", textContent: String(k) }),
+      h("td", { class: "q", textContent: t.q }),
+      h("td", { class: "num", textContent: String(t.steps) }),
+      h("td", { class: "muted", textContent: topTools(t.tools) || "—" }),
+      h("td", { class: "ans", textContent: t.answer || "（无文字回复）" }),
+      h("td", { class: "num muted", textContent: t.ctx ? fmtTokens(t.ctx) : "—" }));
+    tbl.append(tr);
+  }
+  box.append(tbl);
+  return box;
+}
+
+function viewA() {
+  const wrap = h("div");
+  wrap.append(timelinePanel());
+  for (const m of P.messages) wrap.append(m.role === "user" ? renderUser(m) : renderAssistant(m));
+  return wrap;
+}
+
+/* ---------- variant B: 调试器式 ---------- */
+function stepList() {
+  const box = h("div", { class: "p-steps" });
+  box.append(h("div", { class: "p-steps-head", textContent: `步骤（${P.totals.steps}）` }));
+  for (const m of P.messages) {
+    if (m.role !== "assistant") continue;
+    const row = h("div", { class: "p-step" + (m.i === S.step ? " cur" : ""),
+      onclick: () => { S.step = m.i; render(); } },
+      h("span", { class: "n", textContent: "#" + m.i }),
+      h("span", { class: "muted", textContent: "T" + turnIdx(m.i) }),
+      h("span", { textContent: (m.parts || []).filter((p) => p.type === "tool").length + "工具" }),
+      h("span", { class: "ctx", textContent: fmtTokens(ctxOf(m.tokens)) }));
+    box.append(row);
+  }
+  return box;
+}
+
+function viewB() {
+  const m = msgByI(S.step) || P.messages.find((x) => x.role === "assistant");
+  const left = h("div", { class: "p-col" },
+    h("div", { class: "p-col-head", textContent: `第 ${S.step} 步 · 发出去的请求` }),
+    renderRequest(m.i, { jump: false }));
+  if (!S.mergePrompt) left.append(systemBlock());
+  const right = h("div", { class: "p-col" },
+    h("div", { class: "p-col-head", textContent: "模型返回" }),
+    h("div", { class: "msg", style: "margin:0;border:0;background:transparent" },
+      renderParts(m)));
+  return h("div", { class: "p-dbg" }, stepList(), h("div", { class: "p-cols" }, left, right));
+}
+
+/* ---------- variant C: 报告式 ---------- */
+function cardChain(t, k) {
+  const steps = P.messages.filter((m) => m.role === "assistant" && turnIdx(m.i) === k);
+  const chain = h("div", { class: "p-chain" });
+  for (const m of steps) {
+    const tools = (m.parts || []).filter((p) => p.type === "tool");
+    const text = (m.parts || []).filter((p) => p.type === "text").map((p) => p.text).join(" ");
+    const row = h("div", { class: "p-chain-row",
+      onclick: (e) => { e.stopPropagation(); const d = row.nextElementSibling; d.hidden = !d.hidden; } },
+      h("span", { class: "n", textContent: "#" + m.i }),
+      h("span", { class: "muted", textContent: `发 ${historyOf(m.i).length} 条 · ` }),
+      h("span", { class: "muted", textContent: tools.length ? tools.map((x) => x.name).join(" ") : "纯文字" }),
+      h("span", { class: "req-bytes", textContent: fmtTokens(ctxOf(m.tokens)) }));
+    const detail = h("div", { class: "p-chain-detail", hidden: true },
+      renderRequest(m.i, { jump: false }), renderParts(m));
+    if (!S.mergePrompt) detail.append(systemBlock());
+    chain.append(row, detail);
+  }
+  return chain;
+}
+
+function viewC() {
+  const grid = h("div", { class: "p-rep" });
+  for (const [k, t] of P.turns.entries()) {
+    const card = h("div", { class: "p-card" + (S.openCard.has(t.index) ? " open" : "") });
+    card.onclick = (e) => {
+      if (e.target.closest(".p-chain")) return; // clicks inside the chain/panel must not collapse the card
+      S.openCard.has(t.index) ? S.openCard.delete(t.index) : S.openCard.add(t.index);
+      render();
+    };
+    card.append(
+      h("h3", { textContent: `#${k} ${t.q}` }),
+      h("div", { class: "p-card-meta" },
+        h("span", { textContent: `${t.steps} 步` }),
+        h("span", { textContent: `${Object.values(t.tools).reduce((a, b) => a + b, 0)} 次工具` }),
+        h("span", { textContent: topTools(t.tools) || "无工具" }),
+        h("span", { textContent: t.ctx ? "ctx " + fmtTokens(t.ctx) : "—" })),
+      h("div", { class: "p-card-ans", textContent: t.answer || "（本轮无文字回复）" }),
+      h("button", { class: "p-toggle-chain", textContent: S.openCard.has(t.index) ? "收起步骤链" : "展开步骤链" }));
+    if (S.openCard.has(t.index)) card.append(cardChain(t, k));
+    grid.append(card);
+  }
+  return grid;
+}
+
+/* ---------- shell ---------- */
+function render() {
+  const app = document.getElementById("app");
+  const scrollY = window.scrollY;
+
+  const head = h("div", { class: "session-head" },
+    h("h2", { textContent: P.session.title }),
+    h("div", { class: "muted", textContent:
+      `${P.session.dir} · ${P.session.model.id || "?"}@${P.session.model.providerID || "?"} · ${P.session.agent} · ` +
+      `cost $${(P.totals.cost || 0).toFixed(4)} · ${fmtTime(P.session.created)} → ${fmtTime(P.session.updated)}` }),
+    h("div", { class: "actions" },
+      h("span", { class: "p-badge cold", textContent: "原型" }),
+      h("span", { class: "p-badge", textContent: "数据快照 " + P.snapshot }),
+      h("span", { class: "p-badge", textContent: "非实时页面" })));
+
+  const note = h("div", { class: "p-note" },
+    h("b", { textContent: "这是原型，不是成品。" }),
+    " 三个 variant 用同一份真实数据（来自本机 opencode 库），只切页面结构；" +
+    "底部浮动条切换，方向键也可切。历史条目标注「推定重建」——内容来自本地消息记录，" +
+    "实际请求还经过 provider 适配层。 ");
+  const demo = h("button", { class: "prompt-btn", textContent: "直接看示例：第 60 步的请求面板" });
+  demo.onclick = () => {
+    if (S.variant !== "A") { S.variant = "A"; render(); }
+    jumpTo(60);
+  };
+  note.append(demo);
+
+  const view = S.variant === "A" ? viewA() : S.variant === "B" ? viewB() : viewC();
+  app.replaceChildren(head, note, view);
+  renderBar();
+  window.scrollTo(0, scrollY);
+
+  // B: keep the selected step visible inside the step list (not the page)
+  if (S.variant === "B") {
+    const list = app.querySelector(".p-steps");
+    const cur = list && list.querySelector(".p-step.cur");
+    if (list && cur) list.scrollTop = Math.max(0, cur.offsetTop - list.clientHeight / 2);
+  }
+}
+
+function renderBar() {
+  const bar = document.getElementById("bar");
+  const prev = h("button", { textContent: "←", title: "上一个 variant" });
+  const next = h("button", { textContent: "→", title: "下一个 variant" });
+  const order = ["A", "B", "C"];
+  const go = (d) => {
+    const i = (order.indexOf(S.variant) + d + order.length) % order.length;
+    S.variant = order[i];
+    try { history.replaceState(null, "", "#" + S.variant); } catch { location.hash = S.variant; }
+    render();
+    window.scrollTo(0, 0);
+  };
+  prev.onclick = () => go(-1);
+  next.onclick = () => go(1);
+
+  const tl = h("input", { type: "checkbox", checked: S.tlOpen });
+  tl.onchange = () => { S.tlOpen = tl.checked; render(); };
+  const tlLab = h("label", { class: "p-toggle" + (S.variant === "A" ? "" : " off"),
+    title: "仅 A 文档式有效" }, tl, "时间线默认展开");
+
+  const mp = h("input", { type: "checkbox", checked: S.mergePrompt });
+  mp.onchange = () => { S.mergePrompt = mp.checked; render(); };
+  const mpLab = h("label", { class: "p-toggle" }, mp, "系统提示合并进请求");
+
+  bar.replaceChildren(h("div", { class: "p-bar" },
+    prev,
+    h("span", { class: "p-name", textContent: `${S.variant} · ${VARIANTS[S.variant]}` }),
+    next,
+    h("span", { class: "p-sep" }),
+    tlLab, mpLab));
+}
+
+document.addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  if (e.key === "ArrowLeft") document.querySelector(".p-bar button").click();
+  if (e.key === "ArrowRight") document.querySelectorAll(".p-bar button")[1].click();
+});
+
+window.addEventListener("hashchange", () => {
+  const v = (location.hash || "#A").slice(1).toUpperCase();
+  if (VARIANTS[v] && v !== S.variant) { S.variant = v; render(); window.scrollTo(0, 0); }
+});
+
+render();
+</script>
+</body>
+</html>

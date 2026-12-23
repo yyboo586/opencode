@@ -1,12 +1,12 @@
 # MEMORY.md
 
-工作区统一记忆索引（`~/.config/opencode/workspaces/.opencode/`，随全局仓 Git）。2026-12-16 起工作区移除 `memory/` 层：活跃文档只有 `tracking/`（任务与 note 时间线）与 `assets/`；各服务 `run-local.md` 已迁入全局 `run-local` skill 的 `references/`。tracking/archive 分两处：工作区（代码/跨仓域）与 `Deployment/.opencode/`（部署域，随库 Git）；Practice 为未迁仓存量。本文件 `## Tracking` 只列工作区/服务仓活跃条目；Deployment/Practice 的活跃条目与状态只在本仓 `MEMORY.md` 维护，本文件只在 `## 仓库记忆入口` 提供链接、不复制详情。
+工作区统一记忆索引（`~/.config/opencode/workspaces/.opencode/`，随全局仓 Git）。2026-12-16 起工作区移除 `memory/` 层：活跃文档只有 `tracking/`（任务与 note 时间线）与 `assets/`；各服务 `run-local.md` 已迁入全局 `run-local` skill 的 `references/`。tracking/archive 分两处：工作区（代码/跨仓域）与 `Deployment/.opencode/`（部署域，随库 Git）；Practice 原记忆文档暂存 `~/.config/opencode/practice/wiki/memory/`（2026-12-23 记忆根已停用，待整理）。本文件 `## Tracking` 只列工作区/服务仓活跃条目；Deployment 的活跃条目与状态只在本仓 `MEMORY.md` 维护，本文件只在 `## 仓库记忆入口` 提供链接、不复制详情。
 
 ## 仓库记忆入口
 
-> 工作区不再维护 `memory/`；Deployment 与 Practice 均以 `tracking/` 的 `fact-todo-v1` 事实+待办文档承载长期事实（2026-12-16 起均无 `memory/`）。
+> 工作区不再维护 `memory/`；Deployment 以 `tracking/` 的 `fact-todo-v1` 事实+待办文档承载长期事实（2026-12-16 起无 `memory/`）；Practice 原文档暂存 `wiki/memory/`，待整理。
 
-- Practice → [MEMORY](/mnt/d/platform/Practice/.opencode/MEMORY.md) · 知识库（未迁仓）
+- Practice → [MEMORY](/home/yyboo/.config/opencode/practice/wiki/memory/MEMORY.md) · 知识库（原记忆文档暂存 `wiki/memory/`，待整理）
 - Deployment → [MEMORY](/mnt/d/platform/Deployment/.opencode/MEMORY.md) · 部署/现场（笔记/归档在本仓）
 
 ## Tracking — 正在追踪

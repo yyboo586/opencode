@@ -11,6 +11,7 @@
 | `skills/tracking-memory/` | 记忆协同机制 skill（原 `memory`，2026-12-19 改名避开 `agy` 内置 `/memory`；AGENTS.md §1 触发，读写记忆前加载；具体事实见工作区文档 README） | git |
 | `README.md` | 全局配置事实说明（本文件，目录结构唯一真相源） | git |
 | `workspaces/` | 工作区文档（当前工作区：`README.md` 事实 + `AGENTS.md` 规则 + `.opencode/` 记忆根；由各端全局配置注入；多工作区再加子目录） | git |
+| `practice/` | 个人知识库（Go / 数据库 / Redis / Docker / 系统设计 / AI 协作 / wiki）与 `workbench` 工具；原记忆文档暂存 `practice/wiki/memory/`（记忆根已停用，待整理） | git |
 | `adapters/agy/` | Antigravity CLI（`agy`）薄适配层（`skills.json`、本地插件 `plugin/`、`install.sh`；软链映射到 `~/.gemini/config/`） | git |
 | `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；权限；模型由 `subagent-orchestration` 选择） | git |
 | `bin/` | 本地可执行工具（`memory-lint`、`opencode-db`） | 本地（构建产物，`.gitignore` 排除） |
@@ -27,6 +28,7 @@
 >
 > 2026-08-14 起 **openspec 系列除外**：openspec skills 不入全局；openspec 命令由各项目按需自装（`openspec update` 生成到项目 `.opencode/skills/` + `.opencode/command/opsx-*.md`，随 Git 归档）。
 > 2026-11-26 移除 `memory-sync` / `system-prompt-logger` / `tool-stats`；插件归档到 `/tmp/opencode/plugins-20261126/`，日志/统计数据归档到 `/tmp/opencode/archive/`；`memory-guard` 保留。
+> 2026-12-23 起原工作区独立仓 `Practice/` 的整体内容迁入本仓 `practice/`（只保留这一份；工作区根不再有 `Practice/`），根目录 `README.md` / `AGENTS.md` 等补入 `practice/` 并在其内部维护。
 
 ## 工作区结构
 

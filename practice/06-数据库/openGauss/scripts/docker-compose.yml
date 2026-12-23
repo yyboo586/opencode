@@ -1,0 +1,23 @@
+services:
+  opengauss:
+    container_name: opengauss
+    image: opengauss:7.0.0
+    environment:
+      GS_PASSWORD: Test@1234
+    ports:
+      - "5432:5432"
+    shm_size: 1g
+    privileged: true
+    volumes:
+      - opengauss_data:/var/lib/opengauss/data
+      - ./init.opengauss.sql:/docker-entrypoint-initdb.d/init.opengauss.sql
+      - ./postgresql.conf:/var/lib/opengauss/data/postgresql.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "LD_LIBRARY_PATH=/usr/local/opengauss/lib /usr/local/opengauss/bin/gsql -h localhost -U gaussdb -d postgres -W 'Test@1234' -c 'SELECT 1'"]
+      interval: 10s
+      retries: 15
+      start_period: 90s
+
+volumes:
+  opengauss_data:
+    driver: local

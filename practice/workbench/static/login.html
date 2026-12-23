@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>登录 · 个人工作台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #0d1014; --panel: #171c23; --line: #2a313a; --text: #d8dde4; --muted: #78828f; --accent: #4da3ff; --red: #e5735f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, sans-serif; }
+  form { width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px; display: grid; gap: 12px; }
+  h1 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+  input { background: #12161c; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; }
+  input:focus { outline: none; border-color: var(--accent); }
+  button { background: var(--accent); color: #08111c; border: 0; border-radius: 6px; padding: 8px 10px; font: inherit; font-weight: 600; cursor: pointer; }
+  .err { margin: 0; min-height: 18px; color: var(--red); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<form id="login">
+  <h1>个人工作台</h1>
+  <input id="pass" type="password" placeholder="口令" autocomplete="current-password" autofocus>
+  <button type="submit">进入</button>
+  <p id="err" class="err"></p>
+</form>
+
+<script>
+  // 只接受站内相对路径，挡掉 ?next=//evil.com 这类开放重定向。
+  const raw = new URLSearchParams(location.search).get('next') || '/';
+  const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+
+  document.getElementById('login').onsubmit = async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('err');
+    err.textContent = '';
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pass: document.getElementById('pass').value }),
+    });
+    if (res.ok) {
+      location.replace(next);
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    err.textContent = data.error || ('HTTP ' + res.status);
+  };
+</script>
+</body>
+</html>
