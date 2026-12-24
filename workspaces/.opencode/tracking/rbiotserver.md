@@ -3,7 +3,7 @@ title: rbiotserver 事实与待办
 type: note
 topic: rbiot-todo
 date: 2026-11-05
-updated: 2026-12-16
+updated: 2026-12-24
 repo: rbiotserver
 summary: rbiotserver 事实（visualdevice / 架构与消息处理）与待办台账
 template: fact-todo-v1
@@ -26,6 +26,7 @@ template: fact-todo-v1
 - 2026-08-28：初版：整理 visualdevice 内存缓存、TSL 加载与 last_data 回写链路。
 - 2026-11-24：随本仓 memory/ 迁回工作区 `memory/rbiotserver/`。
 - 2026-12-16：修正 SetLastData 代码锚点到 `z_rb/visualdevice/data/setLastData.go`；工作区移除 `memory/` 层，转 tracking note。
+- 2026-12-24：复核 `z_rb/visualdevice` `d7fde36`（12-22，nil 判断与 DeepCopy 顺序整理，无行为变化）与 `rbEdgeServer` `3ff640d`（12-23 测试重构），修正 copylocks 测试锚点与数量。
 
 #### 一、接口与数据源
 
@@ -218,11 +219,7 @@ visual/onlinestatus.go:74:23: call of json.Marshal copies lock value: ...Visuald
 visual/query.go:74:28: call of append copies lock value: ...Visualdevice contains sync.RWMutex
 ```
 
-`rbEdgeServer` 只有测试代码一条：
-
-```text
-visualdevice/visualdevice_test.go:300:44: literal copies lock value from dto: ...Visualdevice contains sync.RWMutex
-```
+原 `rbEdgeServer` 测试代码有一条（`visualdevice/visualdevice_test.go:300`），**2026-12-24 复核已随 `rbEdgeServer` 提交 `3ff640d` 测试重构移除**；当前实测仅 rbiotserver 4 处（5 条警告）。
 
 **2. 代码位置与风险分级**
 
@@ -232,7 +229,8 @@ visualdevice/visualdevice_test.go:300:44: literal copies lock value from dto: ..
 | `rbiotserver/api/device/device_tsl.go:94` | `for _, vsItem := range vsList2`，`vsList2` 是 `[]vData.Visualdevice` | 零值锁复制 | 元素由 `getVisualdeviceFromDb` 新建，锁未使用 |
 | `rbiotserver/api/device/device_tsl.go:251` | `result = append(result, tmpVD)` | 零值锁复制 | `tmpVD` 是新建对象，锁未使用 |
 | `rbiotserver/visual/onlinestatus.go:63,74` | `json.Marshal(tmpVD)` | 零值锁复制 | 改 `json.Marshal(&tmpVD)` 即可消除；当前无运行危害 |
-| `rbEdgeServer/visualdevice/visualdevice_test.go:300` | `updateVisualdevice([]vData.Visualdevice{dto})` | 零值锁复制 | 测试专用，锁未使用 |
+
+> 2026-12-24 复核：原 `rbEdgeServer/visualdevice/visualdevice_test.go:300` 测试专用行已随 `3ff640d` 移除。
 
 **3. 类型设计背景**
 
@@ -446,7 +444,7 @@ UpdateVisualDeviceData
 
 **已确认**
 
-- 生产代码有 5 处 `go vet` copylocks 警告：4 处在 `rbiotserver`，1 处在 `rbEdgeServer` 测试。
+- 生产代码有 4 处 `go vet` copylocks 代码位置（共 5 条警告），均在 `rbiotserver`；原 `rbEdgeServer` 测试告警已随 `3ff640d` 移除（2026-12-24 `go vet` 实测）。
 - 其中唯一“复制已使用锁”的是 `rbiotserver/visual/query.go:74`。
 - `rbEdgeServer` 慢链路径（`GetVisualDevicesDto` / `SendDeviceStateChangeSSEEvent` / `VisualdeviceHeart`）全部通过 `*vData.Visualdevice` 指针访问缓存，没有复制活锁。
 - `rbiotserver` 是中央服务独立进程，锁复制问题不解释 edge 的 `rulego.send` pre-RPC gap。
@@ -468,7 +466,7 @@ UpdateVisualDeviceData
 - 但复制本身是数据竞争风险（reader 计数可能被其他 goroutine 修改），且返回值一旦被用于加锁就是明确的未定义行为；
 - 正确做法是返回 `[]*vData.Visualdevice` 或在锁内构造 DTO；本轮不修。
 
-零值锁复制（`device_tsl` / `onlinestatus` / 测试）：
+零值锁复制（`device_tsl` / `onlinestatus`）：
 
 - 复制发生在锁第一次使用之前，按 Go 文档技术上可用；
 - 当前主要危害是 `go vet` 噪声与“以后有人拿副本加锁”的潜在风险；
@@ -489,7 +487,7 @@ UpdateVisualDeviceData
 - `rbiotserver/visual/query.go:63-78`
 - `rbiotserver/api/device/device_tsl.go:89-98, 237-252`
 - `rbiotserver/visual/onlinestatus.go:41-82`
-- `rbEdgeServer/visualdevice/visualdevice_test.go:294-300`
+- `rbEdgeServer/visualdevice/visualdevice_test.go:294-300`（原测试告警，已随 `3ff640d` 移除）
 - `visualdevice/data/visualdevice.go:10-68`（`Visualdevice` / `DeepCopy`）
 - Go `sync` 包文档：Mutex/RWMutex 不得在首次使用后复制
 - 关联但独立：`tracking/rulego-send-ruleserver-慢链取证.md`
@@ -553,6 +551,7 @@ UpdateVisualDeviceData
 
 - [rbEdgeServer 服务待办与问题台账](rbEdgeServer.md)
 - [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)
+- [物联网服务器链路机制（跨仓速查）](物联网服务器-链路机制.md)
 
 ## 来源
 

@@ -100,6 +100,7 @@ func TestLint_FilenameRules(t *testing.T) {
 - [Short](tracking/x.md) — 进行中（2026-10-01）
 - [Mismatch](tracking/foo-bar.md) — 进行中（2026-10-01）
 - [Good](tracking/txsql字符序冲突.md) — 进行中（2026-10-01）
+- [Npc](tracking/npc.md) — 进行中（2026-10-01）
 `, map[string]string{
 		"tracking/deploy-prep.md": taskDoc("生产部署准备清单"),
 		"tracking/a/dup.md":       taskDoc("重复 A"),
@@ -107,6 +108,7 @@ func TestLint_FilenameRules(t *testing.T) {
 		"tracking/x.md":           taskDoc("短名"),
 		"tracking/foo-bar.md":     taskDoc("完全不同的内容"),
 		"tracking/txsql字符序冲突.md":  taskDoc("TXSQL 字符序冲突"),
+		"tracking/npc.md":         taskDoc("NPC"),
 	})
 
 	idx, err := Load(repo)
@@ -126,9 +128,16 @@ func TestLint_FilenameRules(t *testing.T) {
 	if codes[CodeDuplicateFilename] != 2 {
 		t.Errorf("duplicate_filename = %d; want 2", codes[CodeDuplicateFilename])
 	}
-	for _, issue := range issues {
-		if issue.Entry == "tracking/txsql字符序冲突.md" {
-			t.Errorf("good filename produced issue: %+v", issue)
+	for _, good := range []string{"tracking/txsql字符序冲突.md", "tracking/npc.md"} {
+		wantEntry := filepath.ToSlash(filepath.Join(".opencode", good))
+		for _, issue := range issues {
+			if issue.Entry != wantEntry {
+				continue
+			}
+			switch issue.Code {
+			case CodeFilenameShort, CodeVagueFilename, CodeFilenameMismatch, CodeDuplicateFilename:
+				t.Errorf("good filename %s produced issue: %+v", good, issue)
+			}
 		}
 	}
 }

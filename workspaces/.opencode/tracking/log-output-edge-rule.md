@@ -3,7 +3,7 @@ title: edge / rule 日志输出去向（现状）
 type: note
 topic: log-output
 date: 2026-11-03
-updated: 2026-12-16
+updated: 2026-12-24
 repo: [rbEdgeServer, rbruleserver, rb_log_go]
 summary: 结构化日志只进文件；docker logs 是 fmt 打印；rb_log_go v0.4.0 指标行单独走 stdout
 template: note-v1
@@ -20,10 +20,13 @@ template: note-v1
 ### 2026-12-16
 - 复核并转 tracking note：`rb_log_go v0.4.0` 的 `stats.go` 每 60s 用 slog 向 stdout 输出一行指标；更新 fmt.Print 计数（edge 40 / rule 62，含 traceclient 29）与版本/符号锚点；统一方向仍未实施。
 
+### 2026-12-24
+- 按 `rbEdgeServer` 12-23 提交 `3ff640d` 复核：清理调试输出（生产代码净删 5 行 `fmt.Print` 相关行，含 2 行注释；有效输出 3 行；订阅成功日志 `Error`→`Info`）；同口径现测 `fmt.Print` edge **53** 处（非测试；remoteEmqxClient 20、localEmqxClient 10、logevent 8、rulego 4、ntp 4、visualdevice 3、其余 4），rule 33（含 traceclient 共 62）未变；统一方向仍未实施。
+
 ## 结论
 
 - **结构化应用日志一律只进文件**：`rbEdgeServer` 用共享 `rb_log_go` 包写 `logs/logger.log` + `logger_err.log`；`rbruleserver` 用自家 logrus/lumberjack 写 `log/rulego.log`。
-- **`docker logs <container>` 里的内容不是日志包写的**：来自业务代码里的 `fmt.Print*`（edge 40 处、rule 服务侧约 33 处）＋未接管的 stdlib `log`（edge 2 处）＋崩溃栈；`rb_log_go v0.4.0` 另有每 60s 的一行 stdout 指标（见下）。
+- **`docker logs <container>` 里的内容不是日志包写的**：来自业务代码里的 `fmt.Print*`（edge 53 处、rule 服务侧约 33 处）＋未接管的 stdlib `log`（edge 2 处）＋崩溃栈；`rb_log_go v0.4.0` 另有每 60s 的一行 stdout 指标（见下）。
 - 五仓口径分两类：
   - `rblogserver` / `rbiotserver` / `rbIotDataserver`：**文件 + stdout 双写**（`io.MultiWriter(writer, os.Stdout)`）。
   - `rbEdgeServer` / `rbruleserver`：**只写文件**，stdout 只有零散 fmt / 崩溃栈。
@@ -46,7 +49,7 @@ template: note-v1
 - edge 高频 stdout 打印（每消息一行）：
   - `localEmqxClient/localClient.go:196` `local mqtt.client 发布消息成功：...`
   - `endPointClient/sendMsg.go:43` `... - ForwardPhp - (耗时) - code - time - type - data`
-  - `remoteEmqxClient/client.go` 21 处、`logevent/client.go` 8 处、`ntp` 4 处、`visualdevice` 3 处等。
+  - `remoteEmqxClient/client.go` 20 处、`logevent/client.go` 8 处、`ntp` 4 处、`visualdevice` 3 处等。
 - rule 的 fmt 打印多在错误分支：`internal/component/scene_switch_*`、`switch.go`、`smart_plug.go` 等，正常执行不打印；另有 `cmd/traceclient`（29 处）是联调 CLI，不属于服务进程。
 - 配置文件里的日志键：edge `rbEdgeServer/run.yaml` 的 `app_log`（Nacos）；rule `config/rule/config/config.conf` 的 `log_file = ./log/rulego.log` + `log_level`（无轮转字段）。
 
@@ -58,7 +61,7 @@ template: note-v1
 - 结构化日志与 fmt 打印在格式上可区分：文件行形如 `[YYYY-MM-DD HH:MM:SS] [级别] - 函数 | 设备 | 服务 | 版本 | 消息`（共享包）；rule 是 logrus text（`time=... level=... msg=...`）。
 - 如果要统一，建议方向（未排期）：
   1. rule 补 `[app_log]` 配置段（filename / max_size / max_backups / max_age / local_time / compress / level，默认 30/10/14/true/true/info，硬上限 200/20/30，语义照抄 rblogserver `resolveAppLog`），并选择是否 stdout 双写；
-  2. edge 二选一：共享 `rb_log_go` 包加 tee，或把 58 处 fmt 收进日志包；
+  2. edge 二选一：共享 `rb_log_go` 包加 tee，或把 53 处 fmt 收进日志包；
   3. 两边都会影响现场 0.77 的可观测习惯，需要同批文档说明。
 
 ## 验证与来源
@@ -71,6 +74,7 @@ template: note-v1
   docker logs rule 2>&1 | head -5
   docker exec rule tail -3 /usr/local/rbruleserver/log/rulego.log
   ```
-- 计数方法：`grep -rn 'fmt.Print' --include='*.go' . | grep -v _test | wc -l`（2026-12-16 复核：edge 40 / rule 62，rule 含 traceclient 29）。
+- 计数方法：`grep -rn 'fmt.Print' --include='*.go' . | grep -v _test | wc -l`（2026-12-24 复核：edge 53 / rule 62，rule 含 traceclient 29）。
 - 2026-11-03 会话内核对：逐仓读实现 + 本机构建验证；双写改动 `MultiWriter` 曾通过 `go test ./config/logger`，随后按用户要求 `git restore` 撤回。
 - 2026-12-16 按 `rbEdgeServer 1.11.3` / `rbruleserver 1.2.0` / `rblogserver 1.2.10` / `rbiotserver 2.8.14` / `rbIotDataserver 1.5.7` / `rb_log_go v0.4.0` 复核。
+- 2026-12-24 按 `rbEdgeServer` `3ff640d`（提交日期 2026-12-23）复核日志输出去向与 fmt 计数。

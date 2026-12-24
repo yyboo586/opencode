@@ -3,7 +3,7 @@ title: rb_log_go 事实与待办
 type: note
 topic: rbloggo-todo
 date: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-24
 repo: rb_log_go
 related_repos: [rbEdgeServer]
 summary: rb_log_go 事实（日志上行管线现状/决策/边界）与 v2 方案待办
@@ -25,6 +25,7 @@ template: fact-todo-v1
 - 2026-08-27：v2 文件队列方案定稿（JSONL 段队列 + shipper + 批量 + 分流 + 抑制），取代 v1 内存缓存方案。
 - 2026-11-20：`rb_log_go v0.4.0`：`startA` 改为锁外发送；HTTP 超时分层（连接 300ms/总 1s）；新增 60s stdout 指标；v1 仍 best-effort，v2 未实施。
 - 2026-12-16：复核并转 tracking note：`rbEdgeServer` 已引用 `rb_log_go v0.4.0`；`/save/log` 仍由 rblogserver Greeter 路由提供；边缘 1.7.3 `install_edge.sh` 已去掉 `-it`（stdout 进 `docker logs`，1.7.0 为历史问题）；v2 待拍板项不变。
+- 2026-12-24：复核 `rbEdgeServer` 12-23 提交 `3ff640d`（清理调试输出/优雅退出），无事实变化；修正 `start.sh` 锚点为 `rbEdgeServer/scripts/start.sh`。
 
 #### 现状
 
@@ -85,8 +86,9 @@ template: fact-todo-v1
 
 - 原始 v2：`../archive/tracking/log/log-uplink-v2-文件队列.md`
 - 原始 v1：`../archive/tracking/log/cache-pipeline-redesign.md`
-- 代码证据：`rb_log_go/http.go`、`rb_log_go/logData.go`、`rbEdgeServer/start.sh`、`rbEdgeServer/rbEdgeServer.go`
+- 代码证据：`rb_log_go/http.go`、`rb_log_go/logData.go`、`rbEdgeServer/scripts/start.sh`、`rbEdgeServer/rbEdgeServer.go`
 - 测试矩阵：单元（JSONL/旋转/触顶/残行/退避/抑制）、httptest（失联恢复/kill -9 重复/触顶）、bench（K/T/段大小/抑制参数）、ARM 实机断电验证。
+- 2026-12-24 复核 `rbEdgeServer` `3ff640d`：`r.Run` 返回值仍未处理，本文结论不变。
 
 ## 待办
 

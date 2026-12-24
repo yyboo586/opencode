@@ -69,7 +69,7 @@
 
 - 入口/分层/路由/模板以工作区 `AGENTS.md` 与 `tracking-memory` 为准；记忆根/例外仓库/索引/工具路径见工作区 README「记忆层」。
 - 写/改/归档/移动记忆前加载 `tracking-memory`；只读检索按索引直接读；服务仓项目记忆不进全局配置仓，工作区记忆根例外（`workspaces/.opencode/`，随全局仓 Git）。
-- **tracking**：新建/更新走 `skills/tracking-memory/references/tracking-retro.md`；默认当天相关会话，可指定最近 N 天或 `ses_...`；写前确认路径/类型，不自动 commit。
+- **tracking**：新建/更新/沉淀走 `skills/tracking-memory/references/sync-and-distill.md`（体检/归档/改名走 `tracking-memory` 的 `doc_gov.py`）；默认当天相关会话，可指定最近 N 天或 `ses_...`；写前确认路径/类型，不自动 commit。
 
 ## 4. 工具与操作
 

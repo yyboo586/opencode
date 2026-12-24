@@ -7,10 +7,10 @@ date: 2026-08-27
 updated: 2026-11-04
 repo: log
 summary: v2 文件队列设计，已合并到 canonical
-superseded_by: tracking/日志上行管线.md
+superseded_by: tracking/rb_log_go.md
 ---
 
-> 2026-11-04 合并到 [日志上行管线](../../../tracking/日志上行管线.md)；本文保留完整设计过程。
+> 2026-11-04 合并到 [日志上行管线](../../../tracking/rb_log_go.md)；本文保留完整设计过程。
 
 # rblog 日志上行管线 v2：文件队列 + 批量 + 分流 + 抑制
 

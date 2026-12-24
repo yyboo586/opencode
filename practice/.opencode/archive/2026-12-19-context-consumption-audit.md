@@ -3,7 +3,7 @@
 > **日期**：2026-12-19
 > **状态**：O2 / O3 / O4 / O5 / O6 / O7 / O10 / O11 已实施验收（O1/O8/O9 为操作纪律与可选待办）；尚未 `git commit`（本文诊断部分为只读取证记录）
 > **分析口径**：D1=A（`agy` + OpenCode 横向对比）｜ D2=A（`agy` 全量 + OpenCode 近 14 天 `2026-12-06 ~ 2026-12-19`）｜ D3=B（聚焦**单会话上下文窗口水位 `ctx` 爬坡速度**）
-> **主会话**：`a794f39f-3e9b-4a18-bbc3-67d65ed1180c` ｜ **原始数据产物**：[ctx-audit-s2.json](assets/ctx-audit-s2.json)、[ctx-audit-s3.json](assets/ctx-audit-s3.json)、[subagent-ctx-audit-20261219.json](assets/subagent-ctx-audit-20261219.json)、[ctx-audit-s2.py](assets/ctx-audit-s2.py)、[ctx-audit-s3.py](assets/ctx-audit-s3.py)
+> **主会话**：`a794f39f-3e9b-4a18-bbc3-67d65ed1180c` ｜ **原始数据产物**：[ctx-audit-s2.json](../assets/ctx-audit-s2.json)、[ctx-audit-s3.json](../assets/ctx-audit-s3.json)、[subagent-ctx-audit-20261219.json](../assets/subagent-ctx-audit-20261219.json)、[ctx-audit-s2.py](../assets/ctx-audit-s2.py)、[ctx-audit-s3.py](../assets/ctx-audit-s3.py)
 
 ---
 
@@ -58,11 +58,11 @@ flowchart TD
 | Slot | 角色 | 类型 | 模型 | 会话 ID | 负责内容 | `ctx_end` | rotations | status |
 |---|---|---|---|---|---|---:|---:|---|
 | **S1** | Static Context Auditor | `research`（纯只读） | `Gemini Neon (High)` | `865ca7bb-506b-4ee1-a56c-e12adb3d0316` | 全局/工作区/16 仓 `AGENTS.md`、13 个用户 + 21 个内置 Skill 索引与正文、`MEMORY.md`、插件/hooks/MCP 静态精算与机制冲突排查 | 198.2k | 0 | `done` |
-| **S2** | AGY Session Context Analyst | `self`（只读分析） | `Gemini Neon (High)` | `d6e7e848-d935-4abb-8538-f0088fb08e81` | 编写 [`assets/ctx-audit-s2.py`](assets/ctx-audit-s2.py) 单次只读扫描 `~/.gemini/antigravity-cli/brain/*/transcript.jsonl`（全量排除本轮 4 场），完成 7 桶 `Δctx` 分摊、专项损耗与逐轮爬坡下钻 | 168.1k | 0 | `done` |
-| **S3** | OpenCode Session Context Analyst | `self`（只读分析） | `Gemini Neon (High)` | `74738894-5be4-491f-9965-b90173f464c4` | 编写 [`assets/ctx-audit-s3.py`](assets/ctx-audit-s3.py) 只读（`mode=ro`）扫描 `~/.local/share/opencode/opencode.db` 近 14 天 239 场会话，核实 token 公式并输出同口径 7 桶归因与 Top 5 下钻 | 137.9k | 0 | `done` |
+| **S2** | AGY Session Context Analyst | `self`（只读分析） | `Gemini Neon (High)` | `d6e7e848-d935-4abb-8538-f0088fb08e81` | 编写 [`assets/ctx-audit-s2.py`](../assets/ctx-audit-s2.py) 单次只读扫描 `~/.gemini/antigravity-cli/brain/*/transcript.jsonl`（全量排除本轮 4 场），完成 7 桶 `Δctx` 分摊、专项损耗与逐轮爬坡下钻 | 168.1k | 0 | `done` |
+| **S3** | OpenCode Session Context Analyst | `self`（只读分析） | `Gemini Neon (High)` | `74738894-5be4-491f-9965-b90173f464c4` | 编写 [`assets/ctx-audit-s3.py`](../assets/ctx-audit-s3.py) 只读（`mode=ro`）扫描 `~/.local/share/opencode/opencode.db` 近 14 天 239 场会话，核实 token 公式并输出同口径 7 桶归因与 Top 5 下钻 | 137.9k | 0 | `done` |
 
 ### 2.3 主 Agent 交叉复核与口径校正
-三路返回后，主 Agent 对 [`assets/ctx-audit-s2.json`](assets/ctx-audit-s2.json) 与 [`assets/ctx-audit-s3.json`](assets/ctx-audit-s3.json) 做了直接复核并修正两处口径误差：
+三路返回后，主 Agent 对 [`assets/ctx-audit-s2.json`](../assets/ctx-audit-s2.json) 与 [`assets/ctx-audit-s3.json`](../assets/ctx-audit-s3.json) 做了直接复核并修正两处口径误差：
 1. **真实 Tokenizer 校准静态估算**：S1 按 `CJK×1 + 非CJK/3.5` 估算用户自定义常驻占 21.8k 的 ~47.2%（10.3k）；结合 S2 捕获的 4 场 `agy` 冷启动阶梯对照会话实测，真实 Gemini tokenizer 下自定义常驻净增为 **+8,498 tok（39.0%）**，裸 `agy` 底座真实为 **13,285 tok（61.0%）**，其中工作区规则（实测 +2,882 vs 估算 2,971）与仓级规则（实测 +1,286 vs 估算 1,371）误差仅 3%–6%。
 2. **修正旧路径 `skills/memory/*` 归桶**：S2 原始脚本因 `/memory/` 子串优先匹配规则，将 `56ad2883` 读取的旧 `skills/memory/SKILL.md`、`tracking-retro.md` 等（合计 **11,820t / 2.66%**）归入 `rules_memory`；最终报告已按修正口径移回 `skills_refs`（修正后 `skills_refs = 25.28%`、`rules_memory = 7.52%`）。
 3. **OpenCode Token 公式验证**：S3 实测核验全部 18,005 条有效 assistant 消息，确认严格公式为 `ctx = input + cache.read + cache.write`（`gpt-6-luna` 首步 `cache.write=23,067` 而 `input=3`，其余 10 个模型 `cache.write` 恒为 0）。
@@ -227,7 +227,7 @@ flowchart TD
   - **做法**：日常问答、静态检索优先切 `Medium`/`High` 或派 `flash` 子 Agent，复杂架构/疑难排障再开 `XHigh`（避免隐藏思考与超长输出 1:1 滚入下轮 `ctx`）。
 
 - [x] **O10｜沉淀双源 `ctx` 审计脚本进 `rules-audit`（可选）**
-  - **做法**：将本次 [`assets/ctx-audit-s2.py`](assets/ctx-audit-s2.py) 与 [`assets/ctx-audit-s3.py`](assets/ctx-audit-s3.py) 合并为支持 `agy + OpenCode` 的统一只读 `ctx` 审计脚本，纳入 `skills/rules-audit/scripts/`，便于落地 O2–O7 一周后做同口径 before/after 复测。
+  - **做法**：将本次 [`assets/ctx-audit-s2.py`](../assets/ctx-audit-s2.py) 与 [`assets/ctx-audit-s3.py`](../assets/ctx-audit-s3.py) 合并为支持 `agy + OpenCode` 的统一只读 `ctx` 审计脚本，纳入 `skills/rules-audit/scripts/`，便于落地 O2–O7 一周后做同口径 before/after 复测。
   - **实施复核备注（2026-12-19，按 P2 单源收敛）**：已与 O11 合并沉淀进 `skills/rules-audit/scripts/session_audit.py`（`--source both|opencode|agy` + `--mode full|efficiency|ctx`，底层共享 `_agy_reader.py`），不再保留重叠独立脚本；实测 2026-12-18~19 双源 31 场会话通过（7 桶、Δctx 暴涨 Top-N、compact、缓存命中均对齐校准口径）。
 
 ### 审计体系自身升级（建议与 O10 合并推进，防问题复发）

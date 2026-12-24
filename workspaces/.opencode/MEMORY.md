@@ -14,23 +14,28 @@
 > 2026-11-06 起工作区新记录用 `note`（时间线，无 status）；2026-12-16 起不再设 `memory/`，各仓主文档 `<repo>.md` 固定分 `## 事实` 与 `## 待办` 两节，大专题保留独立 note 并在主文档中链接。
 
 ### 工作区（跨仓）
-- [日志与链路治理](tracking/日志与链路治理.md) — 受阻（2026-11-04）
-- [rb_trace 链路分析](tracking/rb_trace链路分析.md) — 2026-12-16
-- [edge / rule 日志输出去向（现状）](tracking/log-output-edge-rule.md) — 2026-12-16
-- [网关设备 CE18ADB08289（Wi-Fi Mesh + Modbus RTU）](tracking/网关设备-CE18ADB08289.md) — 现行（2026-12-17）
+- [日志与链路治理](tracking/日志与链路治理.md) — 受阻（2026-12-24）
+- [rb_trace 链路分析](tracking/rb_trace链路分析.md) — 2026-12-24
+- [edge / rule 日志输出去向（现状）](tracking/log-output-edge-rule.md) — 2026-12-24
+- [网关设备 CE18ADB08289（Wi-Fi Mesh + Modbus RTU）](tracking/网关设备-CE18ADB08289.md) — 现行（2026-12-24）
+- [代码架构学习记录](tracking/代码架构学习记录.md) — 2026-12-23
+- [本地测试环境 0.77 开发排查入口](tracking/0.77-开发排查.md) — 现行（2026-12-24）
+- [物联网服务器链路机制（跨仓速查）](tracking/物联网服务器-链路机制.md) — 现行（2026-12-24）
+- [边缘服务器链路机制（跨仓速查）](tracking/边缘服务器-链路机制.md) — 现行（2026-12-24）
 
 ### rblogserver
-- [rblogserver 事实与待办](tracking/rblogserver.md) — 现行（2026-12-16）
+- [rblogserver 事实与待办](tracking/rblogserver.md) — 现行（2026-12-24）
 
 ### rbEdgeServer
-- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-22）
-- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-22）
+- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-24）
+- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-24）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
 - [rblog 模块设计缺陷分析](tracking/rblog模块设计缺陷分析.md) — 2026-12-16
-- [rbEdgeServer ACK 改造代码掌控与接管](tracking/rbEdgeServer_ACK改造代码掌控与接管.md) — 2026-12-22
+- [rbEdgeServer ACK 改造：Mock 与 E2E 测试实录](tracking/rbEdgeServer_ACK改造_Mock与E2E测试.md) — 2026-12-24
+- [rbEdgeServer ACK 单飞：方案差异与网关重发复核](tracking/rbEdgeServer_ACK单飞方案差异与网关重发复核.md) — 2026-12-24
 
 ### rbiotserver
-- [rbiotserver 事实与待办](tracking/rbiotserver.md) — 现行（2026-12-16）
+- [rbiotserver 事实与待办](tracking/rbiotserver.md) — 现行（2026-12-24）
 
 ### rbIotDataserver
 - [rbIotDataserver 事实与待办](tracking/rbIotDataserver.md) — 现行（2026-12-16）
@@ -43,7 +48,7 @@
 > 历史归档在工作区 `archive/tracking/rbstorage/`。
 
 ### rb_log_go
-- [rb_log_go 事实与待办](tracking/rb_log_go.md) — 现行（2026-12-16）
+- [rb_log_go 事实与待办](tracking/rb_log_go.md) — 现行（2026-12-24）
 > 历史归档在工作区 `archive/tracking/log/`（旧目录名 `log`）。
 
 ## Assets

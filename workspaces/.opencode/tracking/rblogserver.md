@@ -3,7 +3,7 @@ title: rblogserver 事实与待办
 type: note
 topic: rblogserver-todo
 date: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-24
 repo: rblogserver
 summary: rblogserver 事实（写入链路现状/批量写入接口）与待办
 template: fact-todo-v1
@@ -23,6 +23,7 @@ template: fact-todo-v1
 - 2026-09-20：分析 rblogserver 写入链路与 rbruleserver `LogServerSpanExporter`，形成批量写入备选方案。
 - 2026-11-04：决策暂不实施；同日由 note 提升为 knowledge。
 - 2026-12-16：修正过时端点/代码锚点（现行为 `/api/v1/rb-log-server/spans`）；工作区移除 `memory/` 层，转回 tracking note；按仓库拆分：rblogserver 侧接口/契约在本篇，exporter 侧见 `rbruleserver.md`。
+- 2026-12-24：补充高并发优化备选（批量+pipeline、容量兜底取舍）与适用边界；D1 暂不实施结论不变。
 
 #### 现状
 
@@ -66,10 +67,17 @@ template: fact-todo-v1
 - 响应契约 per-item vs 整批未定；实施前确认。
 - openspec 归属取决于 `add-opentelemetry-tracing` 是否已归档；若已归档则新开小 change。
 
+#### 高并发优化备选与适用边界（2026-12-24 补充，均非现行实现）
+
+- **批量上报 + Redis Pipeline**：对应 T1 方案。调用方本地内存缓冲（如满 50 条或每 500ms）后异步批量推送，避免每条日志一次同步 HTTP；服务端 HTTP 接入层收到批次后逐条校验（必要时 per-item rejected），可选 Redis Pipeline 一次提交多条 XADD 降低往返（对齐 HandleBatch 风格；实施时另开 task/openspec，先按 `tdd` 验证契约与容量语义）。
+- **容量兜底取舍（待拍板，不替换现状）**：现行实现是 Lua 原子 `XLEN` 硬上限检查 + XADD，满则返回 `STREAM_FULL`（HTTP 503），消费端 `XACK+XDEL` 精确删除（`internal/data/stream_client.go` 注释明确不用 MAXLEN 的原因：已处理消息在 MAXLEN 下仍占内存）；现行上限配置见 `configs/run.yaml` 的 `stream_max_len`。备选方案是在每次 XADD 加近似裁剪 `MAXLEN ~ <容量>`，宁可丢弃最旧消息也不让 Redis 膨胀（不返回 503）；代价是 MAXLEN 按数量近似裁剪、不区分已/未消费消息，可能丢未消费日志，需用户拍板后才可改实现/契约。
+- **适用边界**：rblogserver 的 HTTP → Redis Stream → Worker 适合强结构化 trace/span、业务事件、审计/埋点等事件日志（现行 `spans` / `log-events` 写入端点）；海量代码运行文本日志（Info/Debug/Error 堆栈）更主流是业务进程只写 stdout/文件，由宿主机采集 Agent（Fluent Bit / Vector / Filebeat）异步外发；边缘侧 `rb_log_go` 运行日志已有文件队列 v2 方案，见 [rb_log_go 事实与待办](rb_log_go.md)。
+
 #### 验证与来源
 
 - 代码位置：`rblogserver` 的 `api/rblog/v1/rb_log.proto:163-165`、`internal/service/trace_service.go:31`、`internal/biz/trace.go:82,334`、`internal/data/stream_client.go:118-126,179`、`error_mapper.go:17`。
 - 2026-09-20 两侧源码核实；2026-11-04 决策暂不实施并提升为 knowledge。
+- 2026-12-24 按 `fcf19bf` 复核：写入端点/锚点未变，`BatchPostTrace` 仍不存在；差异为查询 `name` 改精确匹配与 trace/span id TrimSpace，不影响本篇结论。
 - 关联：openspec change `add-opentelemetry-tracing`。
 
 ## 待办

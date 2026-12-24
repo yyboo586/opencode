@@ -1,6 +1,6 @@
 # TDD 测试规则详细说明与示例
 
-> 主文件 `../SKILL.md` 保留硬闸门、规则 1–9（单源）与清理/外部依赖边界；本文件补充规则 1–3 与 4.1 的正反例、详细清单与自检命令。
+> 主文件 `../SKILL.md` 保留硬闸门、规则 1–10（单源）与清理/外部依赖边界；本文件补充规则 1–3、4.1、10 的正反例、详细清单与自检命令。
 
 ## 一、真伪判定
 
@@ -137,18 +137,96 @@ Error Path 必须用真实手段触发（连接失败用错误地址/停依赖�
 
 ## 三、执行纪律
 
-### 4.1 不写依赖调度时序的不稳定用例
+### 4.1 异步与时序测试：用状态同步，不拿时间碰运气
 
 不稳定测试（flaky）是缺陷，禁止提交：同一用例代码不变时不能一会过、一会不过。
 
-禁止：
-- 依赖 goroutine/worker 何时被调度、channel 何时被消费、timer/网络延迟等未同步时序；
-- 用 `time.Sleep`、连续快速发请求或重跑碰运气来构造并发前置状态；
-- 把“默认 GOMAXPROCS 能过”当成通过，忽略 `-cpu 1`/高负载/`-race` 下的失败。
+**核心原则**：异步测试靠显式同步点推进；时间只用于轮询间隔、超时保护或被测时间语义本身，绝不拿时间当同步手段。每个异步断言前必须有明确同步点，且该同步点能逻辑推出被断言的全部状态已就绪。
 
-要求：
-- 需要等待异步状态时使用显式同步：信号 channel/回调 hook、等待真实状态变化（poll-until/轮询）、可控时钟/调度器或直接预置目标状态；
-- 无法确定性同步的用例不要写，并在测试文件注释「未覆盖场景 + 原因」；
-- 用 `-cpu 1`、`-race`、`-count=20` 或高负载重复运行验证确定性，不应出现时序性失败。
+**四类时间使用**（只有前两类默认允许）：
 
-反例：rbEdgeServer `TestCommandPropertyAsyncPendingFullReturnsQueueFull`（已删除）循环连续发送 9 条 async 命令，隐含假设第 1 条已被 worker 取走进入在飞、后续 8 条填满单设备 pending。`-cpu 1` 下 worker 尚未取走第 1 条时，第 9 条合法返回 429，测试失败；默认调度下又能通过，属于典型 flaky。正确做法是显式等待第 1 条确认进入在飞，或删除该用例；不得保留成“偶尔能过”的测试。
+| 用途 | 判定 | 说明 |
+|---|---|---|
+| poll-until 的轮询间隔 | 允许 | 条件是真实状态变化且有 deadline，如等 span 结束、等终态/事件 |
+| 超时上限/失败保护 | 允许 | `select + time.After` 只防测试卡死，不能作为成功条件或“未发生”的唯一证据 |
+| 被测时间语义本身（TTL/ACK 超时/间隔/退避） | 有条件允许 | 优先可控时钟/调度器或预置状态；只能真实时间时等终态并用安全方向断言，注明剩余时序依赖 |
+| 等待/构造异步事件、并发前置状态 | 禁止 | 包括 `go func(){ time.Sleep(...); 发 ACK }`、固定等“不应发生”、Sleep 超过 TTL 再验状态 |
+
+**同步点优先级**：
+1. 测试可控事件：信号 channel/回调 hook/受控 gate/fake 手动触发；
+2. 可观察真实状态：poll-until（条件 + deadline）等待状态变化或终态；
+3. 可控时钟/调度器：TTL、ACK 超时、重试退避、发布间隔优先注入；
+4. 预置目标状态：直接构造 `enqueuedAt` 过期、预置 in-flight、预置队列/路由。
+
+**等待条件与收尾必须完备**：
+- 断言涉及的 N 个异步结果，等待条件必须保证 N 个都完成/稳定，或先等一个能因果推出其余完成的信号；反例：只等 `command.ack` 就断言 6 个 span；正例：先等 `mqtt.publish return` 结束，再同步投递 ACK。
+- 每个 goroutine/timer 必须有确定归宿（channel/WaitGroup/Close/`t.Cleanup`），避免跨用例 span 串 trace、`-count` 重复运行失败。
+
+**负向断言（“不应发生”）**：
+- 优先查确定性状态/计数/阶段（lane.queue、inFlight、ackRoutes、状态机 phase、调用计数）；
+- 黑盒无法直查内部状态时，向同一 FIFO 队列/单 worker 发送哨兵事件（sentinel），等哨兵到达即可因果证明此前被拦截/丢弃的事件未发生；
+- 或用 gate/channel 使“未到 ACK 前不会发生”成为状态断言；不用固定时间窗作为唯一证据；
+- 万不得已的固定窗口只能作辅助防漏检，不得当作确定性契约，也不得保留“偶尔才过”的用例。
+
+**测试替身的异步行为**：默认 fake/stub 只记录调用、返回预设结果，不自行 Sleep 后发异步事件；需要模拟外部异步事件（ACK/回调）时由测试显式触发或用 channel/gate 控制时序；替身里的异步任务同样要在用例结束前收尾。
+
+**正反例（async 命令 ACK）**：
+- 反例：mock publisher 内 `go func(){ time.Sleep(5ms); UpdateVisualDeviceResponse(...) }`，测试只等 `command.ack` 后断言 `len(spans)==6`——ACK 由时间驱动，等待条件只覆盖 ack。
+- 正例：publisher 只返回成功不自动 ACK；测试先 `waitEndedSpan(recorder, "mqtt.publish return")` 确认发布链路收尾，再由测试同步 `UpdateVisualDeviceResponse(...)` 触发 ACK，随后断言完整 span 集合/父子/属性。
+- “ACK 在发布过程中到达”：publisher 阻塞在 `release` channel，测试等 `started` 后注入 ACK，再 `close(release)`，等 done 后断言只发布一次、无重试。
+
+**无法确定性同步**：不写用例，并在测试文件注释「未覆盖场景 + 原因」。
+
+**验证**：用 `-cpu 1`、`-race`、`-count=20` 或高负载重复运行验证确定性，不应出现时序性失败；不得把“默认 GOMAXPROCS 能过”当成通过，也不得靠加大 sleep/重跑掩盖时序失败。
+
+**反例（未同步前置状态）**：循环连续发送 9 条 async 命令验证“第 1 条在飞 + 后续 8 条填满单设备 pending 队列”，隐含假设第 1 条已被 worker 取走。`-cpu 1` 下 worker 尚未取走第 1 条时，队列状态与预期不符导致失败；默认调度下又能通过，属于典型 flaky。正确做法是显式等待第 1 条确认进入在飞后再提交后续命令，或直接预置队列状态；不得保留成“偶尔能过”的测试。
+
+## 四、测试替身选择
+
+### 10. 默认 fake；断言契约，不锁实现细节
+
+三类替身速查：
+
+| 替身 | 做法 | 测试看什么 | 适合 |
+|---|---|---|---|
+| Fake | 手写内存实现（map/slice 保存状态） | 最终结果、状态、外部可见副作用（可记录调用参数） | 默认；核心业务逻辑与状态流转 |
+| Stub | 固定返回值/错误的极简实现 | 触发某个分支 | 只需制造失败或边界 |
+| Mock | 生成实现记录调用，按 `EXPECT` 校验并返回预设值 | 交互：方法、参数、次数、顺序 | 交互本身就是契约、期望多或接口大 |
+
+**例（沿用 `OrderService.Pay`）**：
+
+```go
+type fakeOrderRepo struct {
+    orders map[string]Order
+    saved  []Order
+}
+func (f *fakeOrderRepo) FindByID(id string) (Order, error) { /* 从 map 取 */ }
+func (f *fakeOrderRepo) Save(o Order) error                { /* 存 map 并 append saved */ }
+
+type fakeSMS struct{ sent []string }
+func (f *fakeSMS) SendPaidNotice(phone, orderID string) error { /* 记录 sent */ }
+```
+
+fake 测试断言结果/状态：`saved` 里有已支付订单、`sent` 恰好 1 条且参数正确；已支付、找不到订单、`Save` 失败时 `sent` 为空。
+
+mock（gomock/mockery 风格，仅为示意）：
+
+```go
+repo.EXPECT().FindByID("o1").Return(order, nil).Times(1)
+repo.EXPECT().Save(gomock.Any()).Return(nil)
+sms.EXPECT().SendPaidNotice("138...", "o1").Return(nil)
+```
+
+**反例（断言了实现细节）**：
+
+- 断言 `FindByID` 恰好 1 次：内部加缓存后命中缓存变成 0 次，支付结果不变但测试挂。
+- 断言 `Save` 恰好 1 次：内部失败重试一次，最终结果一致但测试挂（`Save` 幂等时仍属实现细节）。
+- 内部调用路径（先查缓存还是先查库、内部步骤顺序）不是对外契约，不要用严格顺序/次数断言。
+
+**应断言的契约（外部可见结果）**：
+
+- `Save` 失败时短信 0 次；已支付时不再 `Save`、短信 0 次；
+- 成功时订单已保存为已支付、短信恰好 1 次且参数正确；
+- `Save` 成功但短信失败：返回可识别的错误（调用方可区分“已支付、通知失败”），且订单已保存。
+
+**判断口诀**：删掉或改变这次调用，调用方或外部世界能看到的结果会变 → 契约，可断言；不会变 → 实现细节，不写进断言。

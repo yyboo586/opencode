@@ -7,10 +7,10 @@ date: 2026-08-01
 updated: 2026-11-04
 repo: log
 summary: v1 内存缓存方案，已被 v2 文件队列取代
-superseded_by: tracking/日志上行管线.md
+superseded_by: tracking/rb_log_go.md
 ---
 
-> 2026-11-04 归档：v1 已被 v2 文件队列方案取代，canonical 见 [日志上行管线](../../../tracking/日志上行管线.md)。
+> 2026-11-04 归档：v1 已被 v2 文件队列方案取代，canonical 见 [日志上行管线](../../../tracking/rb_log_go.md)。
 
 # cache 管线重构方案（rblog）
 

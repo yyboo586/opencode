@@ -3,7 +3,7 @@ title: rb_trace 链路分析
 type: note
 topic: rb-trace-analysis
 date: 2026-11-23
-updated: 2026-12-16
+updated: 2026-12-24
 repo: workspace
 related_repos: [rbEdgeServer, rbruleserver, rblogserver, rb_log_go]
 summary: 字段语义、正常形态、慢链定位流程与代码锚点（rblogserver v1.2.10 口径）
@@ -17,6 +17,9 @@ template: note-v1
 
 ### 2026-12-16
 - 按 rblogserver v1.2.10 复核取数接口与代码锚点；工作区移除 `memory/` 层，转 tracking note。
+
+### 2026-12-24
+- 按 rblogserver `fcf19bf`（12-24）与 rbEdgeServer `3ff640d`（12-23）/暂存区 ACK 单飞改造复核：`name` 查询改精确匹配，写入校验 `trace_id`/`span_id` TrimSpace 后写回；`edge.message.publish` 已移除，改为 `edge.message.ingest`；控制命令链路 span 见下表（暂存区改动提交后以代码为准）。
 
 ## 现状
 
@@ -49,7 +52,7 @@ template: note-v1
 | name 模式 | 归属 | 说明 |
 |---|---|---|
 | emqx.exhook.v2.HookProvider / OnMessagePublish | rbEdgeServer | trace 根（EMQX exhook gRPC 回调，server span） |
-| edge.message.publish | rbEdgeServer | 消息锚点存根，入队前即 End（2µs 正常） |
+| edge.message.ingest | rbEdgeServer | OnMessagePublish 入口 span，继承/注入 traceparent 后入队（原 `edge.message.publish` 已移除） |
 | rulego.send ruleserver | rbEdgeServer | 异步 worker job：向 rbruleserver 发送设备数据 |
 | rulechain.DeviceService / SendDeviceData | 两条同名 | resourceId 空 = edge 的 gRPC client span；resourceId 非空 = rbruleserver 的 server span（client 的子节点） |
 | rulechain.execute `<chainId>` | rbruleserver | 一条规则链执行；同一设备数据可并行多条链 |
@@ -57,6 +60,12 @@ template: note-v1
 | mqtt.publish `<topic>`（如 v1/rbruleserver/data） | rbruleserver | 下行控制指令发布（producer），traceparent 注入点 |
 | ruledata.consume | rbEdgeServer | 下行消费（MQTT 订阅端），经报文 traceparent 续链 |
 | mqtt.publish return | rbEdgeServer | 下行回执发布（producer，span 名固定） |
+| command.build / command.publish.wait / command.reply.wait | rbEdgeServer | 控制命令 HTTP 入口子 span（`api/command.go`） |
+| command.scheduling | rbEdgeServer | 命令调度/排队（`visualdevice/dispatcher.go` / `command_trace.go`） |
+| mqtt.publish.attempt | rbEdgeServer | 控制命令单次发布尝试（`command_trace.go`） |
+| command.ack / command.ack.failed | rbEdgeServer | 控制命令回执及失败标错（`device_response.go` / `command_trace.go`） |
+
+> 2026-12-24 复核口径：控制命令链路 span 含工作区暂存区 ACK 单飞改造（未提交）；旧 `command_ack_tracker` 的 `command.ack.timeout` / `command.retry` 随该改造移除，提交后以代码为准。
 
 ### 判定原则
 
@@ -105,7 +114,7 @@ template: note-v1
 
 ### 固有语义（以下形态正常，不得报为问题）
 
-1. 异步队列：父 span 先 End、子 span 后 Start（如 `edge.message.publish` → `rulego.send ruleserver`，gap 常为亚毫秒~几毫秒）。
+1. 异步队列：父 span 先 End、子 span 后 Start（如 `edge.message.ingest` → `rulego.send ruleserver`，gap 常为亚毫秒~几毫秒）。
 2. 根 span 很短（如 0.2ms）：入队前即结束，整条链可远长于根。
 3. `rulechain.execute` 可并行多条；`rulechain.node` 的父子由引擎上下文决定，可能晚于兄弟节点结束。
 4. SendDeviceData 同名两条是 client→server 一对，不是重复数据。
@@ -131,11 +140,13 @@ template: note-v1
 
 - 原 skill：`~/.config/opencode/skills/rb-trace-analysis/SKILL.md`（2026-11-23 转为本文，skill 已移出）。
 - 2026-12-16 按 rblogserver `v1.2.10`（CHANGELOG 1.2.6–1.2.10）复核：接口路径、status 数字编码、慢链参数与按日慢链接口已同步。
+- 2026-12-24 按 rblogserver `fcf19bf` 与 rbEdgeServer `3ff640d`/暂存区 ACK 单飞改造复核：`name` 精确匹配、trace/span id TrimSpace、入口 span 更名 `edge.message.ingest` 并补控制命令链路 span。
 - 代码锚点（符号为准，行号可能漂移）：
 
 | 主题 | 位置 |
 |---|---|
-| edge 根 span / 消息锚点 / 入队 | rbEdgeServer `exhook/exhook.go`（OnMessagePublish） |
+| edge 根 span / 消息锚点 / 入队 | rbEdgeServer `exhook/exhook.go`（OnMessagePublish）、`exhook/trace.go`（stampForwardTrace） |
+| 控制命令链路 span | rbEdgeServer `api/command.go`、`visualdevice/command_trace.go`、`visualdevice/device_response.go`、`visualdevice/dispatcher.go` |
 | 上行 job | rbEdgeServer `worker/rulego_job.go`（RuleGoJob.Do） |
 | 队列与 worker 池 | rbEdgeServer `worker/dispatcher.go`、`worker/worker.go` |
 | 下行消费入口 | rbEdgeServer `localEmqxClient/localClient.go`（ruleDataMessageHandler） |

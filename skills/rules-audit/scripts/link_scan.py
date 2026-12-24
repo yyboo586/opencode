@@ -106,7 +106,7 @@ def workspace_repo_roots() -> list[Path]:
     for child in sorted(WORKSPACE_ROOT.iterdir()):
         if not child.is_dir() or child.name.startswith("."):
             continue
-        if child.name in ("z_archive", "z_刷机", "z_pytest"):
+        if child.name in ("z_archive", "z_刷机"):
             continue
         if child.name == "z_rb":
             for sub in sorted(child.iterdir()):
@@ -171,10 +171,6 @@ def default_files() -> list[Path]:
         for path in sorted(ext_agents_skills.glob("*/references/**/*.md")):
             add_file(files, path)
 
-    docs = GLOBAL_ROOT / "docs"
-    if docs.is_dir():
-        for path in sorted(docs.glob("*.md")):
-            add_file(files, path)
     for name in ("AGENTS.md", "README.md"):
         add_file(files, GLOBAL_ROOT / "workspaces" / name)
 

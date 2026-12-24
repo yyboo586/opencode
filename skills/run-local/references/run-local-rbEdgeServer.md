@@ -4,7 +4,7 @@ type: howto
 topic: rbEdgeServer-run-local
 status: 现行
 date: 2026-11-24
-updated: 2026-12-16
+updated: 2026-12-23
 repo: rbEdgeServer
 summary: 构建/测试质量门、本地 Docker 启动、Nacos 播种与已知坑（v1.11.3）
 template: howto-v1
@@ -36,7 +36,7 @@ DEPLOY_PKG=<部署包 arm 根目录> bash scripts/build.sh
 **环境要求**：
 - Go 1.22.12（`go.mod`）；注意 `go.mod` 不写显式 `toolchain` 行（与 `go` 行相同时 tidy 会自动删除）
 - Docker + gcc（`make test-race` 需 cgo）
-- 依赖全部走 codeup 远端模块：`rb_log_go v0.4.0`、`rbstorage v0.2.0`、`tsl v0.1.3`、`visualdevice v1.1.1`（`go.mod` 无本地 `replace`，首次构建需 codeup 网络可达）
+- 依赖全部走 codeup 远端模块：`rb_log_go v0.4.0`、`rbstorage v0.2.0`、`tsl v0.1.3`、`visualdevice v1.1.2`（`go.mod` 无本地 `replace`，首次构建需 codeup 网络可达）
 
 **`scripts/build.sh` 关键约定**：
 - 版本号自动提取自 `rbEdgeServer.go` 的 `var Version`（单一事实源，当前 `1.11.3`，不带 `v` 前缀）；提取失败即失败。
@@ -75,6 +75,7 @@ make lint          # golangci-lint run ./storage/...
 | EMQX | 1883 | 本地 + 远端 MQTT（本地播种均指向它） | 连接重试，消息链路不可用 |
 | endpoint mock | 9096 | 替代 rbendpoint（gRPC） | `endpoint-port` 空/"0" → 启动 panic；mock 未起 → 启动可过、转发报错重试 |
 | http mock | 9999 | 替代 DU + 远端 IoT（device-serial/serverready/license/alert/query） | `device-serial-url` 请求失败 → 启动 panic |
+| gateway-sim（mock.sh） | admin 19090 | 可选：模拟网关 ACK 回执（normal/drop/error/late/late-then-drop/single-pending） | 非必需：仅控制链路 ACK 联调/复现时启动 |
 | rblogserver | 18008 | 日志上报（`/save/log`） | 非必需：失败重试日志噪音 |
 | rbruleserver | 9527 | 规则引擎 gRPC | 非必需：健康检查重连噪音 |
 | Redis | — | 本服务不依赖 | — |
@@ -82,7 +83,7 @@ make lint          # golangci-lint run ./storage/...
 ### 启动步骤
 
 1. 起环境（run-local）：`db.sh up opengauss` + `nacos.sh` + `emqx.sh`。
-2. 起 mock（run-local）：`mock.sh up`（endpoint:9096 + http:9999；源码在 skill `assets/mock/`）。
+2. 起 mock（run-local）：`mock.sh up`（endpoint:9096 + http:9999；源码在 skill `assets/mock/`）。模拟网关 ACK 回执可选 `mock.sh up gateway-sim -- -gateway GW-SIM-01 -devices DEV-SIM-01,DEV-SIM-02`（admin :19090，需 EMQX，模式见 mock README）。
 3. 引导配置与资产：
    - `configs/config.yml`（Nacos 地址/命名空间 `nacosNamespace`，public 留空 `""`；鉴权时填 `username`/`password`）
    - `configs/public.pem` 必须存在（缺则 `bash tools/generate_keys.sh`），运行时以 `LICENSE_PUBLIC_KEY_PATH` 挂载
@@ -97,7 +98,7 @@ make lint          # golangci-lint run ./storage/...
      -m '{"device":"dev001","attributes":{"temperature":25.5}}'
    ```
 
-   判据：`edge.iot_message` 行数 +1（schema `edge`）；endpoint mock 打印 `type=FORWARD_DATA`；日志出现"转发消息成功"。设备模拟可用 run-local `mock.sh up device-sim`（持续上报并订阅 `rpc`/`attributes`）。
+   判据：`edge.iot_message` 行数 +1（schema `edge`）；endpoint mock 打印 `type=FORWARD_DATA`；日志出现"转发消息成功"。设备模拟可用 run-local `mock.sh up device-sim`（持续上报并订阅 `rpc`/`attributes`）；网关回执模拟用 `mock.sh up gateway-sim`。
 
 ### 成功判据（启动段）
 

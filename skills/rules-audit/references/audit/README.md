@@ -1,7 +1,7 @@
 # rules-audit 评审报告与基线
 
 > 归属：`rules-audit` skill。会话原始读取由 `session` skill 提供；本目录放阶段化评审报告、会话效率审计方法、报告与索引。
-> 工具：`scripts/link_scan.py --budget`（死链与阶段 1/2 体积/frontmatter 红线）、`scripts/memory_scan.py`（记忆库确定性体检，只读）、`scripts/skill_scan.py`（双源 skill 使用机械全量扫描）、`scripts/session_audit.py`（双源会话效率与 `ctx`/`Δctx`/7 桶/compact 审计，只读；OpenCode 复用 `~/.config/opencode/lib/opencode_db.py`，`agy` 复用内部 `_agy_reader.py`）。
+> 工具：`scripts/link_scan.py --budget`（死链与阶段 1/2 体积/frontmatter 红线）、`~/.config/opencode/skills/tracking-memory/scripts/doc_gov.py check`（记忆库确定性体检，只读）、`scripts/skill_scan.py`（双源 skill 使用机械全量扫描）、`scripts/session_audit.py`（双源会话效率与 `ctx`/`Δctx`/7 桶/compact 审计，只读；OpenCode 复用 `~/.config/opencode/lib/opencode_db.py`，`agy` 复用内部 `_agy_reader.py`）。
 > 报告：一次评审一份文档（`YYYY-MM-DD-<type>.md`）；旧报告不再修改（仅允许在 CHANGELOG 注明口径更正），索引见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 报告类型与生命周期
@@ -25,7 +25,7 @@
 
 ## 阶段 1 规则/文档静态体检
 - 覆盖范围与计量（文件/行/字符/token）
-- 记忆库体检：`memory-lint` / `memory_scan.py` 结果、深读范围与结论
+- 记忆库体检：`memory-lint` / `doc_gov.py check` 结果、深读范围与结论
 - 发现索引：ID | 严重度 | 位置 | 证据 | 状态
 - 用户决策、实际改动、改后验证
 

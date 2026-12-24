@@ -101,14 +101,15 @@ openGauss 容器一次部署会按 `DBCOMPATIBILITY` 自动创建 3 个同 user 
 | 控制台 | `http://localhost:16686` |
 | 网络 | bridge，端口直连 `localhost` |
 
-### 本地 Mock（endpoint / http / device-sim）
+### 本地 Mock（endpoint / http / device-sim / gateway-sim）
 
 | 属性 | 值 |
 |------|-----|
 | endpoint | `:9096`（gRPC，替代 rbendpoint；返回 code=200，打印 type/topic/payload_bytes） |
 | http | `:9999`（替代 DU + 远端 IoT；`/device/serial` 返回 device-id，其余返回 `{code:200}` / 空数组） |
 | device-sim | 无监听端口；连 `127.0.0.1:1883` 上报 `v1/gateway/{device}/data`（默认 dev001 / 5s / 持续） |
-| 容器 | `mock-endpoint` / `mock-http` / `mock-device-sim`（host 网络，由 `scripts/mock.sh` 管理） |
+| gateway-sim | admin `:19090`；连 `127.0.0.1:1883` 模拟网关与子设备 ACK 回执（`normal/drop/error/late/late-then-drop/single-pending`） |
+| 容器 | `mock-endpoint` / `mock-http` / `mock-device-sim` / `mock-gateway-sim`（host 网络，由 `scripts/mock.sh` 管理） |
 | 源码 | `assets/mock/`（宿主 Go 编译，`--force` 重建） |
 
 > endpoint/http 是 rbEdgeServer 本地联调依赖（其启动台账见本 skill `references/run-local-rbEdgeServer.md`）；与旧 `local` 快照 compose 的 `local-mock-*` 端口互斥。

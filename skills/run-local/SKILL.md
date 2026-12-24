@@ -1,6 +1,6 @@
 ---
 name: run-local
-description: 本地依赖与 mock 环境起停入口（MySQL/TDSQL/openGauss/TXSQL/TiDB/Mongo/Redis/Nacos/EMQX/Jaeger/device-sim），按 runbook 启动。触发：起环境/本地运行/启动服务/联调/停环境。
+description: 本地依赖与 mock 环境起停入口（MySQL/TDSQL/openGauss/TXSQL/TiDB/Mongo/Redis/Nacos/EMQX/Jaeger/device-sim/gateway-sim），按 runbook 启动。触发：起环境/本地运行/启动服务/联调/停环境。
 ---
 
 # run-local
@@ -43,10 +43,10 @@ description: 本地依赖与 mock 环境起停入口（MySQL/TDSQL/openGauss/TXS
 
 脚本目录 `~/.config/opencode/skills/run-local/scripts/`（固定容器名 `mysql`/`opengauss`/`tidb`/`mongo`/`txsql`/`redis`/`nacos`/`emqx`/`jaeger`/`mock-*`）：
 - 数据库：`db.sh up opengauss|mysql|tidb|mongo`（无参数 = 全部 DB）；`txsql.sh`（TDSQL 替身）。
-- 其余：`redis.sh`、`nacos.sh`（先跑 `precheck-nacos.sh`）、`mongo.sh`、`emqx.sh`、`jaeger.sh`、`mock.sh up`（可 `device-sim` 参数）。
+- 其余：`redis.sh`、`nacos.sh`（先跑 `precheck-nacos.sh`）、`mongo.sh`、`emqx.sh`、`jaeger.sh`、`mock.sh up`（可 `device-sim`/`gateway-sim` 参数）。
 - **“起全部环境”**含全部基础依赖（DB + Redis + Nacos + EMQX + Jaeger，不只是 `db.sh`）。
 - 各脚本内置：已运行跳过、已停止 `docker start` 复用、不存在新建并健康检查轮询（AI 不重复实现健康检查）；端口/凭据/账号/DSN 见 `references/connection-info.md`。
-- **必读触发**：涉及 openGauss 业务库约束（`rb_app`/`search_path`）、TXSQL 替身与客户端 SIGSEGV、Nacos 前置检查、mock/device-sim 互斥与 `--force`、`docker exec`/`gsql` 或宿主 2G 容量排障时，**先读 `references/service-details.md` 对应节**。
+- **必读触发**：涉及 openGauss 业务库约束（`rb_app`/`search_path`）、TXSQL 替身与客户端 SIGSEGV、Nacos 前置检查、mock/device-sim/gateway-sim 互斥与 `--force`、`docker exec`/`gsql` 或宿主 2G 容量排障时，**先读 `references/service-details.md` 对应节**。
 
 ## Step 3: 健康确认
 

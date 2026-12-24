@@ -13,6 +13,7 @@
 | "启动 emqx" / "启动 jaeger" | 检测 → 启动 EMQX / Jaeger |
 | "启动 mock" / "endpoint mock" / "http mock" | 检测 → 启动 endpoint(9096) + http(9999) mock |
 | "起设备模拟器" / "device-sim" | 检测 EMQX → 启动 device-sim（可带 `-- -device dev001 -interval 5s`） |
+| "起网关模拟器" / "gateway-sim" / "ACK 模拟" | 检测 EMQX → 启动 gateway-sim（admin :19090，可带 `-- -gateway GW-SIM-01 -devices DEV-SIM-01,DEV-SIM-02`） |
 | "环境状态" / "看看环境" | 运行 `scripts/status.sh` |
 | "停环境" / "关环境" | 确认后运行 `scripts/down.sh`（只停本脚本实例） |
 | "起环境" / 未指定组件 | 启动全部基础依赖（DB + Redis + Nacos + EMQX + Jaeger） |
@@ -50,23 +51,24 @@ bash <S>/txsql.sh
 - **EMQX**（`bash <S>/emqx.sh`）：镜像 `emqx/emqx:5.2.0`，bridge 网络端口 `1883/8883/8083/8084/18083`，无前置依赖；90s 轮询 `/api/v5/status`（默认凭据 `admin/public`）。
 - **Jaeger**（`bash <S>/jaeger.sh`）：镜像 `jaegertracing/all-in-one:1.62.0`，容器 `jaeger`，OTLP gRPC 4317 / HTTP 4318 / UI 16686，内存存储（重启清零），无前置依赖；60s 轮询 `/api/services`。上报地址 `http://localhost:4318/v1/traces`。
 
-### 本地 Mock 服务（endpoint / http / device-sim）
+### 本地 Mock 服务（endpoint / http / device-sim / gateway-sim）
 
 ```
 bash <S>/mock.sh up                        # endpoint :9096 + http :9999（默认）
 bash <S>/mock.sh up device-sim             # 设备模拟器（需 emqx.sh 已起）
+bash <S>/mock.sh up gateway-sim -- -gateway GW-SIM-01 -devices DEV-SIM-01,DEV-SIM-02  # 网关 ACK 模拟（admin :19090，需 emqx.sh 已起）
 bash <S>/mock.sh up device-sim -- -interval 1s -devices 10
 bash <S>/mock.sh up --force                # 源码改动后重建容器
 bash <S>/mock.sh down / status
 ```
 
-源码在 `assets/mock/`（见 `README.md`）：宿主 Go 静态编译到 `assets/mock/bin/` → alpine 容器（`mock-endpoint`/`mock-http`/`mock-device-sim`，host 网络），内置端口就绪轮询。与旧 `local` 快照 `local-mock-*` 端口互斥（9096/9999），勿同跑；endpoint mock 的 `pb/` 需与调用方 proto 一致。
+源码在 `assets/mock/`（见 `README.md`）：宿主 Go 静态编译到 `assets/mock/bin/` → alpine 容器（`mock-endpoint`/`mock-http`/`mock-device-sim`/`mock-gateway-sim`，host 网络），内置端口就绪轮询（9096/9999/19090）。与旧 `local` 快照 `local-mock-*` 端口互斥（9096/9999），勿同跑；endpoint mock 的 `pb/` 需与调用方 proto 一致。`gateway-sim` 回执策略与参数见 `assets/mock/README.md`（含 `single-pending` 网关单 pending 覆盖模型）。
 
 ## 测试收尾与停止环境
 
 - **业务容器清理**：`rbedgeserver-local` / `rbiotserver-local` / `rblogserver-local` / `rbiotdataserver-local`（`scripts/run-local.sh` `--rm` 启动，stop 即删）。
 - **业务进程清理**：`rbruleserver` 等裸跑进程按 PID 停，并用 `ss -ltn` 确认端口释放。
-- **保留基础容器**：`mysql` / `opengauss` / `tidb` / `mongo` / `txsql` / `redis` / `nacos` / `emqx` / `jaeger` / `mock-endpoint` / `mock-http`；`mock-device-sim` 可一并停。
+- **保留基础容器**：`mysql` / `opengauss` / `tidb` / `mongo` / `txsql` / `redis` / `nacos` / `emqx` / `jaeger` / `mock-endpoint` / `mock-http`；`mock-device-sim` / `mock-gateway-sim` 可一并停。
 - **`status.sh` 输出列**：组件 | 容器 | 状态 | 端口（含 Mock）。
 
 ## 部署后访问（docker exec）

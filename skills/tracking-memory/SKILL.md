@@ -1,103 +1,75 @@
 ---
 name: tracking-memory
-description: 工作区记忆与任务文档管理：按规范新建、更新和归档 tracking 文档，同步 MEMORY 索引与关联文件，需确认后才写入。触发：写/改/归档记忆、新建 tracking 文档、同步 MEMORY 索引。
+description: 文档记录、同步、会话沉淀、延迟防失真体检与半自动归档唯一入口。管理 tracking 文档与 MEMORY 索引，需确认后写入。触发：写/改/归档/移动/体检 tracking 或记忆、会话沉淀、回溯整理。
 ---
 
-# tracking-memory — 记忆协同机制
+# tracking-memory — 统一文档记录与治理入口
 
-> 本 skill 是记忆机制唯一真相源。主文件只放门控、核心不变量、更新算法、单源硬规则与路由指针；完整分层表、状态表、YAML/索引示例、细则、自检清单与工具参数见 `references/doc-spec.md`。写/改/归档/移动记忆前加载；只读检索按索引直接读。
-> 2026-12-16 起工作区/Deployment/Practice 均无 `memory/` 层；活跃文档统一在各自记忆根 `tracking/`，仅三模板：`feature-v1`（task）、`note-v1`（时间线）、`fact-todo-v1`（`## 事实`+`## 待办`）。回溯写入见 `references/tracking-retro.md`；索引同步见 `references/index-sync.md`。
+> 本 skill 是记忆与文档治理机制的唯一真相源。展开细则按需读：规范 [references/doc-spec.md](references/doc-spec.md)、沉淀与回溯 [references/sync-and-distill.md](references/sync-and-distill.md)、治理工具与归档 [references/governance.md](references/governance.md)、索引同步 [references/index-sync.md](references/index-sync.md)。
+> 2026-12-16 起工作区/Deployment/Practice 均无 `memory/` 层；活跃文档统一在各自记忆根 `tracking/`，仅三模板：`feature-v1`（task）、`note-v1`（时间线/双形态）、`fact-todo-v1`（`## 事实`+`## 待办`）。
 
-## 0. 使用方式
+## 1. 4 条顶层原则
 
-- **参数源**：具体记忆根、例外仓库、索引位置、工具路径以工作区 `README.md`「记忆层」为准，开始前先读该段；缺段先问不猜。`<memory-root>` 当前为 `~/.config/opencode/workspaces/.opencode`。
-- **加载门控**：写/改/归档/移动记忆根（`MEMORY.md`/`tracking/`/`archive/`）前须先加载本 skill（含更新状态/待办）；授权任务≠授权写记忆（§3）。
-- **两类写入入口**：
-  - **当前会话实时增量同步**：正在推进的活跃文档直接按 §2「三模板专属更新算法」增量同步，无需重跑 `tracking-retro`。
-  - **跨天/跨会话历史回溯组装**：从历史会话复盘或从零整理，走 `references/tracking-retro.md`（默认当天相关会话，可指定近 N 天或 `ses_...`；提取用 `session` skill distill）。
-- **索引同步**：增/移/归档/删/合并按 `references/index-sync.md` 同批执行；写前自检（§3），写后跑 `memory-lint`（§4）。
+1. **真相源唯一**：一份事实只写一处，其余处放摘要 + 指针；禁把易变版本号/明细双写进长期台账。
+2. **先核验再写入**：改/写/归档前先读目标 `MEMORY.md` 与 `memory-lint --search`；未确认不静默落盘。
+3. **语义保真优先**：防膨胀线（350 行）是防流水提醒线，不是硬截断线；大改写前留副本并跑 `doc_gov.py diff-entities`。
+4. **原子收口不删档**：归档/改名优先用 `doc_gov.py archive / mv`（默认 `--dry-run`，确认后 `--apply`）；已建文档不删档（简单 TODO 完成行清理除外）；禁 `rm`、禁自动 commit/push。
 
-### 0.1 规则地图
+## 2. 真相源归属表（6 行）
 
-| 文件 | 角色 | 只放 | 不放 |
-|---|---|---|---|
-| 本 skill | 机制唯一源 | 状态机/模板/更新算法/索引/授权/同步 | 具体记忆根、仓级文档格式 |
-| 工作区 `README.md`「记忆层」 | 参数事实源 | 记忆根、例外仓、Git、工具路径 | 行为规则（指向本 skill） |
-| 仓 `AGENTS.md` | 仓级差异 | 本仓格式、判定矩阵、案例 | 通用机制（指向本 skill） |
-| `memory-lint` / `memory-guard` | 执行层 | 校验规则/基线/违规提示 | 规则解释（引用本 skill） |
+| 事实类型 | 唯一真相源 | 其余文档只放 |
+|---|---|---|
+| 代码实现 / 配置键 / API / DDL | 各服务仓源码与配置 | 现行结论、坑与路径指针 |
+| 部署包结构 / 版本差异 / 运维 SOP | 包内 `README` / `docs` / `CHANGELOG` | 1–3 行摘要 + 指针 |
+| 现场台账 / 机器资产 / 检查手册 | `Deployment/SITE_RECORDS/`（由 `site-records` 管） | 主题引用指针 |
+| 本地依赖与服务起停 | `run-local` skill `references/` | 入口指针 |
+| 活跃任务 / 决策 / 长期坑 / 过程复盘 | 所属记忆根 `tracking/`（三模板） | `MEMORY.md` 1 行位置索引 |
+| 规则与工具机制 | 全局/工作区/仓 `AGENTS.md` + 对应 skill | 交叉引用指针 |
 
-## 1. 分层与路由
+## 3. 4 模式路由表
 
-- **核心原则**：无 `memory/` 层；活跃文档统一进各自记忆根 `tracking/`（操作手册归对应 skill `references/`）；终态物理移入所在根 `archive/tracking/<repo>/`。
-- **归属按主题属于谁，不按会话所在仓**：部署域→部署根；某仓代码/跨仓主题/参考/决策备查→工作区；判断不了先问。
-- **入口**：各根 `MEMORY.md` 只维护本根/本仓条目，工作区不复制例外根详情（读时机见工作区 `AGENTS.md`「记忆入口」）。
-- 完整分层表、服务仓 `.opencode/` 允许项、cwd 检索顺序、例外根链接规则、活跃 task 聚合与 `<repo>.md` 主文档结构：见 `references/doc-spec.md`「分层与路由（完整表）」「仓库记忆入口与主文档结构」。
+| 用户意图 | 模式 | 执行入口 |
+|---|---|---|
+| 正在推进的活跃文档同步 | 实时增量同步 | §4 算法 1–3（直接按 `template` 路由） |
+| 跨天/跨会话复盘或单次会话沉淀 | 沉淀与回溯 | [references/sync-and-distill.md](references/sync-and-distill.md)（只读查会话用 `session`） |
+| 记忆库体检 / 断链 / 上游漂移 / 可归档候选 | 延迟体检 | §4 算法 4 + [references/governance.md](references/governance.md) |
+| 归档 / 改名 / 跨目录移动 / 改写保真核对 | 原子治理 | `doc_gov.py archive / mv / diff-entities`（默认 `--dry-run`） |
 
-## 2. 文档规范
+- 参数源：具体记忆根、例外仓、索引位置与工具路径以工作区 `README.md`「记忆层」为准。`<memory-root>` 当前为 `~/.config/opencode/workspaces/.opencode`；规则仓（全局配置仓）改动使用 `~/.config/opencode/practice/.opencode/` 根（校验：`memory-lint --repo ~/.config/opencode/practice` 与 `doc_gov.py check --repo ~/.config/opencode/practice`）。
+- 归属按**主题属于谁**（不按会话所在仓）：部署/现场 → 部署根；服务代码/跨仓/参考/决策备查 → 工作区；全局规则/skill/工具改动 → 规则仓根（`practice/.opencode/`）；判断不了先问。
 
-### 状态机与状态流转
+## 4. 4 套算法（按模板与任务自动路由）
 
-> 状态由 frontmatter `status`（仅 task）、物理位置、索引位置三者共同表达，必须一致。
-
-- **不变量**：活跃 `tracking/` 无终态 status；`note-v1`/`fact-todo-v1` 无 status；终态不留 `tracking/` 或活跃 `MEMORY.md`；状态词仅 `未开始/进行中/受阻/已完成/已放弃/已被取代`（「待决策/待实测」等写 `blocker`，不造新 status）。
-- **终态准入**：只能从活跃进入；`已完成` 须验收，`已放弃` 须用户拍板，`已被取代` 须 `superseded_by`。
-- **归档不删除**：不压缩过程记录；删除仅「100% 被覆盖+无引用+用户确认」后 `mv /tmp`（禁 `rm`）。
-- 完整状态表、流转 7 条细则及独立需求 task 与主台账联动清理：见 `references/doc-spec.md`「状态机与状态流转（完整规则）」与 `references/index-sync.md`。
-
-### frontmatter 与模板
-
-- **必填**：`title/type/date/repo`（`repo` 写主题归属仓，跨仓写 `workspace`）；`template` 仅 `feature-v1` / `note-v1` / `fact-todo-v1`；丢弃旧字段 `name/description/metadata/node_type`；文件名可读且 `tracking/` 内 basename 唯一。
-- **模板选择**：任务→`feature-v1`；时间线主题/分析/探索→`note-v1`（强制 `### YYYY-MM-DD` 升序）；仓库主文档/长期事实/参考/决策备查→`fact-todo-v1`（`## 事实`+`## 待办`）；旧模板仅兼容。
-- 可选字段、YAML 示例、校验规则与模板骨架：见 `references/doc-spec.md`「frontmatter 与校验」「模板」。
-
-### 三模板专属更新算法（按 `template` 自动路由）
-
-> 用户只需回「同步」或开伴随同步，无需手写操作指令；AI 读取目标文档 frontmatter `template` 后自动执行对应算法，并同步更新 `updated` 与 `MEMORY.md` 日期。
+> 用户只需回「同步」或开伴随同步，AI 读取目标文档 `template` 自动执行对应算法，并同步 `updated` 与 `MEMORY.md` 日期。
 
 1. **`feature-v1`（算法 1：决策 Topic Upsert + 文内联动校正）**：
-   - **写前门禁**：新建 `feature-v1` 或重写 `## 需求分析` 前，先在对话给 1 页「需求澄清单」（问题一句话不含方案词 / 已验证事实及来源 / 硬约束 / 证据缺口与待确认 / 核心语义口径 / 目标 / 范围与边界（覆盖入口、不覆盖旁路、本阶段不做） / 验收口径），用户确认后再写盘。
-   - **需求/方案边界**：`需求分析` 只写 why/what（现象、证据、范围与边界、核心语义口径、约束、`R<n>` 需求目标、验收、待确认）；具体实现类名/结构体名、内部队列/锁/状态机设计、调优参数数值（容量/TTL/间隔/重试次数）与 `D<n>` 决策只在「方案与实施」；报文示例、完整日志、长证据表移「相关资产」/附录，正文只留摘要与指针；R 编号与验收表互引；存在上级/历史基线方案时在待确认中单列差异项。
-   - 决策台账按 Topic 匹配——新 Topic 追加 `D<n> YYYY-MM-DD：<主题>`；同 Topic 已存在则原地更新为最新决策（关键反转保留 1 句“原→现+原因”，不并存两套矛盾口径）。重写/更新需求分析或决策台账后，均须核对本文其余章节（方案、旧 D 编号、实施现状、边界）一致性并补记「相关会话」与必要证据；未获授权改其余章节时，列不一致清单汇报并询问是否一并同步。
-2. **`fact-todo-v1`（算法 2：事实覆写 + 待办 `T<n>` 同步）**：`## 事实` 按主题块就地覆写最新现行结论（失效即删改，长专题只留 1–3 行摘要+指针）；`## 待办` 同步维护汇总表行与 `### T<n>` 小节（新增/改状态/完成后移除）。指向独立 `feature-v1` 的条目只同步 1 行摘要指针，绝不抄录其 `D1..Dn` 细则。
-3. **`note-v1`（算法 3：时间线追加 + 资产自动收拢）**：按 `### YYYY-MM-DD`（可含 `HH:MM`）升序追加操作、改动、现象与结果，**不覆盖/抹平前序步骤**（后续改口/回滚在新时间点如实补记）。用户提供本地/微信截图路径时，自动复制到 `<memory-root>/assets/<主题>/`（编号命名 + 维护目录 `README.md`）并用相对路径 `../assets/<主题>/...` 嵌入，不留临时路径。
+   - **写前门禁**：新建 `feature-v1` 或重写 `## 需求分析` 前，先在对话给 1 页「需求澄清单」（问题不含方案词 / 已验证事实 / 硬约束 / 缺口 / 核心语义口径 / 目标 / 范围与停手线（必做阻断项、明确不做、停放区） / 验收口径），确认后再写盘。
+   - **需求/方案边界**：`需求分析` 只写 why/what；实现类/结构体/内部锁/调优参数与 `D<n>` 只放「方案与实施」；长报文/日志外置「相关资产」；`R<n>` 与验收表互引。
+   - 决策台账按 Topic 匹配：新 Topic 追加 `D<n> YYYY-MM-DD：<主题>`；同 Topic 原地更新（关键反转留 1 句“原→现+原因”）。改后联动校对全文其余章节并补记「相关会话」；阻断项全通过后提示归档（先 `doc_gov.py archive` dry-run，用户确认后 `--apply`）收口。
+2. **`fact-todo-v1`（算法 2：事实覆写 + 待办 `T<n>` 同步）**：`## 事实` 按加粗标签就地覆写最新现行结论（失效即删改，长专题留 1–3 行摘要+指针，不抄易变版本号）；`## 待办` 维护汇总表与 `### T<n>`：**简单 TODO 完成直接从主台账删除（不归档）；复杂 TODO 独立建 `feature-v1`，完成后归档并移除主台账对应行/指针（只留 1 行指针，不抄 `D1..Dn`）**。
+3. **`note-v1`（算法 3：时间线追加 + 资产自动收拢）**：支持「纯时间线」（仅 `### YYYY-MM-DD` 升序追加）与「双形态」（首屏 `## 现行事实` 覆写 + `## 待办` + 底部 `## 历史记录` `### YYYY-MM-DD` 升序追加）；前序步骤不覆盖/抹平，改口在新日期补记；截图自动复制至 `<memory-root>/assets/<主题>/` 并相对路径 `../assets/<主题>/...` 嵌入。
+4. **治理闭环（算法 4：延迟体检 → 勾选 → 原子收口）**：
+   - 运行 `python3 ~/.config/opencode/skills/tracking-memory/scripts/doc_gov.py check --repo <root>`（继承 `memory_scan` + 全量断链/已归档旧包引用/上游 Git 漂移/半更新与可归档候选）；
+   - 以索引表汇报 `high / medium / info`，请用户勾选，不擅自批量改盘；
+   - 归档/迁改先跑 `doc_gov.py archive / mv`（dry-run 展示正文链接改动与全量反链），用户确认后加 `--apply` 原子执行并跑 `memory-lint` 校验（规则仓根 `practice/.opencode/` 同样由 `memory-lint --repo ~/.config/opencode/practice` 校验）。
 
-### 防膨胀规则
+## 5. 文档规范与防膨胀要点
 
-> **强约定（单源）**：`feature-v1` 与 `fact-todo-v1` 只放「现行结论+决策+坑+指针」，不是部署手册；包内 `README`/`docs`/`CHANGELOG`/`skill` 已写清的细节不抄录。`note-v1` 允许如实记录时间线操作步骤、改动与截图。
+- **必填 frontmatter**：`title / type / date / repo`（可选 `topic / status / updated / summary / template / related_repos / tags / blocker / superseded_by / sources`）；`status` 仅 `feature-v1` task（`未开始/进行中/受阻` 活跃，`已完成/已放弃/已被取代` 终态）；`note-v1`/`fact-todo-v1` 禁带 `status`。
+- **状态机不变量**：活跃 `tracking/` 无终态 status；终态仅 `已完成/已放弃/已被取代` 且只能从活跃进入（`已完成` 须验收、`已放弃` 须用户拍板、`已被取代` 须 `superseded_by`）；`note-v1`/`fact-todo-v1` 禁带 status；终态物理移入所在根 `archive/tracking/`。
+- **单源防膨胀**：活跃 `feature-v1` / `fact-todo-v1` 软提醒上限 **≤ 350 行**（禁为凑行强删活跃决策或图）；`note-v1` 不套 350 行限制。禁贴整屏原始日志、命令流水与明文凭据。
+- **分层、topic 与关联资产**：5 层文档分级（L0～L4）、索引行长（≤100 建议 / 160 硬上限）、`assets/` 约定与 `topic` 唯一性见 [references/doc-spec.md](references/doc-spec.md)。
 
-- `fact-todo-v1` 固定 `## 事实` + `## 待办` 两节，`## 事实` 内用加粗标签分块，不再用 `###`/`####` 多层标题。
-- `feature-v1` 只写目标、决策、现状、未决、来源/转折点；命令流水、逐文件 diff、已解决旧清单与整屏原始日志不进正文；`需求分析` 禁方案/实现名词（见 §2 算法 1）。
-- **软提醒阈值**：活跃 `feature-v1` 与 `fact-todo-v1` 软提醒上限统一为 **≤ 350 行**（替代原 200 / 120 行）。**350 行仅是防冗余/流水膨胀的提醒线，不是硬截断线**：禁止 AI 为凑 350 行而强行挤压合并活跃决策或删图（语义保真优先）；仅当存在重复块、无关流水、已闭环旧项时压缩/拆分/归档，确属正常活跃内容超限时提示用户决定。无新事实的「同步时间」不保留。
-- **`note-v1` 不套 350 行强压限制**：允许记录关键操作步骤、改动与嵌入截图（仍过滤整屏无关原始日志与明文凭据）；阶段结束且篇幅很长时仅提示是否归档或按阶段拆篇。
-- **写前自检**：是否与包内/本文重复？能否一行摘要+指针？是否混入整屏原始日志或明文凭据？`feature-v1`/`fact-todo-v1` 超 350 行时是否存在可压缩冗余项？新建/重写需求分析前是否先确认需求澄清单？`需求分析` 是否只有 why/what、核心语义口径与范围边界清晰、R 编号与验收对应、无具体实现/调优参数？
+## 6. 写入与归档授权
 
-### 索引、关联资产、topic
+**默认不静默乱写。** 未获授权不新建/修改/归档任何记忆文档；授权执行任务≠授权写记忆。
 
-- **索引**：`MEMORY.md` 位置索引，按 `### <repo>` 分组只放活跃条目（「标题+路径+状态词」，建议≤100/硬上限160 字符）。细则与示例见 `references/doc-spec.md`「索引与索引维护」。
-- **关联资产**：`<memory-root>/assets/<名>/`（单仓 `<repo>/.opencode/assets/<名>/`），不放 `tracking/`；每目录一份 `README.md`（非记忆文档，不进 lint）。细则见 `references/doc-spec.md`「关联资产」。
-- **topic**：同根同 topic 最多 1 篇未开始/进行中/受阻 task（`topic_duplicate_active`）；note 可共用，新建前 `memory-lint --search <topic>` 查重。细则见 `references/doc-spec.md`「topic」。
-
-## 3. 写入时机（主动轻提醒 + 会话级伴随同步）
-
-**默认不静默乱写（单源）。** 未获授权不新建/修改任何记忆文档（`MEMORY.md`/`tracking/`/`archive/`）；授权执行任务≠授权写记忆。同时消除“不催不提”：
-
-- **事件触发 1 行轻提醒（默认）**：出现以下 3 类事件时，AI **必须在回复末尾附 1 行轻提议**（写明目标文档 + 拟增/改 1 句话要点，不弹窗打断；用户回「同步」即按 §2 对应模板算法落盘，忽略/继续聊则跳过）：
+- **事件触发 1 行轻提醒（默认）**：回复末尾附 1 行轻提议（目标文档 + 1 句要点，用户回「同步」再落盘）：
   ① 拍板新决策或推翻旧决策；
   ② 代码改动改变了既有 tracking 文档的需求边界或现状；
-  ③ 会话收口或高水位准备切窗时存在未落盘决策/实录。
-- **会话级伴随同步授权**：用户说一次「本会话同步更新 `<文档>`」（或在首次同步时确认「本会话后续自动同步」），则本会话内围绕该文档的同类决策拍板、代码边界变动、操作步骤或贴图由 AI **按该文档 `template` 对应算法自动同步并跑 `memory-lint`**，回复末尾 1 行汇报改了哪条与联动处；随时可喊停，跨会话不自动继承。
-- **不构成静默写入理由**：审核/裁决/finding/命令输出默认只回话，未闭环整改先提醒；compaction 前不自动落 checkpoint，仅按事件 ③ 提醒未落盘项；维护类改动（改 status/移 archive/同步索引）同样受门控。
-- **原子与收尾**：移动/删除/批量改的文件动作与索引同步同批完成（禁裸 `mv`/`rm` 后分步修索引），并跑受影响根 `memory-lint`；`task` 完成后的 archive/`/tmp` 处置与抽 note 须用户确认。不写读文件/跑命令/未排除假设/重复验证/整屏原始输出/明文凭据。
-- **写入前自检**：逐项核对见 `references/doc-spec.md`「写入前自检（完整清单）」。
-
-## 4. 工具与检索
-
-- `memory-lint`（`~/.config/opencode/bin/memory-lint`）按各记忆根 `--repo <root>` 校验（支持 `--search`、`--stats`、`--write-baseline`、`--strict`）；`memory-guard` 仅校验返回违规列表（不自动回滚）。
-- 完整参数、baseline 与统计说明见 `references/doc-spec.md`「工具与检索（完整说明）」。
-
-## 5. 边界
-
-- 服务仓记忆不进全局仓（工作区记忆根 `workspaces/.opencode/` 例外，随全局仓 Git）；全局 skill/docs 不引具体业务仓路径。
-- 当前会话正在推进的活跃文档直接按 §2 三模板算法增量同步；跨天/跨会话历史复盘与从零整理才走 `references/tracking-retro.md`。
-- openspec/仓 README 零引用 `.opencode/`（工作区 README 例外），引用单向 tracking→openspec。
-- 完整边界（审核不落盘、存量旧文档迁移、资产边界等）见 `references/doc-spec.md`「边界（完整规则）」。
+  ③ 会话收口或高水位准备切窗时存在未落盘决策/实录；
+  ④ **发版或目录大迁改收口时**，附 1 行 `doc_gov.py check` 体检轻提醒。
+- **会话级伴随同步授权**：用户说一次「本会话同步更新 `<文档>`」后，本会话内按该文档 `template` 自动同步并跑 `memory-lint`，回复末尾 1 行汇报改动；随时可喊停，跨会话不继承。
+- **不构成静默写入理由**：审核/裁决/finding/命令输出默认只回话；归档/改名/`/tmp` 处置与抽 note 均须用户确认。
+- **执行层工具**：`~/.config/opencode/bin/memory-lint`（校验/基线/`--search`/`--stats`）、`memory-guard`（写入门提示，不自动回滚）、`scripts/doc_gov.py`（治理 4 子命令；规则仓根 `practice/.opencode/` 同样由 `memory-lint` 与 `doc_gov.py` 校验）。
+- **边界**：服务仓记忆不进全局仓（`workspaces/.opencode/` 例外）；openspec/仓 README 禁引 `.opencode/`（工作区 README 例外），引用单向 `tracking → openspec`。

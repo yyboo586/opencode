@@ -4,7 +4,7 @@
 
 > 本文件是**目录职责的唯一真相源**（人类导航）。
 > AI 协作规则（检索流程、文档归位、更新义务）见 [AGENTS.md](AGENTS.md)。
-> 原 `.opencode/` 记忆根已停用：历史记忆文档暂存 [wiki/memory/MEMORY.md](wiki/memory/MEMORY.md)（待整理）。
+> `practice/.opencode/` 自 2026-12-24 起为规则仓（全局配置仓）改动记忆根（`MEMORY.md` + `tracking/` + `archive/` + `assets/`，原全局 `docs/` 内容迁入），读写规则以全局 `tracking-memory` skill 为准；原 Practice 历史记忆文档仍暂存 [wiki/memory/MEMORY.md](wiki/memory/MEMORY.md)（记忆根已停用，待整理）。
 > 位置：`~/.config/opencode/practice/`（随全局配置仓 Git；原 `/mnt/d/platform/Practice` 独立仓已迁入，不再保留第二份）。
 
 ---
@@ -39,7 +39,8 @@
 | `workbench` | 个人工作台：日报看板 + 会话浏览（单进程 7799） | [README.md](workbench/README.md) |
 | `assets` | 图片等静态资产 | — |
 | `bin` | 构建产物（Git 忽略） | — |
-| `wiki/memory` | 原 `.opencode/` 记忆文档暂存（MEMORY / tracking / archive），待整理；记忆根已停用 | [MEMORY.md](wiki/memory/MEMORY.md) |
+| `.opencode` | 规则仓（全局配置仓）改动记忆根：`MEMORY.md` + `tracking/` + `archive/` + `assets/`（2026-12-24 起，原全局 `docs/` 迁入；按全局 `tracking-memory` skill 维护） | [MEMORY.md](.opencode/MEMORY.md) |
+| `wiki/memory` | 原 Practice 记忆文档暂存（MEMORY / tracking / archive），待整理；记忆根已停用 | [MEMORY.md](wiki/memory/MEMORY.md) |
 
 > 根目录 `main.go` / `go.mod` 是学习沙盒，不是服务代码；`09-AI协作/examples/` 有独立 `go.mod`（`cd 09-AI协作/examples && go run ./llm-toolcall`）。
 

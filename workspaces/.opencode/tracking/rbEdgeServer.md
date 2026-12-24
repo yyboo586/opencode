@@ -3,7 +3,7 @@ title: rbEdgeServer 事实与待办
 type: note
 topic: rbedge-todo
 date: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-24
 repo: rbEdgeServer
 summary: rbEdgeServer 事实（rblog 缺陷 / 慢链取证摘要）与待办台账
 template: fact-todo-v1
@@ -19,6 +19,13 @@ template: fact-todo-v1
 
 ## 事实
 
+### 控制回执与属性上报语义（2026-12-23 实测）
+- ACK 回执（`attributes/response` / `direct response`）只表示网关收到/处理命令，不代表设备物理执行成功；sync API 返回 `completed` 只代表收到 ACK，不等属性上报、也不等于执行成功。
+- 属性上报与 ACK 是两条独立上行链路；属性上报只有 `device + attributes`，无 `requestId`，不能与命令一一对应；上报可能为周期任务、执行后主动上报、变化/事件触发，也可能只写不报（如红外空调伴侣依赖 ACK 回写 lastdata）。
+- 0.77（v1.11.2）实测：网关 `5A3FF613793E` 下设备 `C1441502037C` 在无命令 5 分钟内连续 5 次上报 `v1/gateway/5A3FF613793E/data`，间隔 60.003 / 60.008 / 60.043 / 59.947s，属性值 5 次完全不变仍上报，确认 ~60s 周期属性上报。
+- 证据源：`docker logs -t rbedge` 的 `转发消息成功` 原文（含 Topic/Payload/Timestamp）与 rblogserver 窄窗 traces（`OnMessagePublish` / `edge.message.ingest`，traceId 与日志 traceparent 对应）交叉一致；rblogserver c_log 无该设备命令发布/回执日志，且 c_log 不记录在线设备的逐条属性上报。
+- 边界：仅实测该网关/设备；其他网关或设备周期可能不同（需分别采样），不把 60s 当全局常量。
+
 ### rblog 模块设计缺陷分析（专题）
 - 2026-08-01 lastdata 响应不稳根因：`rblog` 锁设计缺陷（startA 持锁 chan send 等）；`rb_log_go v0.4.0` 已修复。详见 [rblog 模块设计缺陷分析](rblog模块设计缺陷分析.md)。
 
@@ -28,27 +35,22 @@ template: fact-todo-v1
 ### 日志输出去向与共享日志包
 - `rbEdgeServer` 结构化日志只进文件（`rb_log_go` 共享包），`docker logs` 主要是 `fmt.Print*`；详见 [edge / rule 日志输出去向（现状）](log-output-edge-rule.md)、[rblog 日志上行管线](rb_log_go.md)。
 
+### 转发限流 forward-interval（专题）
+- `forward-inteval-*` 只对 data/event 生效；event 分支实际复用 `ForwardIntevalData` + 硬编码 10s 窗口，`forward-inteval-event` 不生效；详见 [rbEdgeServer（部署相关）](/mnt/d/platform/Deployment/.opencode/tracking/rbEdgeServer.md)。
+
 
 ## 待办
 
 
 | 编号 | 事项 | 状态 | 记录日期 | 说明 |
 |---|---|---|---|---|
-| T1 | command.ack traceId 未挂到父 span | 待定位 | 2026-12-15 | `TestCommandSyncTracingChain` 偶发失败；HEAD 原版同复现，根因未定位 |
 | T2 | position 已知缺陷（覆写残留 / 同毫秒跳过） | 受阻 | 2026-10-24 | SavePosition 未 Truncate + 同毫秒分页跳过；不排期，触发条件出现时重评 |
 | T3 | 边缘控制回执异常：同设备 ACK 覆盖 | 进行中 | 2026-12-07 | 网关同设备单 pending 覆盖导致 A 无回执/B 双回执；边缘单飞规避，根治需网关修；详见 [需求文档](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) |
 | T4 | 网关下行 QoS 不一致（边缘 QoS1 / 网关日志 QoS0） | 探索中（暂不处理） | 2026-12-07 | 边缘发布 QoS1，EMQX trace 确认投递也是 QoS1；网关日志 qos:0 是字段语义问题；不改 |
 | T5 | P0-A：vd 写路径移出设备锁（单 writer + rename） | 进行中 | 2026-11-30 | 锁内 marshal+置槽，锁外单 writer 写 vd/tmp 再 rename；方案 v2.1 定稿，12-05 完成 init 拆分与测试基建，实现待手写 |
-| T6 | 控制 API 瞬态失败幂等回放（阶段一暂缓） | 待办 | 2026-12-17 | 阶段一移除 `finishTransient`；设备忙/队列满被缓存 10 分钟，同 requestId 重试回放失败；后续恢复瞬态失败可重试 |
+| T7 | 1.11.4 单飞下 ACK 回写与下一条发布竞态 | 待评估 | 2026-12-23 | 0.77 v1.11.4 观察 16h13m 快照：3/404 例「回执与最后一次命令不一致」（0.74%，含 18:49 新增 1 例）；A ACK 正常收尾但 B recordLastCommand 抢先，A lastdata 回写被跳过；详见下文 T7 |
+| T8 | 单飞改造剥离的无关修复与测试重构 | 未开始 | 2026-12-24 | 含 web/auth F2 traceparent、5 个外围包单测补强/去 Sleep、AGENTS.md、一源一测搬家、command_echo 改名及发版 CHANGELOG/Version；详见下文 T8 |
 
-
-### T1 command.ack traceId 未挂到父 span
-
-- 现象：`go test ./api/...` 运行 `TestCommandSyncTracingChain` 时偶发失败，`command.ack` span 的 traceId 为随机值，不是请求 `traceparent` 的 traceId（例如 `want 4bf92f3577b34da6a3ce929d0e0e4736`）。
-- 复现：`go test ./api/... -count=10` 可复现；单测单独运行 `go test ./api/... -run TestCommandSyncTracingChain -count=10` 通过。
-- 对照：HEAD 原版 `git archive HEAD` 后在同一环境执行 `go test ./api/... -count=10` 同样复现；与 2026-12-15 暂存区热更新改动无关。
-- 影响：sync 命令的 `command.ack` span 偶发未挂到请求父 span；根因未定位。
-- 来源会话：`ses_d86c0b7a5ffeDOerNgupfFeEIk`。
 
 ### T2 position 已知缺陷（覆写残留 / 同毫秒跳过）
 
@@ -308,20 +310,37 @@ eMMC 单物理盘；11-15 现场证据（vd `openat`、Nacos 3.9KB `openat`、`S
 - 代码（v1.10.0 `d9ed6ec`）：`visualdevice/visualdevice.go`（`UpdateVisualDeviceData:81-145`、`SendDeviceStateChangeSSEEvent:148-193`、`UpdateVisualDeviceOnlineState:365-402`、`GetVisualDevicesDto:406-432`、`VisualdeviceHeart:496-520`、`newVisualDevice:522-605`、`updateDevcieVdtoFromRemote:687-771`、`loadVDFromFile:823-872`、`writeVisualdevice:874-910`）、`visualdevice/alert.go:10-25`、`worker/worker.go:30-51`、`worker/dispatcher.go:8-16`、`worker/updateVisualDevice.go`、`storage/storage.go:297-334`、`visualdevice/TODO-lock-optimization.md`（P0 / P2-6 / P2-7 编号来源）。
 - 现场：192.168.0.77 容器 rbedge v1.10.0；vd 目录容器内 `/usr/local/edgeserver/vd`（64 文件/199K，overlayfs → /userdata ext4 41%）；`/` 85% 为另一挂载点，与本任务无关。
 
-### T6 控制 API 瞬态失败幂等回放（阶段一暂缓）
+### T7 1.11.4 单飞下 ACK 回写与下一条发布竞态
 
-- 背景：阶段一移除 `finishTransient` 优化；API 幂等表现在把 `40902 设备忙` / `42900 队列满` 也按普通结果缓存 10 分钟（`commandIdempotencyTTL`）。
-- 影响：同 `requestId`、同内容重试会直接回放缓存的失败结果，不会重新执行；需换新 `requestId` 或等 10 分钟淘汰后才能重试。
-- 待做：后续恢复瞬态失败语义——当前等待者可拿到失败结果，但下一次同 `requestId` 请求允许重新执行（原 `transient` 标记 + `begin` 淘汰方案或等价实现），并补回归测试（原 `TestIdempotencyStore_TransientNotReplayed` 已移除）。
-- 关联：需求文档 [边缘控制回执异常：同设备 ACK 覆盖](rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) D6；阶段一暂不做。
+- 现象（0.77 v1.11.4 已部署；2026-12-23 17:16–2026-12-24 09:30 只读快照，16h13m，250ms 生效起点，排除 `test-114-*` 测试命令）：`echoLastCommandOnAck` 出现 3 例 `控制命令属性未回写 … 原因: 回执与最后一次命令不一致`（3/404 唯一 requestId ≈0.74%；401 正常回写 + 3 未回写；首轮 71min 观察 2 例，扩窗新增 18:49 1 例），均为 `C14482010373` 的 `powerstate_3`：
+  - 17:36:27 `requestId=566acb83-a537-4a0a-976f-3030922169ea`，`lastCommandId=e81ef8d1-caab-4979-b9c1-5afc00b82bb9`；
+  - 18:04:53 `requestId=289a7fbd-8590-4734-a708-4aa9de080b2e`，`lastCommandId=960c744c-88e3-46c3-8599-c89a27961a2a`；
+  - 18:49:00 `requestId=d96ad71d-fee9-4db3-b2cd-41d4bc2006a5`，`lastCommandId=78211cf7-f881-42b4-a5a8-9c080ad081ec`。
+- 机制（rblog c_log 日志顺序 + 代码）：同设备命令 A 在飞时 B 排队；A 的 ACK 耗时超过 250ms 网关间隔后才到达，ACK 收尾（`resolveCommandAck` / `finishFlightLocked`）释放并调度 B，worker 的 `publishCommand` 先执行 `recordLastCommand(B)`，随后 `UpdateVisualDeviceResponse` 才执行 `echoLastCommandOnAck(A)`，发现 `LastCommandId` 已是 B，跳过 A 的 lastdata 回写并记 mismatch。A 的 ACK 归属本身正确（无未匹配告警、无超时）。
+- 影响：同设备排队连发时中间命令 A 的 lastdata 属性回写被跳过（最终 lastdata 随 B）；产生旧版同款「回执与最后一次命令不一致」日志。
+- 下一步：待评估是否修复（例如 ACK 收尾/回写完成后再释放下一条记录 LastCommand，或回写按该 ACK 自身命令快照避免读最新 LastCommand），并补竞态回归测试。
+- 快照其它观察（2026-12-24 09:30）：无 ACK 超时/失败、无拒单/队满/TTL 过期/调度关闭、无 `status!=0` ACK、无重启（17:07:55 启动一次，`/version=1.11.4`）；59 条自然 `未匹配到网关控制回执`（57 唯一 requestId，全部属于已完成回写命令的多余 ACK；C144 38 + 其它设备 21），重复回写 38/401（9.5%，网关重发边界）；19 条 `查询lastdata失败，[] 查询visualdevice为空`（17:19–17:40 16 条、00:00 3 条，外部空数组调用，非故障，00:00:55 后未再出现）；04:01:15 一次 remote EMQX 瞬时重连（同秒恢复成功）。
+### T8 单飞改造剥离的无关修复与测试重构
 
+- 背景（2026-12-24）：为收敛 T3 单飞改造的代码审核面，将暂存区中与同设备单飞核心诉求无关的 12 处改动回撤至此待办，后续拆独立小 commit 处理；完整回撤前补丁备份于 `/tmp/opencode/rbedge-pre-revert-20261224.patch`（新增单测备份 `/tmp/opencode/rbedge-reverted-20261224-auth_test.go`）。
+- 清单：
+  1. 认证观测 F2：`web/auth.go` `auth.failed` 继承上游 `traceparent` + `web/auth_test.go`；
+  2. 外围包单测补强/去 Sleep：`exhook/trace_test.go`（`edge.message.ingest`）、`localEmqxClient/tracing_test.go`（发布失败标错）、`localEmqxClient/rule_job_test.go` & `logevent/client_test.go`（去 `time.Sleep`）、`tracing/logserver_exporter_test.go`（`http.response.status_code` 边界）；
+  3. 规范与一源一测搬家：`AGENTS.md`（一源一测/fail-fast/DB 时间约定）、`data/tracing_config_test.go` 合入 `data/config_test.go`、`visualdevice/vd_load_test.go` 合入 `visualdevice/visualdevice_test.go`；
+  4. 杂项与发版收尾：`visualdevice/command_echo.go` 参数重命名、`configs/run.yaml` `test-env`→`run-local` 注释、发版时补 `CHANGELOG` 与 `rbEdgeServer.go` `Version` 升版。
+- 下一步：T3 核心单飞审核提交后，按 `fix(web)` / `test` / `docs` / `release` 分批拾回并逐个独立提交。
 
 ## 相关 tracking 文档
 
 - [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)
+- [rbEdgeServer 0.77 观察与 pending 分析](../archive/tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md)
+- pending 时长与旧版对比：新版高峰 283 条总 pending P50 292.5 / P95 575.2 / max 785.4ms（无 >1s）；旧版 12-23 08–09 的 3/64 条 5s 超时重试属程序侧 ACK 覆盖误判（非真实执行超时，约 6.2–6.3s）；详见 [rbEdgeServer 0.77 观察与 pending 分析](../archive/tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md)。
+- [边缘服务器链路机制（跨仓速查）](边缘服务器-链路机制.md)
+- [rbEdgeServer（部署相关）](/mnt/d/platform/Deployment/.opencode/tracking/rbEdgeServer.md)
 
 ## 来源
 
+- 2026-12-24：`ses_d5a5675b7fferm6YVJtm6g4qa4`（T7 0.77 v1.11.4 16h13m 只读快照）
 - 2026-12-15：`ses_d86c0b7a5ffeDOerNgupfFeEIk`（rbEdge 暂存区热更新改动本地模拟测试）
 - 原 `tracking/position已知缺陷.md`（2026-10-24，内容已并入 T2，原文档删除）
 - 原 `tracking/边缘控制回执异常-同设备ACK覆盖.md`（2026-12-07，内容已并入 T3，原文档删除）

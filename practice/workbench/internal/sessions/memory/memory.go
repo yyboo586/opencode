@@ -736,10 +736,10 @@ func filenameIssues(docsList []docInfo) []Issue {
 				Message: fmt.Sprintf("filename %q is too generic; use a content-specific name", stem),
 			})
 		}
-		if utf8.RuneCountInString(stem) < 4 {
+		if utf8.RuneCountInString(stem) < 3 {
 			issues = append(issues, Issue{
 				Code: CodeFilenameShort, Severity: "warning", Path: d.rel, Entry: d.rel,
-				Message: fmt.Sprintf("filename %q is shorter than 4 runes", stem),
+				Message: fmt.Sprintf("filename %q is shorter than 3 runes", stem),
 			})
 		}
 		if !vague && asciiTokenCount(stem) <= 2 {

@@ -1,8 +1,8 @@
 # index-sync — 索引同步（MEMORY / MEMORY-ARCHIVE）
 
 > 触发：新增 / 移动 / 归档 / 删除 / 合并记忆文档，或修改 topic / 标题 / 状态。
-> 原则：文件动作与索引改动在同一次操作内完成；分步改会被 `memory-guard` 报错提示（不会自动回滚，需手动修正）。
-> 规则源：`SKILL.md` §2 索引、§3 写入授权；本文件只写操作顺序和检查清单。
+> 原则：文件动作与索引改动在同一次操作内完成；**归档/改名/跨目录移动优先使用 `doc_gov.py archive / mv`**（默认 `--dry-run`，确认后 `--apply` 自动完成正文重算、索引校准与全量反链同步，见 `governance.md`）；分步手工改会被 `memory-guard` 报错提示。
+> 规则源：`SKILL.md` §4–§6；本文件只写操作顺序和检查清单。
 
 ## 1. 动作 → 索引矩阵
 
@@ -39,7 +39,7 @@
 - **索引人工维护**：`MEMORY.md` / `MEMORY-ARCHIVE.md` 按本节手工同步，`memory-lint` 不提供自动重建命令。
 - **memory-guard**：只校验并返回违规列表，不自动回滚文件，也不撤销 shell 的 `mv` / `rm`；所以文件移动仍应与索引改动同批，出错后按提示手动修正。
 - **并发会话**：写前重读索引；发现别人刚改过，先合并再写，不要覆盖。
-- **删除**：只有「内容 100% 被覆盖 + 无引用 + 用户确认」才允许；用 `mv` 到 `/tmp`，禁止 `rm`。
+- **删除**：已建独立文档只有「内容 100% 被覆盖 + 无引用 + 用户确认」才允许；用 `mv` 到 `/tmp`，禁止 `rm`。**简单 TODO 完成**仅从主台账 `## 待办` 汇总表与 `### T<n>` 小节删除（不建文档、不归档、不改 `MEMORY.md`/归档索引）；复杂 TODO 独立文档按「任务归档」行处理。
 
 ## 5. 检查清单
 
@@ -55,12 +55,12 @@
 
 | lint 规则码 | 对应条款 |
 |---|---|
-| `dead_link` / `absolute_link` / `link_escape` / `duplicate_link` | `SKILL.md` §2「索引、关联资产、topic」、§4 |
-| `entry_no_link` / `sub_bullet` / `entry_too_long` / `entry_long` / `orphan_doc` | `SKILL.md` §2「索引、关联资产、topic」 |
-| `duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch` | `SKILL.md` §2「frontmatter 与模板」 |
-| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | `SKILL.md` §2「状态机与状态流转」「frontmatter 与模板」 |
-| `topic_duplicate_active` | `SKILL.md` §2「索引、关联资产、topic」 |
-| `note_status_forbidden` / `timeline_missing_entry` / `timeline_order` | `SKILL.md` §2「frontmatter 与模板」 |
+| `dead_link` / `absolute_link` / `link_escape` / `duplicate_link` | `SKILL.md` §5（详见 `doc-spec.md`「索引与索引维护」） |
+| `entry_no_link` / `sub_bullet` / `entry_too_long` / `entry_long` / `orphan_doc` | `SKILL.md` §5（详见 `doc-spec.md`「索引与索引维护」） |
+| `duplicate_filename` / `vague_filename` / `filename_too_short` / `filename_mismatch` | `SKILL.md` §5（详见 `doc-spec.md`「frontmatter 与模板」） |
+| `bad_frontmatter` / `doc_frontmatter` / `missing_date` / `missing_status` / `archive_not_closed` / `status_location_mismatch` / `index_status_mismatch` / `closed_in_tracking` / `active_in_archive` / `repo_case_mismatch` | `SKILL.md` §5（详见 `doc-spec.md`「状态机与状态流转」） |
+| `topic_duplicate_active` | `SKILL.md` §5（详见 `doc-spec.md`「topic」） |
+| `note_status_forbidden` / `timeline_missing_entry` / `timeline_order` | `SKILL.md` §5（详见 `doc-spec.md`「frontmatter 与模板」） |
 | `bad_status_enum` / `bad_type` / `memory_too_large` / `memory_too_many_lines` | 执行层补充校验（状态/类型枚举与文档大小） |
 
-完整规则码见工作区文档 README「记忆层」→「工具与例外」；条款以本 skill §2 为准。
+完整规则码见工作区文档 README「记忆层」→「工具与例外」；条款以本 skill §5 为准（展开见 `doc-spec.md`）。

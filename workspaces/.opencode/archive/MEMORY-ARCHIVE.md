@@ -15,6 +15,7 @@
 - [platform-conn 迁移批（2026-11-03）](tracking/rbEdgeServer/platform-conn-migration-20261103.md) — 已完成（2026-11-03）
 - [边缘控制命令回执超时（2026-12）](tracking/rbEdgeServer/边缘控制命令回执超时-2026-12.md) — 已被取代（2026-12-07）
 - [边缘控制规则链测试自触发（12/03）](tracking/rbEdgeServer/边缘控制规则链测试自触发-12-03.md) — 已完成（2026-12-10）
+- [rbEdgeServer 0.77 观察与 pending 分析](tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md) — 已归档（2026-12-24）
 
 ## rbstorage
 - [span 日志写入优化专题：两次写入 → upsert](tracking/rbstorage/upsert-专题.md) — 已放弃（2026-08-11）

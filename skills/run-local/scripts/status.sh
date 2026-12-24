@@ -59,8 +59,8 @@ echo "=== Jaeger ==="
 print_container_status jaeger Jaeger
 
 echo ""
-echo "=== Mock（endpoint/http/device-sim）==="
-for n in mock-endpoint mock-http mock-device-sim; do
+echo "=== Mock（endpoint/http/device-sim/gateway-sim）==="
+for n in mock-endpoint mock-http mock-device-sim mock-gateway-sim; do
     found=$(docker ps -a --filter "name=^${n}$" --format '{{.Names}}  {{.Status}}' 2>/dev/null || true)
     if [ -n "$found" ]; then
         echo "$found"

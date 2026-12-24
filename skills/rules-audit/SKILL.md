@@ -54,7 +54,7 @@ description: 规则/skill 体检与会话复盘：死链/去重/单源/效率审
 
 **进入阶段 1 前必读 `references/static-audit.md`（范围、死链/预算红线、事实核对与双源决策、记忆库体检、输出与闸门）。**
 
-- 按该文件跑 `link_scan.py --budget` 与 `memory-lint` / `memory_scan.py`，按范围/排除清单取证。
+- 按该文件跑 `link_scan.py --budget` 与 `memory-lint` / `tracking-memory/scripts/doc_gov.py check`，按范围/排除清单取证。
 - 产出问题索引（编号 / 一句话 / 严重度 / 位置）；规则内容类改动给出 KEEP/MOVE/CUT 表、前后 token 及 P4 核对结论。
 - 写入报告阶段 1，停下确认后再改；改后验证完等「下一阶段」。
 
@@ -87,7 +87,7 @@ description: 规则/skill 体检与会话复盘：死链/去重/单源/效率审
 
 **进入阶段 4 前必读 `references/audit/README.md`。**
 
-1. 复跑校验：`link_scan.py --budget`、`memory-lint` + `memory_scan.py`（若动记忆）、脚本语法/实测、`skill_scan.py` / `session_audit.py`（如涉及）。
+1. 复跑校验：`link_scan.py --budget`、`memory-lint` + `doc_gov.py check`（若动记忆）、脚本语法/实测、`skill_scan.py` / `session_audit.py`（如涉及）。
 2. 补齐报告：实际改动文件（对齐 `git diff`）、未做项、风险、需下轮验证项、下轮基线摘要。
 3. 追加 `references/audit/CHANGELOG.md` 一行；冻结报告（旧报告不改）。
 4. 不 commit；汇报改动文件 + 未做项 + 风险 + 下轮基线。

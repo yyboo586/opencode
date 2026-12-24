@@ -1,25 +1,23 @@
 ---
 name: session
-description: 只读查看本机 agy 与 OpenCode 历史会话（列表、搜索、摘要、单轮、原文或接手会话），也可整理成记忆候选，经用户勾选后才写入。触发：读/查 session、上次会话、接手会话、会话复盘整理、沉淀进记忆。
+description: 只读查看本机 agy 与 OpenCode 历史会话（列表、搜索、摘要、单轮、原文或接手会话）。沉淀或写入记忆请走 tracking-memory。触发：读/查 session、上次会话、接手会话。
 ---
 
-# session — 会话读取与沉淀（`agy` 适配版）
+# session — 会话只读查看（`agy` 适配版）
 
-> 沉淀写入规则以 `tracking-memory` skill 为准；沉淀流程复用 `~/.config/opencode/skills/session/references/distill.md`。
+> 本 skill 只负责读取/解析会话（纯只读），不写记忆。
+> 会话沉淀/回溯写记忆统一走 `tracking-memory` skill（`~/.config/opencode/skills/tracking-memory/references/sync-and-distill.md`）。
 > 本 skill 在 `agy` 中默认读取 `~/.gemini/antigravity-cli/brain/<cid>/.system_generated/logs/transcript.jsonl`，同时支持透传读取 `~/.local/share/opencode/opencode.db`（OpenCode 历史会话）。
 
-## 先判断模式
+## 模式与入口
 
-| 用户意图 | 模式 | 做法 |
-|---|---|---|
-| 看 / 读 / 查 / 摘要 / 单轮 / 原文 / 上次会话 / 按关键词找会话 | read | 用下方 `agy_session.py`（默认摘要，按需下钻） |
-| 接手 / 继续上次会话 | read | 先 `context` 拿接手摘要，再看 `summary` |
-| 提取 / 分析 / 整理 / 沉淀 / 写进记忆 | distill | 读 `~/.config/opencode/skills/session/references/distill.md` + `tracking-memory` skill |
-| 历史会话沉淀 | read 定位 → distill | 先 read，再 distill |
+| 用户意图 | 做法 |
+|---|---|
+| 看 / 读 / 查 / 摘要 / 单轮 / 原文 / 上次会话 / 按关键词找会话 | 用下方 `agy_session.py`（默认摘要，按需下钻） |
+| 接手 / 继续上次会话 | 先 `context` 拿接手摘要，再看 `summary` |
+| 沉淀 / 整理 / 回溯写进记忆 | **转交 `tracking-memory` skill**（读 `~/.config/opencode/skills/tracking-memory/references/sync-and-distill.md`） |
 
-- read 模式只读，不写记忆；默认摘要，不直接灌全文。
-- distill 模式默认不写；必须用户勾选，并加载 `tracking-memory` skill；不自动 commit。
-- 范围不明确时先问，不扫全量会话。
+- 范围不明确时先问，不扫全量会话；不写记忆，不自动 commit。
 
 ## 命令（双源只读）
 
@@ -44,4 +42,4 @@ python3 "$S" summary ses_xxxxxxxx
 - `summary` 输出每轮用户输入摘要、工具调用次数、模型名、以及最后一笔 `PLANNER_RESPONSE` 的 `ctx`（`input_tokens + cache_read_tokens`）。
 - 遇到 `truncated_fields` 且确实需要完整字段时，再传 `--full` 读取对应的 `transcript_full.jsonl` 单行，不要整文件读取。
 - 链接对话使用 `[<label>](conversation://<conversation-id>)`。
-- 会话可能含真实凭据；脚本已做基础脱敏，回复中同样用 `***` 代替，不贴原文凭据。
+- 会话可能含真实凭据；回复中同样用 `***` 代替，不贴原文凭据。
