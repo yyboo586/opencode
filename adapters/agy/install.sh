@@ -44,6 +44,7 @@ link_item "../../../../workspaces/AGENTS.md" "$SCRIPT_DIR/plugin/rules/GEMINI.md
 chmod +x \
   "$SCRIPT_DIR/plugin/hooks/safety_guard.py" \
   "$SCRIPT_DIR/plugin/hooks/memory_guard.py" \
+  "$SCRIPT_DIR/plugin/hooks/ctx_guard.py" \
   "$SCRIPT_DIR/plugin/hooks/test_hooks.py" \
   "$SCRIPT_DIR/plugin/skills/session/scripts/agy_session.py"
 

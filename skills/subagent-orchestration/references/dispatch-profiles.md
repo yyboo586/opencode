@@ -9,7 +9,8 @@
 - follow-up：`subagent(agent=..., description=..., sessionID=<同一 sessionID>, prompt=...)`；不传 `model`，不再弹框。
 - 并发：review 两路并行；doc-write 同时最多 1 个写者（第二个任务排队或合并），共享台账/索引永远单写者。
 - 派发粒度：一次把当前要写的全部文件/当前审阅范围交给同一任务，不按 gate 拆成多次。
-- 不派发例外（doc-write）：仅 1 个文件且 ≤3 处 edit、且本轮没有下一段命令要给时，主 Agent 直接写；多文件 / 批量文档即使本轮无后续命令也走 doc-write 子 Agent（按 `references/handoff.md` 收口/新会话）；主 Agent 直写文档前记 ctx，接近 300K 即停止转交。
+- **触发门禁（`doc-write`）**：**默认编辑文档由主 Agent 直接完成，不启动 `doc-write` 子 Agent**；仅当**用户显式要求**启动文档写入子 Agent 时才按本 skill 派发（主 Agent 写前自查 ctx，接近 500K 收口线时提示新开会话或询问是否启子 Agent）。
+- **短派单（主→子）与长产出落盘（子→主 / handoff）**：主→子 prompt 只写目标、契约/模板指针、已有输入/输出文件路径与验收标准，不手把手写每步细节、不替子提前写正文，也不把主新生成的长文本多此一举先写临时文件再让子读；仅子→主的长报告产出或跨轮换 `handoff` 落盘并只回传摘要与路径。
 - 业务 prompt 模板在调用方 skill；本 skill 只负责模型/会话/状态层。
 
 ## 2. Profile 业务约束
@@ -25,12 +26,11 @@
 
 - 推理默认 `#high`；不做 `#max`（写作按主 Agent 定稿落字，max 只会增加成本/过度改写）。
 - 只写文档：子 Agent 不执行现场命令、不改脚本/配置/kit、不 commit/push、不写密码/token/DSN 口令；不删除，改动用 edit 追加/替换。
-- 任务说明必须给全：站点/阶段/时间、事实/证据、目标文件、模板/先例、完成判据；结论/异常定性由主 Agent 先定，子 Agent 只落字；缺证据/矛盾就停，不自行推断。
+- 任务说明保持短派单（目标、契约/模板指针、已有输入/目标文件路径、调用方 skill 名与完成判据）；不替子写正文或逐步剧本，不将主新生成的长正文先写临时文件再让子读；结论/异常定性由主 Agent 先定，缺证据/矛盾即停。
 - 派单约束冲突 / 优先级不明时必须停下上报，不自行取舍。
 - 任务说明必须写明先加载调用方 skill 名（如 `site-records`）；doc-write 子 Agent 首步加载调用方 skill。
 - 并发上限 1；共享台账/索引单写者；优先复用同一 sessionID；返回后主 Agent 做 diff/一致性校验。
-- 直写例外按本文件 §1（仅 1 个文件且 ≤3 处 edit、且本轮没有下一段命令要给）；多文件 / 批量文档即使本轮无后续命令也派 doc-write 子 Agent。
-- 审核后的多文件修正一律写修复清单回原 `sessionID` follow-up；自检：本轮 edit 文件 >1 → 改派子 Agent。
+- 触发门禁按本文件 §1（默认编辑文档不启动；仅用户显式要求时才派 doc-write）；已显式启动 doc-write 且审核后需多文件修正时，写精简修复清单回原 sessionID follow-up。
 - 上下文预算/轮换按 `references/handoff.md`；handoff 按该文件 §2，轮换后新 session 先按该文件 §3 reconcile；提示词只做派单，细节以 handoff 和源文件为准。
 
 ### `explore`
@@ -55,6 +55,6 @@
 | 本 skill | 模型池/弹框/会话/ctx/监控/兜底/并发机制 |
 | `references/models.md` | 模型池唯一真相源 |
 | `code-review` skill | 双审业务规则（范围/画像/盲审/裁决/报告） |
-| `site-records` skill | 网点记录业务规则；多份记录派发按本 skill `doc-write` |
+| `site-records` skill | 网点记录业务规则；默认主会话直写，用户显式要求时按本 skill `doc-write` 派发 |
 | `AGENTS.md` §4 | 触发 + 指针 |
 | `session` skill | `summary`/`step` 的 `ctx` 读取口径 |

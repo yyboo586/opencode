@@ -45,6 +45,7 @@ description: 文档记录、同步、会话沉淀、延迟防失真体检与半�
 1. **`feature-v1`（算法 1：决策 Topic Upsert + 文内联动校正）**：
    - **写前门禁**：新建 `feature-v1` 或重写 `## 需求分析` 前，先在对话给 1 页「需求澄清单」（问题不含方案词 / 已验证事实 / 硬约束 / 缺口 / 核心语义口径 / 目标 / 范围与停手线（必做阻断项、明确不做、停放区） / 验收口径），确认后再写盘。
    - **需求/方案边界**：`需求分析` 只写 why/what；实现类/结构体/内部锁/调优参数与 `D<n>` 只放「方案与实施」；长报文/日志外置「相关资产」；`R<n>` 与验收表互引。
+   - **主台账自动联动**：新建独立 `feature-v1` task 时，自动检查同记忆根 `tracking/` 是否存在归属仓或主责组件对应的 `fact-todo-v1` 主台账（先按 `repo` 匹配 `<repo>.md`；聚合仓如 `Deployment`/`workspace` 按 `related_repos` 首位主责组件匹配 `<组件>.md`），命中即**同批**在其 `## 待办` 追加 1 行指针（替换“暂无”并同步该主台账 `updated` 与 `MEMORY.md` 日期），不再单独反问确认；归档时同批移除该指针。
    - 决策台账按 Topic 匹配：新 Topic 追加 `D<n> YYYY-MM-DD：<主题>`；同 Topic 原地更新（关键反转留 1 句“原→现+原因”）。改后联动校对全文其余章节并补记「相关会话」；阻断项全通过后提示归档（先 `doc_gov.py archive` dry-run，用户确认后 `--apply`）收口。
 2. **`fact-todo-v1`（算法 2：事实覆写 + 待办 `T<n>` 同步）**：`## 事实` 按加粗标签就地覆写最新现行结论（失效即删改，长专题留 1–3 行摘要+指针，不抄易变版本号）；`## 待办` 维护汇总表与 `### T<n>`：**简单 TODO 完成直接从主台账删除（不归档）；复杂 TODO 独立建 `feature-v1`，完成后归档并移除主台账对应行/指针（只留 1 行指针，不抄 `D1..Dn`）**。
 3. **`note-v1`（算法 3：时间线追加 + 资产自动收拢）**：支持「纯时间线」（仅 `### YYYY-MM-DD` 升序追加）与「双形态」（首屏 `## 现行事实` 覆写 + `## 待办` + 底部 `## 历史记录` `### YYYY-MM-DD` 升序追加）；前序步骤不覆盖/抹平，改口在新日期补记；截图自动复制至 `<memory-root>/assets/<主题>/` 并相对路径 `../assets/<主题>/...` 嵌入。
@@ -71,5 +72,5 @@ description: 文档记录、同步、会话沉淀、延迟防失真体检与半�
   ④ **发版或目录大迁改收口时**，附 1 行 `doc_gov.py check` 体检轻提醒。
 - **会话级伴随同步授权**：用户说一次「本会话同步更新 `<文档>`」后，本会话内按该文档 `template` 自动同步并跑 `memory-lint`，回复末尾 1 行汇报改动；随时可喊停，跨会话不继承。
 - **不构成静默写入理由**：审核/裁决/finding/命令输出默认只回话；归档/改名/`/tmp` 处置与抽 note 均须用户确认。
-- **执行层工具**：`~/.config/opencode/bin/memory-lint`（校验/基线/`--search`/`--stats`）、`memory-guard`（写入门提示，不自动回滚）、`scripts/doc_gov.py`（治理 4 子命令；规则仓根 `practice/.opencode/` 同样由 `memory-lint` 与 `doc_gov.py` 校验）。
+- **执行层工具**：`~/.config/opencode/bin/memory-lint --repo <root>`（校验/基线/`--search`/`--stats`）、`memory-guard`（写入门提示，不自动回滚）、`scripts/doc_gov.py`（治理 4 子命令；规则仓根 `practice/.opencode/` 同样由 `memory-lint` 与 `doc_gov.py` 校验）。同一文档 >3 处改动合并一次落盘，避免 1 步 1 小 edit。
 - **边界**：服务仓记忆不进全局仓（`workspaces/.opencode/` 例外）；openspec/仓 README 禁引 `.opencode/`（工作区 README 例外），引用单向 `tracking → openspec`。

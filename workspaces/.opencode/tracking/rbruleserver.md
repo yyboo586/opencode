@@ -3,266 +3,68 @@ title: rbruleserver 事实与待办
 type: note
 topic: rbruleserver-todo
 date: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-25
 repo: rbruleserver
-summary: rbruleserver 事实（HTTP/MCP 入口、logserver 批量方案、链路追踪）与待办
+summary: rbruleserver 链路追踪现行设计与机制（1.2.0/1.2.10 口径），及暂不实施的 HTTP/MCP 埋点与批量写入方案备查
 template: fact-todo-v1
 ---
 
-
 # rbruleserver 事实与待办
 
-> 用途：仓库统一台账——`## 事实` 沉淀现行事实、机制与参考；`## 待办` 收敛需求、讨论与待办；大专题保留独立 note 并在此链接。
-
+> 用途：仓库统一台账——`## 事实` 沉淀现行事实、设计与决策；`## 待办` 收敛待触发需求；跨仓主题另立 note 并在此互链。
 
 ## 事实
 
+### 链路追踪（现行设计与机制，rbruleserver 1.2.0 / rblogserver 1.2.10）
 
-### HTTP 与 MCP 入口埋点（暂不实施）
-
-> 2026-09-20 用户决策暂不实施；2026-11-04 由 note 提升为 knowledge（决策已明确，不再属于探索中）。
-
-#### 变更记录
-- 2026-09-20：分析 HTTP/MCP/WebSocket 入口埋点；用户决策暂不实施，仅沉淀分析结论。
-- 2026-11-04：由 note 提升为 knowledge（决策已明确，不再属于探索中）。
-- 2026-12-16：工作区移除 `memory/` 层，转回 tracking note（内容复核未见过时）。
-
-#### 现状
-
-- gRPC 入口 `SendDeviceData` 已随 change `add-opentelemetry-tracing` 接入链路追踪。
-- HTTP / MCP / WebSocket 入口未接入；用户 2026-09-20 决策先不做更改，保持现状。
-- 本文只沉淀分析结论，无代码改动。未来立项时为独立 change；`add-opentelemetry-tracing` 的 design.md 已将 HTTP/MCP 入口埋点列为 Non-Goal，不应扩入旧 change。
-
-#### 关键事实
-
-##### gRPC 路径的三步自动化
+**目标 span 树（嵌套式 = 执行路径）**
 
 ```text
-rbIotServer ──metadata: traceparent──> otelgrpc StatsHandler
-                                        | ① 提取/新建 trace
-                                        | ② 建 SERVER span
-                                        v ③ 写入 ctx
-                          deviceData(ctx, data) ── MarkDrop 分流路径
-                                        |
-                        ChainSpanOpts(ctx, ...) 每条链一个链 span
-                                        |
-                        Before/After 切面 → 节点 span（SetContext 下传）
-                                        |
-                        actuator JS UDF → mqtt.publish span + 注入 traceparent
+SendDeviceData (gRPC SERVER span, otelgrpc 自动)     ← 唯一的提取/建根边界
+└─ rulechain.execute <chainId>                       ← 链 span（ChainSpanOpts 三选项包夹）
+   └─ rulechain.node sensor1                         ← Before/After 切面（node_span=true 时）
+      └─ rulechain.node actuator1
+         └─ mqtt.publish <topic> (PRODUCER)          ← actuator 内 JS 包装 UDF
+            └─ (下游续链)
 ```
 
-关键：otelgrpc 把「提取 traceparent、建 SERVER span、塞进 ctx」三件事全自动做了，业务代码只拿到带 span 的 ctx 往下传。其它入口没有这个免费午餐，需自己补齐这三步。
+- **核心设计决策**：提取点在 gRPC 传输边界（`Pool.Range` 扇出多链共享 server span 父节点，保持组件干净）；选嵌套树而非扁平以保留“哪个节点发出”的归属；出口 W3C `traceparent`（`00-<trace-id>-<parent-span-id>-<flags>`）单字段写入 `EmqRuleMessageData`（`omitempty` 兼容旧下游，不动旧业务 `trace_id`）；`ParentBased(TraceIDRatioBased)` 整链采样（当前固定 `sample_ratio=1.0`）；`[tracing] enable=false` 默认关闭零侵入。
+- **gRPC 入口与静默分流**：`otelgrpc.NewServerHandler()`（`device_data.go`，仅 `Tracing.Enable` 时挂载）在 `TagRPC` 提取 `traceparent` 建 SERVER 根 span 并写入 ctx（无 header 自立新 trace），响应返回即 End（异步链子 span 晚于父结束可正常渲染）。`!HaveDeviceIds` 等 4 类提前 return 保留入口过滤防空跑规则链，并通过 `MarkSilentDrop(ctx)` 打 `rb.silent` 内部属性 + 双通道 `silentFilterExporter` 在导出层整批过滤，使 Jaeger / `rb_trace` 零痕迹。
+- **RuleGo AOP 与 `node_span` 开关**：只用节点级 `Before`（开节点 span + `SetContext` 下传）与 `After`（关 span），`Order=500`、引擎实例隔离且热重载保留。`1.1.1` 起节点级 span 受 `[tracing] node_span` 控制（默认 `false` 仅记链 span；`true` 恢复逐节点 span，修改需重启）；`1.2.0` 平台 HTTP 调用已接入 W3C `traceparent`/`tracestate` 传播。弃用 `Around`（返回 `(msg, false)` 直走 `childDone()` 致完成计数提前归零、链 span 截断与丢错）；链级用消息级 `ChainSpanOpts` 而非 `Start/End/Completed` 切面（切面拿不到外部父 ctx）。
+- **出口 JS 包装与无父降级契约**：`publicMessage` 为 Init 注册闭包、拿不到 per-message `RuleContext`，改为 Go 实现 `__rbPublicMessage(payload, rc)` + 同名 JS 包装转发 goja 每次执行注入的 `$ctx`（用户脚本零改动、无并发串扰）；在 `internal/component/actuator_tracing.go` 建 `mqtt.publish`（`PRODUCER`）并 `propagation.Inject` 写入 `internal/data/emq_message_data.go` 的 `EmqRuleMessageData.TraceParent`。追踪关闭或无有效父 span（`rc==nil` / `GetContext()==nil` / `!trace.SpanContextFromContext(goCtx).IsValid()`）时，`startPublishSpan` 返回 no-op——**不新建孤立根 span、不注入 `traceparent`**，避免下游续出断链孤立 trace。
+- **生命周期、回调时机与防泄漏**：节点 span 横跨切面、协程池与图分支，不可直接 `defer span.End()`：
+  - **链 span 不可早 End**：`WithOnEnd` 仅在分支无路可走时触发（链含 `end` 节点时仅 `end` 节点触发），每消息 `0~N` 次，只可叠加 `RecordError`；唯一安全的 `End` 在 `OnAllNodeCompleted`（`childReady`/`childDone` 嵌套归零 + CAS，每消息恰好 `1` 次，含错误/停机路径）。
+  - **节点 span 防漏 End**：组件直接 `ctx.DoOnEnd()`（sensor 不匹配、actuator 死区、`end` 节点）会跳过 `TellNext/TellSuccess/TellFailure` 路径上的 `After` 切面，且 BSP 只在 End 时导出；为避免误路由或假失败，维持组件退场语义，靠 `Before` 登记 `nodeSpanTracker` + `OnAllNodeCompleted` 调 `endAll()` 兜底（重复 End 幂等）。
+- **出口 UDF 状态收口与 `status` 0–3 映射**：UDF 为同步函数，封装 `endSpan(span, err)`（先 `RecordError` + `SetStatus(codes.Error)` 再 `End`），必须用闭包 `defer func() { endSpan(pubSpan, err) }()`（直接传参在注册时捕获 `nil`）。OTel `codes` 固定三态（`Unset=0 / Error=1 / Ok=2`，仅 `Error` 保存 description），禁直接传入 rblogserver 落库枚举，由 exporter `mapOTelStatus` 转换（`Error→2`，其余 `→1`）。rblogserver `status` 为 int32 `[0,3]`（`0=PROCESSING`、`1=COMPLETED`、`2=FAILED`、`3=TIMEOUT`），`3` 语义为“客户端判定超时”，rbruleserver 生产代码仅产 `1/2`。边界：发布失败只标 `mqtt.publish` 子 span（不向上传播）；去重早退无记录；panic 不 recover 维持 `Unset`。
+- **双导出与速率丢弃语义**（`tracer.go`）：`InitTracer` 对同一 `TracerProvider` 挂两条独立 `WithBatcher`——OTLP（Jaeger，仅本地）与 `LogServerSpanExporter`（rblogserver `/api/v1/rb-log-server/spans`，日志事件 `/api/v1/rb-log-server/log-events`，**线上唯一 trace 后端**），失败隔离；exporter 丢弃 OTel `events`；`timestamp` 精度毫秒，查询展示按 `startTimeUnixNano` 升序排序。**业务永不阻塞**（未配 `WithBlocking` 走 `enqueueDrop`、规则链异步、建 span 纯内存），**追踪两级静默丢弃**（无项目日志，仅 `otel.Handle` / BSP `dropped` 计数）：
+  - **L1 队列满丢单条**：默认 `MaxQueueSize=2048` / `MaxExportBatchSize=512` / `BatchTimeout=5s`（稳态 ~102 span/s）；LogServer 逐条 POST 慢于 OTLP 批量上报，高并发先满先丢致双后端不一致。
+  - **L2 导出失败丢整批**：4xx 丢弃；网络/5xx 返回 error 后，**OTel SDK BSP 不重试、直接清空该批**（OTLP 因 `otlptracehttp` 内置 retry 不受影响；rblogserver 不可用 >5s 即整批丢失）。
+  - **缓解优先级**：`sample_ratio` 配置化 > LogServer 批量写入/内部缓冲重试 > 调大 Batcher 参数（不建议 `WithBlocking`）。
+- **跨仓背景单 span**：EMQX exhook 回调 `rbEdgeServer` `OnMessagePublish` 不带 `traceparent`，背景转发消息会产生无 `device.id` 的单 span 根 trace；详见 [rb_trace 链路分析](rb_trace链路分析.md) 与 [边缘服务器链路机制](边缘服务器-链路机制.md)。
 
-##### 入口盘点（2026-09-20 读代码核实）
+### HTTP 与 MCP 入口埋点（暂不实施，2026-09-20 决策）
 
-| 入口 | 活跃 | 进规则链 | 代码位置 |
-|------|------|----------|----------|
-| HTTP REST 管理类（/rules CRUD、/components、/login、/locales、/logs、marketplace、dynamic-components） | 是 | 否 | `internal/router/http.go` |
-| HTTP 数据面 Execute `/rules/:id/execute`（同步 Wait） | 是 | 是 | `internal/controller/rule.go:263` |
-| HTTP 数据面 PostMsg `/rules/:id/notify`（异步不等待） | 是 | 是 | `internal/controller/rule.go:295` |
-| MCP SSE/message 传输层 | config 可选 | 间接 | `internal/controller/mcp.go` → ServeHTTP 透传 |
-| MCP 工具执行规则链 executeRuleChain 等 | 随 MCP | 是 | `internal/service/mcp.go:274,293,437`（直调 OnMsgAndWait） |
-| MCP 组件单测工具（componentToolHandler） | 随 MCP | 单节点 | `internal/service/mcp.go:204`（NewRuleContext） |
-| WebSocket 调试通道 | 是 | 否（旁观者） | `internal/router/websocket.go`（debug 观察者） |
-| MQTT / schedule 端点 | 已注释 | - | `internal/router/mqtt.go` 全注释 |
-| gRPC HealthCheck | 是 | 否 | otelgrpc 已自动覆盖 |
+- **现状与决策（D1）**：仅 gRPC `SendDeviceData` 已接入；HTTP 数据面（`/rules/:id/execute` 同步、`/rules/:id/notify` 异步）、管理类 REST API、MCP 工具与 WebSocket 未接入。2026-09-20 决策暂不实施（openspec `add-opentelemetry-tracing` 列为 Non-Goal），未来立项另开独立 change。
+- **关键机制与分析倾向**：RuleGo rest endpoint 自建 `http.Server` 无中间件注入点，且异步 `PostMsg` 将 ctx 置为 `context.Background()`（外包 `otelhttp` 会断链）；正确接缝为 `RouterOptions.WithContextFunc(baseCtx, exchange)`（从 `exchange.In.Headers()` 提取 `traceparent` 建入口 span 返回 ctx，下游节点/出口埋点全复用）。分析倾向（未定案）：仅埋数据面（管理类 REST API 噪声大倾向不埋）；接受入口 span 兼任链 span（一请求一链，规避 `WithOnAllNodeCompleted` 回调无 ctx 无法 per-message 收尾链 span 的限制）。
+- **MCP 侧**：传输层同 HTTP；工具 handler（`internal/service/mcp.go`）自带 ctx，`ruleChainToolHandler` 可直接复用 `ChainSpanOpts`，`componentToolHandler` 传入 `NewRuleContext`，改动极小。
+- **边界**：旧组件直发 MQTT（`emq_client.PublicMsg`）改签名波及面大；WebSocket 调试通道属旁观者不埋；子链 `TellFlow` 不传 ctx（引擎限制）。
 
-##### 三个关键机制
+### logserver_exporter 批量写入（rbruleserver 侧，暂不实施，2026-11-04 决策）
 
-###### HTTP 端点底层是 net/http，但无中间件注入点
+> rblogserver 侧需求、契约与决策见 [rblogserver 事实与待办](rblogserver.md)「批量写入接口（暂不实施，方案备查）」。
 
-RuleGo rest endpoint 自建 `http.Server` 且 Handler 写死（rulego v0.33.0 `endpoint/rest/rest.go:1292`，`startServer()` 内 `Handler: rest.router`）。`Registry.New` 只收配置，**不提供注入 otelhttp 中间件的机会**。`rest.Server` 是导出字段，Start() 后可偷换 Handler，但存在竞态窗口且时机 hack。
-
-###### 异步路由会丢 request context（最容易踩的坑）
-
-```go
-// rulego rest.go:1211-1215
-var ctx = r.Context()
-if !isWait {
-    //异步不能使用request context，否则后续执行会取消
-    ctx = context.Background()
-}
-rest.DoProcess(ctx, router, exchange)
-```
-
-**光在 handler 外包一层 otelhttp 不够**——PostMsg（异步）的 ctx 是 Background，包在外面的 span 传不到规则链。但 HTTP headers 还在 `exchange.In` 上，所以 traceparent 提取必须发生在能看到 exchange 的钩子里。
-
-###### 幸运钩子：RouterOptions.WithContextFunc
-
-RuleGo 官方注释点名该钩子适用 "Enable Tracing"（`api/types/endpoint/options.go:239`）。执行链路：
-
-```text
-rest.handler → DoProcess → createContext
-                              |
-          router.GetContextFunc()(baseCtx, exchange)  ← 钩子在这
-                              | 返回 span ctx
-                              v
-          To.Execute(ctx) → ChainExecutor（impl/endpoint.go:965）
-                              | opts append types.WithContext(ctx)  ← 链基底 ctx 就是 span ctx
-                              v
-          ruleEngine.OnMsg(msg, opts)
-                              |
-          NodeSpanAspect.Before(ctx.GetContext())  ← 节点 span 自动挂上来
-```
-
-**只要 ContextFunc 返回带 span 的 ctx，现有节点切面、mqtt.publish span、出口 traceparent 注入整条下游全白捡，一行不用改。** 与 gRPC 路径「ctx 一路下传」是同一接缝。
-
-##### 方案对比
-
-```text
-方案 A：otelhttp 包住整个 http.Server.Handler
------------------------------------------------------------------
-ep.GetServer().Handler = otelhttp.NewHandler(原handler, "rbruleserver")
-+ 标准 semconv，全路由（含 CRUD/静态/登录）一把梭
-- PostMsg 异步路径 ctx=Background，span 断链 → 仍需配 ContextFunc
-- span 结束时机 = ServeHTTP 返回，对异步恰好对（响应即完）
-- Start() 后换 Handler 有竞态窗口
-- 管理类 API span 量大、价值低（纯 CRUD 无跨服务意义）
-
-方案 B：数据面路由上 ContextFunc（分析倾向，未定案）
------------------------------------------------------------------
-Execute / PostMsg / MCP 路由各加 WithContextFunc：
-  1. propagator.Extract(exchange.In.Headers())  ← headers 异步下也可用
-  2. tracer.Start(parent, "http.execute chain:${id}", SpanKindServer)
-  3. 返回 spanCtx → 链基底 ctx
-  span 收尾：路由尾部加一个 Process（Execute 已有尾结点，PostMsg 补一个）
-+ 精确覆盖数据面；管理类 API 天然不埋
-+ 与 gRPC 路径形态一致（入口 span → 节点 span → mqtt.publish）
-- 无 otelhttp 标准属性，method/status/route 手写 semconv
-- 每条路由挂一次（可包 helper 收敛成一行）
-```
-
-##### 链 span 缺层问题
-
-gRPC 路径每条链有 `ChainSpanOpts` 建的 `rulechain.execute <id>` 链 span（`OnAllNodeCompleted` 收口）。但 endpoint 驱动的链不走 deviceData，opts 是路由构建期静态的（`SetOpts`），**无法 per-message 注入链 span**——`WithOnAllNodeCompleted(func())` 回调签名无 ctx，闭包拿不到当次消息的 span。
-
-```text
-形态 1（ContextFunc 只建入口 span，分析倾向）   形态 2（入口+链 span 双层）
-http.execute chain:xxx (SERVER)                http.request (SERVER)
-  ├─ rulechain.node sensor                       └─ rulechain.execute chain:xxx
-  │    └─ mqtt.publish                               ├─ node ...
-  └─ rulechain.node ...                              └─ mqtt.publish
-
-  简单；链 id 编码进入口 span 名                 形态统一，但收尾要自己解决：
-  无链 span 层，与 gRPC 形态不对称               OnAllNodeCompleted 不可用，
-                                                 只能挂路由尾 Process（异步时
-                                                 链还在跑，收尾时机失真）
-```
-
-形态 1 的不对称可解释：gRPC 路径链 span 是为「一条消息扇出多条链」每链一个分支；HTTP Execute 天然一请求一链，入口 span 兼任链 span。
-
-##### MCP 的两个层次
-
-- **MCP SSE/HTTP 传输层**：本质是 HTTP 请求，走方案 B 的 ContextFunc 即可覆盖。
-- **MCP 工具 handler 层**：ctx 来自 mcp-go server，直接可用。
-  - `ruleChainToolHandler`（mcp.go:274）：ctx → tracer.Start("mcp.tool ...") → **ChainSpanOpts(spanCtx, ...) 传给 ExecuteAndWait（复用现成函数，其签名本收 opts）** → 链 span 层形态与 gRPC 完全对齐。
-  - `componentToolHandler`（mcp.go:204）：ctx → NewRuleContext(spanCtx, ...) → 单节点 span 挂上来。
-
-MCP 侧几乎零改动能接上（工具 handler 的 ctx 是现成的，不像 HTTP 需要提取 headers）。
-
-#### 决策台账
-
-##### D1 暂不实施（2026-09-20，采纳）
-
-- 背景：gRPC 已接入；HTTP/MCP 入口的范围、形态、落点三问未定，立即实施收益不明确。
-- 选择：只分析不实施，保持现状。
-- 理由：避免把 HTTP/MCP 入口扩入已接近完成的 `add-opentelemetry-tracing`；先保留分析结论，未来立项再评估。
-- 被否：立即实施（范围/收益不明确，且会扩大旧 change 的 Non-Goal）。
-- 失效条件：业务需要 HTTP/MCP 入口的跨服务链路，或现有 gRPC 路径无法覆盖排障需求。
-- 状态：现行。
-
-##### D2 note → knowledge（2026-11-04，采纳）
-
-- 依据：决策已明确（暂不实施），不属于“探索中”；按记忆机制转 knowledge，保留未来立项入口。
-- 后果：后续立项另开 task / openspec change，先读本文档；不直接在本篇上改代码。
-
-#### 边界与坑
-
-- 旧组件直发 MQTT（`emq_client.PublicMsg`，sensor 等非 actuator 路径）无 traceparent——若扩大范围需触碰 PublicMsg 签名（传 ctx），波及面大。
-- WebSocket 调试通道：旁观性质，建议继续不做。
-- 子链 TellFlow 不传 ctx：引擎内部限制，维持不动。
-- HTTP 异步 PostMsg 的 ctx 是 Background，外层 otelhttp 的 span 传不进规则链；traceparent 必须从 `exchange.In.Headers()` 提取。
-- 管理类 REST API span 量大、价值低，分析倾向不埋。
-- 链 span 形态 1 无独立链 span，与 gRPC 形态不对称；形态 2 异步收尾时机失真。二者取舍未定。
-
-#### 验证与来源
-
-- 代码位置：入口表、rulego v0.33.0 `endpoint/rest/rest.go`、`api/types/endpoint/options.go:239`、`impl/endpoint.go:965`。
-- 2026-09-20 分析并决策暂不实施；2026-11-04 由 note 提升为 knowledge。
-- 关联：openspec change `add-opentelemetry-tracing`（design.md 将 HTTP/MCP 入口埋点列为 Non-Goal）。
-
-### logserver_exporter 批量写入（rbruleserver 侧，暂不实施）
-
-> 需求、契约与决策记录见 [rblogserver 事实与待办](rblogserver.md) 的「批量写入接口（暂不实施，方案备查）」；本节只保留 rbruleserver exporter 侧事实与待办。
-
-#### 现状
-
-- 2026-11-04 决策暂不实施；rbruleserver 仍逐条 POST，代码零改动。
-
-#### 关键事实
-
-##### rbruleserver 侧（exporter 现状）
-
-- `LogServerSpanExporter`（`internal/tracing/logserver_exporter.go`）作为第二个 Batcher 挂 TracerProvider（`tracer.go:61`）
-- BSP 本来就攒批（默认 512 条或 5s 触发一次 `ExportSpans`，`batch_span_processor.go:33,51`），exporter 拿到的已是 `[]ReadOnlySpan` 整批，**当前只是逐条 POST**
-- 现状语义：逐条 `exportOne`；无效 span/时间倒序跳过；4xx 丢弃记日志（防毒批）；5xx/网络错误 return err → BSP 整批重试；`seq` 原子自增生成 id（start 纳秒 + 序列）
-- **无 exporter 专属测试**（`tracer_test.go`/`leak_test.go` 均不覆盖 `ExportSpans`/`exportOne`；openspec tasks 1.4 的核验由 design 阶段人工核对 + e2e 手动验证覆盖）
-- 已核实无测试引用 `LogServerSpanExporter`/`logServerTrace`（grep 全仓 0 命中），改造成本不扩散
-
-##### 收益评估（诚实结论）
-
-- 8 span/链从 8 次 HTTP 往返 → 1 次；中途故障整批原子重试（现状逐条部分成功后 BSP 重发全批，靠 rblogserver 主键幂等兜底，有重复 XADD 流量）
-- 本地 loopback 下收益中等，属整洁性/前瞻性改造，非瓶颈修复
-- 真正放大收益的是 rblogserver 侧配套 pipeline 批量 XADD（未来会话）
-
-#### 边界与坑
-
-- 404 降级逐条，行为与现状等价；5xx 整批重试，重复靠 rblogserver 主键幂等兜底。
-- 无 exporter 专属测试；改造需补 httptest，先加载 `tdd` skill。
-- 批量收益在 loopback 下中等，真正放大收益依赖 rblogserver 侧 pipeline 批量 XADD。
-
-#### 验证与来源
-
-- 代码位置：`rbruleserver` 的 `internal/tracing/logserver_exporter.go`、`tracer.go:61`、`batch_span_processor.go:33,51`。
-- 关联：openspec change `add-opentelemetry-tracing`；rblogserver 侧契约/决策见 `rblogserver.md`。
-
-### 链路追踪原理问答（专题）
-- 按请求生命周期组织的 OTel 链路原理 Q&A（rbruleserver 1.2.0 / rblogserver 1.2.10 口径），详见 [rbruleserver 链路追踪原理问答](链路追踪原理问答.md)。
-
+- **现状与收益**：`LogServerSpanExporter`（`internal/tracing/logserver_exporter.go`）拿到 BSP 攒好的 `[]ReadOnlySpan` 后仍逐条 `exportOne` POST（`seq` 自增生成 id；4xx 丢弃防毒批；5xx/网络报错后 BSP 不重试、直接清空该批）。批量 POST 可将 8 span/链由 8 次往返减为 1 次，但本地 loopback 下收益中等，真正放大收益依赖 rblogserver 侧 pipeline 批量 XADD；2026-11-04 决策暂不实施。
+- **预研方案要点**：exporter 内部新增 `exportBatch()` 与 `degraded atomic.Bool`——收到老版 rblogserver `404` 自动降级逐条 `exportOne`，支持 rbruleserver 先行部署；若要 5xx 不丢须在 exporter 内部做缓冲重试（重复靠 rblogserver 主键幂等兜底）；实施前须先补 `httptest` 专属单测（当前无 exporter 单测，先加载 `tdd` skill）。
 
 ## 待办
 
-
 | 编号 | 事项 | 状态 | 说明 |
 |---|---|---|---|
-| T1 | HTTP/MCP 入口埋点（暂不实施） | 待触发 | 触发条件：业务需要 HTTP/MCP 跨服务链路，或 gRPC 路径无法覆盖排障需求 |
-| T2 | logserver_exporter 批量写入（rbruleserver 侧，暂不实施） | 待触发 | 触发条件见 `rblogserver.md` 批量写入接口；本仓侧改动/测试见下 |
-
-
-### HTTP 与 MCP 入口埋点（未决问题）
-
-
-#### 未决问题
-
-1. **范围**：管理类 REST API（登录、规则 CRUD）要不要埋？分析倾向不埋（噪声 > 价值）。
-2. **形态**：接受「HTTP 数据面无独立链 span」（形态 1）吗？还是强行对齐形态 2（代价是异步收尾时机失真）？
-3. **落点**：新开独立 change（建议），不扩入 `add-opentelemetry-tracing`。
-
-### logserver_exporter 批量写入——rbruleserver 侧改动（可先行部署，落点全在 exporter 内部）
-
-1. 新增 `logServerBatchRequest/Reply` 结构 + `exportBatch()`；`ExportSpans` 改为：转换整批（沿用现有过滤）→ 降级标记开启则逐条，否则整批一次 POST
-2. `degraded atomic.Bool`：收到 404 置位，本批 + 后续批次全走现有 `exportOne` 逐条路径——对老版 rblogserver 行为与现状完全等价
-3. 逐条回放复用 `exportOne`；`seq` 自增 id、字段映射、4xx 丢弃语义全部不动
-
-### logserver_exporter 批量写入——测试计划（实施时先加载 tdd skill）
-
-httptest 服务覆盖：2xx+rejected 解析、404 降级后行为等价现状、其他 4xx 回放、5xx 报错、空批 no-op、`ExportSpans` 端到端一次 POST 断言；`TestTracingE2E`（logServerURL=""）不受影响。
-
-### logserver_exporter 批量写入——部署顺序（无耦合）
-
-rbruleserver 先上 → 走降级逐条（现状等价）；rblogserver 升级后自动切换批量。向前兼容，与 rbIotServer traceparent 先例同模式。
+| T1 | HTTP/MCP 入口埋点（暂不实施） | 待触发 | 业务需 HTTP/MCP 跨服务链路时新开 change；未决：管理类 API 范围、是否接受无独立链 span 形态 |
+| T2 | logserver_exporter 批量写入（rbruleserver 侧，暂不实施） | 待触发 | 随 `rblogserver.md` 批量接口触发；按 404 自动降级方案实施并补 `httptest` |
 
 ## 相关专题
-- [rbruleserver 链路追踪原理问答](链路追踪原理问答.md)
 - [rblogserver 事实与待办](rblogserver.md)
+- [rb_trace 链路分析](rb_trace链路分析.md)
+- [边缘服务器链路机制](边缘服务器-链路机制.md)
 - [edge / rule 日志输出去向（现状）](log-output-edge-rule.md)

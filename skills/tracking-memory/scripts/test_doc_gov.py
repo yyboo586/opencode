@@ -856,6 +856,78 @@ template: note-v1
         self.assertIn("retry_limit", data["added"]["config_keys"])
         self.assertEqual(data["removed"]["ips_ports"], [])
 
+    def test_check_orphan_asset(self) -> None:
+        repo = self.base / "asset-repo"
+        mem = repo / ".opencode"
+        (mem / "tracking").mkdir(parents=True)
+        (mem / "archive" / "tracking").mkdir(parents=True)
+        for name in ("used_active", "used_archived", "unused_orphan", ".hidden"):
+            d = mem / "assets" / name
+            d.mkdir(parents=True)
+            write_text(d / "README.md", f"# {name}\n")
+
+        write_text(
+            mem / "tracking" / "active.md",
+            """---
+title: 活跃文档
+type: note
+topic: active
+date: 2026-12-20
+updated: 2026-12-20
+repo: demo
+template: note-v1
+---
+
+# 活跃文档
+
+### 2026-12-20
+- 资产：[used_active](../assets/used_active/README.md)
+""",
+        )
+        write_text(
+            mem / "archive" / "tracking" / "old.md",
+            """---
+title: 归档文档
+type: note
+topic: old
+date: 2026-12-01
+updated: 2026-12-01
+repo: demo
+template: note-v1
+---
+
+# 归档文档
+
+### 2026-12-01
+- 资产：[used_archived](../../assets/used_archived/README.md)
+""",
+        )
+        write_text(
+            mem / "archive" / "MEMORY-ARCHIVE.md",
+            "# Memory Archive\n\n## Archive\n- [归档文档](tracking/old.md) — 已归档（2026-12-01）\n",
+        )
+        write_text(
+            mem / "MEMORY.md",
+            """# MEMORY.md
+
+## Tracking — 正在追踪
+
+### demo
+- [活跃文档](tracking/active.md) — 2026-12-20
+
+> 归档 1 篇见 [archive/MEMORY-ARCHIVE.md](archive/MEMORY-ARCHIVE.md)。
+""",
+        )
+
+        res = run_cli("check", "--repo", str(repo), "--json")
+        self.assertEqual(res.returncode, 1, f"stderr={res.stderr}\nstdout={res.stdout}")
+        data = json.loads(res.stdout)
+        orphans = [f for f in data["findings"] if f["rule"] == "orphan_asset"]
+        self.assertEqual(len(orphans), 1, f"orphans={orphans}")
+        self.assertEqual(orphans[0]["severity"], "medium")
+        self.assertEqual(orphans[0]["evidence"], "assets/unused_orphan")
+        self.assertTrue(orphans[0]["file"].endswith("assets/unused_orphan/README.md"))
+
 
 if __name__ == "__main__":
     unittest.main()

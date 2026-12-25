@@ -15,7 +15,7 @@
 - 根目录**不建全局 `INDEX.md`**；导航走 `README.md` + 领域入口。
 - 领域内另有规范的以领域规范为准：`08-Docker/文档组织规范.md`、`workbench/README.md`。
 - 按领域归并：**不设通用 `99-专项学习`**；新专题归入对应领域（语言/标准库 → `11-Go`，数据库/时区 → `06-数据库`，容器 → `08-Docker`，系统设计 → `系统设计`）。
-- 原 Practice 记忆文档暂存 `wiki/memory/`（记忆根已停用，待整理），不作为现行规则入口；`practice/.opencode/` 自 2026-12-24 起为规则仓（全局配置仓）改动记忆根，读写规则以全局 `tracking-memory` skill 为准。
+- `practice/.opencode/` 自 2026-12-24 起为规则仓（全局配置仓）改动记忆根，读写规则以全局 `tracking-memory` skill 为准；Practice 知识库本身无独立记忆根。
 
 ## 文档归位与写作
 
@@ -32,5 +32,3 @@
 | 新增/删除领域目录 | `README.md`「目录职责表」+ 领域入口 |
 | 新增/删除领域内文档 | 该领域 `INDEX.md` / `README.md` |
 | 目录职责或分层变化 | `README.md`；影响检索流程时同步本文件 |
-
-- 不改 `wiki/memory/archive/` 历史归档。

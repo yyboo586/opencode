@@ -10,16 +10,16 @@
 - 本文件由各端全局配置自动注入，对任意目录起会话都生效（全局范围，不只工作区）；若未见本文件内容，先核对当前端全局配置，再显式加载本文件。
 - 从工作区根启动时，已加载全局 + 本文件；仓库 `AGENTS.md` 按需加载：先核对当前会话已注入规则区（如 `<user_rules>`）是否已自动加载，未加载才进仓前显式读取，已加载不重复读，不靠工具探索触发。
 - 仓库 `AGENTS.md` 修改后开新会话，避免旧指令残留。
-- **已知 skill 副本例外**：`rbEdgeServer/.opencode/skills/tdd/SKILL.md`、`rbiotserver/.opencode/skills/tdd/SKILL.md` 仍为旧版英文 Go Testing Patterns（暂不修改）；在这两个仓使用 TDD 时以全局 `tdd` skill 为准，仓库 `AGENTS.md` 的「`tdd` skill 第 6 条」引用按全局版理解（2026-12-16 规则体检登记）。
+- **已知 skill 副本例外**：`rbEdgeServer/.opencode/skills/tdd/SKILL.md`、`rbiotserver/.opencode/skills/tdd/SKILL.md`、`z_rb/visualdevice/.opencode/skills/tdd/SKILL.md` 仍为旧版英文 Go Testing Patterns（暂不修改）；在这三个仓使用 TDD 时以全局 `tdd` skill 为准，仓库 `AGENTS.md` 的「`tdd` skill 第 6 条」引用按全局版理解（2026-12-16 登记，2026-12-25 补录 `visualdevice`）。
 - **已知 skill 副本例外（rbiotserver git-commit）**：`rbiotserver/.opencode/skills/git-commit/SKILL.md` 保留本仓“commit 内自动升版（subject 带 `（v<版本>）`，必要时 patch+1 并改版本文件）”特化（长期策略）；该仓 commit 以本仓副本为准，其它仓以全局 `git-commit` skill 为准（2026-12-16 规则体检登记）。
 - **skill 引用边界**：skill（含 references/scripts）不引用外部仓库的文档、脚本、代码；项目 skill 只引用本仓文件；所需事实写入 skill 自身，或指向本仓 `go.mod` / 配置文件约定。具体记忆根、例外根名以工作区 README「记忆层」为准，skill 不硬编码（审计清单见 `~/.config/opencode/skills/rules-audit/references/skill-audit.md`）。
 
 ## 记忆入口
 
 - 记忆根、索引、例外仓库的事实见 `README.md`「记忆层」；工作区记忆根 = `~/.config/opencode/workspaces/.opencode/`（2026-12-15 迁入，随全局仓 Git）。本文件只写加载顺序。
-- 记忆根 `MEMORY.md` 按需读：跨仓/历史排障、记忆读写或需要活跃索引时先读 `~/.config/opencode/workspaces/.opencode/MEMORY.md`（例外根读本仓索引）；纯概念问答或单点编码可跳过。主题检索用 `memory-lint --search <关键词>`；涉及仓库时按 README 分组，Deployment 读本仓索引（Practice 记忆根已停用，原文档暂存 `~/.config/opencode/practice/wiki/memory/`）。
+- 记忆根 `MEMORY.md` 按需读：跨仓/历史排障、记忆读写或需要活跃索引时先读 `~/.config/opencode/workspaces/.opencode/MEMORY.md`（例外根读本仓索引）；纯概念问答或单点编码可跳过。主题检索用 `memory-lint --search <关键词>`；涉及仓库时按 README 分组，Deployment 读本仓索引。
 - 写 / 改 / 归档 / 移动前加载 `tracking-memory` skill（含更新已有 tracking 台账；仅授权执行任务不等于授权写记忆，需用户明确要求或先问）；分层、路由、模板以该 skill 为准。
-- 工作区根无 `.opencode/`（2026-12-19 起 relay / commands / 依赖已移除，规则改由全局 `instructions` 注入）；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`archive/`、`MEMORY.md`；仍保留 memory 的例外根另含 `memory/`）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
+- 工作区根无 `.opencode/`（2026-12-19 起 relay / commands / 依赖已移除，规则改由全局 `instructions` 注入）；服务仓 `.opencode/` 只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 与运行时产物。记忆文件（`tracking/`、`archive/`、`MEMORY.md`；当前均无活跃 `memory/` 层）只存在于记忆根，禁止出现在服务仓 `.opencode/`。
 
 ## 写入路由
 
@@ -29,7 +29,7 @@
 | 单仓测试 | 对应仓库的测试目录 |
 | 记忆（开发相关：代码 / 测试 / 开发排查 / 跨仓主题 / 参考分析决策备查） | 工作区记忆根 `~/.config/opencode/workspaces/.opencode/tracking/`（task + note 时间线；参考/分析/决策备查也用 note）与 `assets/`；按全局 `tracking-memory` skill，2026-12-16 起无 `memory/` 层；各服务 run-local runbook 在 `run-local` skill `references/` |
 | 记忆（部署相关：部署包 / 现场机器台账 / 部署升级回滚 / 运行形态） | Deployment：`Deployment/.opencode/tracking/`（`fact-todo-v1` 事实+待办文档；2026-12-16 起无 `memory/`）与 `Deployment/SITE_RECORDS/` 台账；与开发内容分开记录并互链，不混写 |
-| 记忆（Practice 知识库） | Practice 原记忆文档暂存 `~/.config/opencode/practice/wiki/memory/`（2026-12-23 记忆根已停用，待整理） |
+| 知识库（Practice） | `~/.config/opencode/practice/` 对应领域目录（无独立记忆根；规则仓改动归 `~/.config/opencode/practice/.opencode/`） |
 | 非代码长期资产 | `z_archive/` 对应子目录（packages / artifacts / backups / test-data / envs） |
 | 图表产物、现场证据（含 archify 产物） | `z_archive/artifacts/<服务>/<主题>/`，每个主题一份 README（清单/SHA/再生成命令）；archify 产物用全局 `archify` skill 生成 |
 | 数据库 / 应用备份 | `z_archive/backups/<应用>/`，文件名带日期 |

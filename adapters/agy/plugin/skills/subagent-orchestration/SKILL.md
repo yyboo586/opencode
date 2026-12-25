@@ -1,6 +1,6 @@
 ---
 name: subagent-orchestration
-description: Antigravity CLI 中启动和管理子 Agent 的通用流程：弹窗选模型、复用对话、上下文超限交接、超时与异常兜底，适用于双审、文档写入和只读检索。触发：派发或管理子 agent、双审、文档写入派发、子 agent 轮换。
+description: agy 启动和管理子 Agent 通用流程：弹窗选模型、复用对话、ctx 超限交接与超时兜底，用于双审/文档写入/只读检索。触发：派发或管理子 agent、双审、文档写入派发、子 agent 轮换。
 ---
 
 # subagent-orchestration — 子 Agent 启动与管理（`agy` 适配版）
@@ -16,7 +16,7 @@ description: Antigravity CLI 中启动和管理子 Agent 的通用流程：弹�
 ## 0. 触发与调用方
 
 - `code-review`：`review` profile，启动 `reviewer-a` / `reviewer-b`（两个不同模型/家族、盲审）。
-- `site-records` / 其他多份文档写入：`doc-write` profile，启动 `self` 写文档。
+- `site-records` / 其他多份文档写入（`doc-write` profile）：启动 `self` 写文档；**默认编辑文档不启动，仅在用户显式要求启动子 Agent 时才触发**。
 - 只读检索：`explore` profile，启动内置 `research`；同样按 §2 弹窗选模型并显式传 `Model`，不建任务状态文件。
 - 派发前加载本 skill；调用方 skill 只写业务规则，不重复模型池/ctx/监控细节。
 
@@ -25,7 +25,7 @@ description: Antigravity CLI 中启动和管理子 Agent 的通用流程：弹�
 | profile | `TypeName` | 默认模型建议 | 推理 | 并发 | 上下文 | 复用方式 | 业务规则来源 |
 |---|---|---|---|---|---|---|---|
 | `review` | `reviewer-a` / `reviewer-b` | 弹框选两个**不同**模型/家族（如 `Gemini Neon (High)` 与 `Gemini Carbon (High)`） | 最高档（如 `XHigh`/`High`） | 2 并行（盲审） | 300K / 400K / 500K | 同侧 `send_message` 续传；超限轮换新 `invoke_subagent` | `code-review` |
-| `doc-write` | `self` | 弹框选一个（默认 `inherit` 或 `Gemini Carbon (Medium)`） | `Medium`/`High` | 最多 1 个写者（共享台账单写者） | 300K / 400K / 500K | 同 `conversationId` 用 `send_message` 复用 | 调用方 |
+| `doc-write` | `self` | 仅用户显式要求才启动；弹框选一个（默认 `inherit` 或 `Gemini Carbon (Medium)`） | `Medium`/`High` | 最多 1 个写者（共享台账单写者） | 300K / 400K / 500K | 同 `conversationId` 用 `send_message` 复用 | 调用方 |
 | `explore` | `research`（内置只读沙箱） | 弹框选一个（默认 `flash` 或 `Gemini Hydrogen (Medium)`） | `Medium`/`High` | 只读可并行 | 只读轻量任务不强制 handoff | 可用 `send_message` 复用 | 本 skill + 调用方 |
 
 > `Workspace` 参数：只读任务（`review` / `explore`）默认 `inherit`；如需隔离写入可用 `share` 或 `branch`（结束前必须先合并改动再 `manage_subagents(Action="kill")`）。
@@ -33,10 +33,10 @@ description: Antigravity CLI 中启动和管理子 Agent 的通用流程：弹�
 
 ## 2. 模型选择（必须弹框）
 
-1. **可用模型**：使用 `invoke_subagent` 的 `Model` 枚举（`inherit` / `flash_lite` / `flash` / `pro` / `Gemini Neon (High|XHigh|Medium|Low)` / `Gemini Carbon (High|Medium|Low)` / `Gemini Hydrogen (High|Medium|Low)` / `Orchestrator (Neon|Carbon)`），需要核对可用性时运行 `agy models`。
+1. **可用模型**：使用 `invoke_subagent` 工具 schema 的 `Model` 枚举（`inherit` / `flash_lite` / `flash` / `pro` / `Gemini Neon (High|XHigh|Medium|Low)` / `Gemini Carbon (High|Medium|Low)` / `Gemini Helium (High|XHigh|Medium|Low)` / `Gemini Hydrogen (High|XHigh|Medium|Low)` / `Orchestrator (Neon|Carbon)`）。弹框选项须以工具枚举为准，不得直接照搬 `agy models` 输出中的非枚举模型。
 2. **弹框（`ask_question`）**：
    - `review`：**必须一次两问**——「Reviewer A 模型」「Reviewer B 模型」，A/B 必须不同模型/家族；用户触发时已显式指定才跳过。
-   - `doc-write` / `explore`：一问选模型；用户已指定则跳过。
+   - `doc-write` / `explore`：一问选模型；用户已指定则跳过。**固定默认例外**：`session` 只读读会话子 Agent 免弹框，固定用 `Gemini Helium (High)`（`TypeName="self"` + 严格只读禁令，用户指定时覆盖）。
 3. **校验与落盘**：A/B 相同或不可用 → 重问；review 优先最高推理档、doc-write/explore 用中高档，缺档降一档并告知，未知 `Model` 报错。选定模型记入 `/tmp/opencode/subagent-<task-id>.json`（schema 见 `state-file.md`，`explore` 轻量任务可不落盘但仍记 `conversationId`/model）；同一任务的 follow-up / 轮换沿用，不重复弹框。
 4. **必须显式传 `Model`**：不能依赖省略 `Model` 继承默认；`reviewer-a/b` 必须经本 skill 弹框选择并传 `Model`（review 首选最高推理档，doc-write/explore 中高档）。
 
@@ -47,7 +47,7 @@ description: Antigravity CLI 中启动和管理子 Agent 的通用流程：弹�
 - **首次派发**：`invoke_subagent(TypeName=..., Role=..., Model=..., Prompt=..., Workspace="inherit")`，记录返回的 `conversationId`。
 - **续传（follow-up）**：用 `send_message(Recipient=<conversationId>, Message=...)` 复用已有子 Agent，不重新 `invoke_subagent`。
 - **并发约束**：`review` 两路独立盲审并行（禁止把 A 结论放进 B 的 prompt）；`doc-write` 最多 1 个写者，共享台账/索引永远单写者。
-- **直写例外（`doc-write`）**：仅 1 个文件且 ≤3 处 edit、且本轮无后续现场命令时可由主 Agent 直接写；多文件/批量文档即使本轮无后续命令也走 doc-write 子 Agent。
+- **触发门禁（`doc-write`）**：默认编辑文档由主 Agent 直接完成，不启动 `doc-write` 子 Agent；仅在用户显式要求启动子 Agent 时才派发，主→子只发短任务单 + 契约 + 已有路径（不手写每步/正文，不把主新生成长文本先写临时文件再传子），仅子→主长产出或 handoff 落盘回传摘要与路径。
 
 ## 4. 任务状态文件
 

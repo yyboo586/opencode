@@ -1,11 +1,12 @@
 ---
 title: 记忆机制重构：DB 蒸馏 + 生成式索引
-type: design
-topic: memory-mechanism
-status: 已归档（设计历史，2026-11-04；待执行部分转 session-distill skill）
+type: note
+topic: memory-mechanism-db-distill
 date: 2026-10-20
+updated: 2026-11-04
 repo: global
-summary: 废弃会话中写 tracking，改为 opencode.db 按需蒸馏 + 脚本生成索引 + 双审
+summary: 早期记忆 DB 蒸馏与生成式索引设计历史（已被现行 tracking-memory 与 session skill 取代）
+template: fact-todo-v1
 ---
 
 # 记忆机制重构：DB 蒸馏 + 生成式索引

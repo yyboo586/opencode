@@ -50,7 +50,8 @@
 ## 推理强度
 
 - review A/B（含备用）：`#max`。
-- doc-write / explore（含备用）：`#high`。
+- `session` 只读读会话子 Agent（免弹框固定默认）：`ollama-cloud/deepseek-v4.1-flash:1214#max`（备用 `opencode-go/deepseek-v4.1-flash#max`；用户显式指定时覆盖）。
+- doc-write / 其余 explore（含备用）：`#high`。
 - 主 Agent：默认 `#max`，由会话 `/models` 选择；root `model` 不保留 variant，本 skill 不改主 Agent。
 - variant 必须在模型的 variants 列表里；当前池模型都支持 `low/high/max`，未知 variant 会报错，不猜。
 

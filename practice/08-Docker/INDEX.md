@@ -49,7 +49,7 @@ summary: >
 | [compose-guide.md](08-编排/compose-guide.md) | doc | 08-编排 | Docker Compose, 配置, 多容器, YAML, 服务编排, 卷, down, --volumes | Docker Compose 配置说明：核心思维、YAML 语法、服务编排、网络、卷及 down 删除规则。 |
 | [踩坑记录.md](踩坑记录.md) | pitfall-record | 跨领域 | DockerHub, 镜像源, 非root用户, 权限, 网络代理, 端口映射, bind, 127.0.0.1, 0.0.0.0, wslconfig, wsl.conf, 版本兼容, FlClash, TUN, fake-ip, hubproxy, Docker Desktop, 502, registry-mirrors | ⚠️ Docker/WSL 实战踩坑：镜像源、权限、网络、端口映射，.wslconfig / wsl.conf 版本兼容性陷阱，FlClash TUN 虚拟网卡与 WSL2 网络冲突，以及 Docker Desktop hubproxy 502 导致 pull 超时。跨领域快落区：主题成熟后蒸馏进领域目录。 |
 
-> WSL 磁盘运维（空间清理 / vhdx 稀疏化与 compact / 发行版迁移与删除）已于 2026-10-11 迁出，2026-11-24 补稀疏 vhdx 与旧发行版清理：[../wiki/memory/tracking/wsl-c-drive-cleanup.md](../wiki/memory/tracking/wsl-c-drive-cleanup.md)（原 wsl.md / wsl-运维.md / WSL2卡死排查.md 删除，git 历史可查）。
+> WSL 磁盘运维（空间清理 / vhdx 稀疏化与 compact / 发行版迁移与删除）已于 2026-10-11 迁出，2026-11-24 补稀疏 vhdx 与旧发行版清理：[../wiki/wsl-c-drive-cleanup.md](../wiki/wsl-c-drive-cleanup.md)（原 wsl.md / wsl-运维.md / WSL2卡死排查.md 删除，git 历史可查）。
 
 ---
 
@@ -65,7 +65,7 @@ summary: >
 | docker 磁盘空间不足 / no space left on device / data-root 迁移 | [docker-data-root与磁盘空间.md](06-引擎与磁盘/docker-data-root与磁盘空间.md) |
 | 多容器编排 | [compose-guide.md](08-编排/compose-guide.md) |
 | 缩小镜像体积 | [multi-stage-build.md](02-镜像与构建/multi-stage-build.md) |
-| 释放磁盘 / WSL 运维 / vhdx 自动收缩 | [../wiki/memory/tracking/wsl-c-drive-cleanup.md](../wiki/memory/tracking/wsl-c-drive-cleanup.md) |
+| 释放磁盘 / WSL 运维 / vhdx 自动收缩 | [../wiki/wsl-c-drive-cleanup.md](../wiki/wsl-c-drive-cleanup.md) |
 | 开发中踩坑复盘 | [踩坑记录.md](踩坑记录.md) |
 | 读《数据卷与持久化》§3-§5 卡住 / 补 mount 前置 | [学习-数据卷前置-mount与分层.md](04-存储与数据/学习-数据卷前置-mount与分层.md) |
 | Docker 持久化系统学习 / 练手 | [学习-Docker持久化.md](04-存储与数据/学习-Docker持久化.md)、[lab/task.md](04-存储与数据/lab/task.md) |

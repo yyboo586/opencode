@@ -14,6 +14,7 @@ docker exec -it opengauss bash -c \
 - `-h localhost` 强制走 TCP，避免 socket 认证问题
 - 默认连 test_db_pg（PG 兼容）；切换兼容模式 = 只换 `-d` 库名（test_db_pg / test_db_mysql / test_db_oracle）
 - 容器内执行前先确认执行环境与监听地址（教训：容器内连宿主机映射端口必 refused；gsql command not found 需绝对路径）
+- 上述 `test_user` / `test_db_pg` 凭据**仅限本地 `run-local` 环境**；现场/测试机容器查库前，先只读探测容器环境变量名（只看键名、不打印口令值）与 `pg_hba.conf` 认证方式，再确认 `-U` / `-d` 参数。
 
 ## 元数据速查
 

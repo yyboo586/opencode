@@ -136,7 +136,7 @@ template: note-v1
 - 位置：工作区/跨仓 `<memory-root>/assets/<资产名>/`；单仓 `<repo>/.opencode/assets/<资产名>/`；**禁放** `tracking/`（会被 lint 当缺 frontmatter 的记忆文档）。
 - 命名用工具名/主题词（`dnsserver`、`2026-11-16-preprod-deploy`），不用泛词；同名冲突加前缀。
 - 每目录一份 `README.md`（用途/清单/关联文档/安装启动/限制），**不是记忆文档**（不写 frontmatter、不进 lint）。
-- 链接：正文用相对路径（`tracking/` 下 `../assets/<资产名>/README.md`）；`MEMORY.md` 的 `## Assets` 只列资产 README。
+- 链接：所有资产必须至少被 1 篇关联文档以相对路径引用（`tracking/` 下 `../assets/<资产名>/README.md`，`archive/` 下 `../../assets/<资产名>/README.md`）；`MEMORY.md` 不设 `## Assets`，不单独索引资产。
 - 证据优先：现场/运行态结论先将截图/命令输出/哈希/日志放资产目录并嵌入正文，临时路径/外链仅作来源。
 - 生命周期：归档时资产不动，文档内链接改 `../../assets/<资产名>/`；废弃经用户确认后 `mv /tmp`（禁 `rm`）；二进制入库需用户拍板。
 
@@ -156,7 +156,7 @@ template: note-v1
 - **需求文档门禁**：新建 `feature-v1` 或重写 `## 需求分析` 前，是否先按 `../SKILL.md §4` 给用户 1 页「需求澄清单」并获确认？
 - **需求边界与语义**：`需求分析` 是否只写 why/what（无具体实现与调优参数）？核心语义口径与范围/停手线（必做阻断项/明确不做含旁路与既有问题/可做可不做停放区）是否已收敛？`R<n>` 与验收表是否互引？证据缺口/待确认与基线差异是否显式？
 - **文件名**：可读且 `tracking/` 内 basename 唯一？
-- **索引/跨根**：`MEMORY.md` 同步？例外根只改本仓、工作区只校对 `## 仓库记忆入口` 不复制详情？
+- **索引/跨根**：`MEMORY.md` 同步？例外根只改本仓、工作区只校对 `## 仓库记忆入口` 不复制详情？新建独立 `feature-v1` 是否已自动在同根主责 `fact-todo-v1` 主台账 `## 待办` 挂 1 行指针并同步其日期？
 - **校验**：`memory-lint` 通过且 0 新增 error？
 
 ## 工具与检索（完整说明）
@@ -175,4 +175,4 @@ template: note-v1
 - **排查/根因/决策**（无代码改动或未定案）：部署域 → 部署根 `tracking/`，其余 → 工作区 `tracking/`，须经 `../SKILL.md §6` 授权。
 - **审核不自动落盘**：代码审核/方案裁决默认只回话；有代码改动归 openspec change，未闭环整改按 `../SKILL.md §6` 先问后写。完成后 `status` 引用 openspec archive 作证据（openspec 记「改了什么」，tracking 记「为什么」）。
 - **零引用与单向引用**：openspec 文档/tasks 与仓库 README/INDEX 均禁引 `.opencode/`（工作区 `README.md` 例外，为目录/记忆层事实唯一源）；tracking 可引 openspec，反向禁止；运行时机制只放 `tracking/`。
-- **存量与资产**：存量 `design/analysis/debug/reference` 不自动迁移，逐篇确认后动；`.opencode/assets/` 不进 lint/不登记文档索引，只在 `MEMORY.md` `## Assets` 列 README 链接。
+- **存量与资产**：存量 `design/analysis/debug/reference` 不自动迁移，逐篇确认后动；`.opencode/assets/` 不进 lint，不在 `MEMORY.md` 单列索引，须由关联文档引用（无引用的孤儿资产由 `doc_gov.py check` 检出）。

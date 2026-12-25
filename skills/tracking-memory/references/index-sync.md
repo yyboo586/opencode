@@ -8,7 +8,7 @@
 
 | 动作 | 文件 | MEMORY.md（所在根） | MEMORY-ARCHIVE.md | 说明 |
 |---|---|---|---|---|
-| 新建 task | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
+| 新建 task | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制；若同根存在归属/主责 `fact-todo-v1` 主台账，同批在其 `## 待办` 挂 1 行指针并同步主台账 `updated` 与索引日期 |
 | 新建 note | `tracking/` 新文件 | + Tracking 条目 | — | 例外根只改本仓 MEMORY，工作区不复制 |
 | 任务归档 | `tracking/` → `archive/tracking/` | - Tracking | + 条目 | 例外根只改本仓 MEMORY，工作区不复制；独立需求/专题文档同批删除主台账 `<repo>.md` 对应待办行/摘要章节/指针并清理其它链接 |
 | 删除 | → `/tmp`（用户确认） | - 条目 | - 条目 | 例外根只改本仓 MEMORY，工作区不复制 |
@@ -46,6 +46,7 @@
 - [ ] 已读目标根 `MEMORY.md`
 - [ ] 已跑 lint 基线
 - [ ] 文件动作与索引改动同批完成
+- [ ] 新建独立 `feature-v1` task 已同步在同根主责 `fact-todo-v1` 主台账 `## 待办` 挂 1 行指针（如命中）
 - [ ] 索引条目日期与 frontmatter `updated`（无则 `date`）一致
 - [ ] 工作区未复制例外根详情；`## 仓库记忆入口` 链接有效
 - [ ] 受影响根 lint 0 new errors

@@ -51,3 +51,4 @@
 - [记忆机制 v2 重构（状态机 + 归档 + 硬约束）](tracking/记忆机制v2重构.md) — 已完成（2026-11-04）
 - [服务侧 Schema 自管与启动链统一](tracking/服务侧Schema自管与启动链统一.md) — 已完成（2026-11-04）
 - [edge 消息链路压测](tracking/edge消息链路压测.md) — 已完成（2026-11-04）
+- [rbruleserver 链路追踪原理问答](tracking/rbruleserver/链路追踪原理问答.md) — 已归档（2026-12-25）

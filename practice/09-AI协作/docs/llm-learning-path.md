@@ -91,7 +91,7 @@ jq . /tmp/llm-resp.json
 
 #### 续接方式（跨环境）
 
-新会话开场说明：**“继续 Practice 的大模型学习，读 `.opencode/tracking/llm-learning-path.md`，从 2026-11-07 条的中断点（S5 流式消费或 L2 上下文工程）开始，按 20-03 §0 执行。”** 课件与规则以 `09-AI协作/docs/20-03-ai-learning-method.md` 为准（§0 两条硬约束：文档 ≠ 掌握、严格老师角色）。
+新会话开场说明：**“继续 Practice 的大模型学习，读 `09-AI协作/docs/llm-learning-path.md`，从 2026-11-07 条的中断点（S5 流式消费或 L2 上下文工程）开始，按 20-03 §0 执行。”** 课件与规则以 `09-AI协作/docs/20-03-ai-learning-method.md` 为准（§0 两条硬约束：文档 ≠ 掌握、严格老师角色）。
 
 ### 2026-11-06 — S1、S2 闭环；turn3 冲突消解待验证
 

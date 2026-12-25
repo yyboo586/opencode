@@ -258,5 +258,191 @@ class MemoryGuardTests(unittest.TestCase):
                 m_lint.assert_called_once_with(str(self.root.resolve()))
 
 
+class CtxGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.art = self.root / "artifacts"
+        self.art.mkdir(parents=True)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _make_large_md(self) -> Path:
+        lines = [
+            "# 网点记录",
+            "",
+            "## 基本信息",
+            *[f"| k{i} | {'信息内容' * 25} |" for i in range(18)],
+            "",
+            "## 待办事项（下次现场）",
+            "```bash",
+            "# 代码块注释不是标题",
+            "## 也不是标题",
+            "echo ok",
+            "```",
+            *[f"- todo {i} {'说明文字' * 25}" for i in range(20)],
+            "",
+            "### 子节",
+            *[f"detail {i} {'细节' * 30}" for i in range(12)],
+            "",
+            "## 检查状态",
+            *[f"| item{i} | APP_OK | {'证据内容' * 25} |" for i in range(18)],
+        ]
+        p = self.root / "site_demo.md"
+        p.write_text("\n".join(lines), encoding="utf-8")
+        return p
+
+    def _make_wide_non_md(self) -> Path:
+        lines = [f"row-{i:03d} " + ("x" * 185) for i in range(140)]
+        p = self.root / "wide.log"
+        p.write_text("\n".join(lines), encoding="utf-8")
+        return p
+
+    def _make_heading_poor_md(self) -> Path:
+        lines = ["# Only One Heading", *[f"line-{i:03d} " + ("y" * 180) for i in range(140)]]
+        p = self.root / "flat.md"
+        p.write_text("\n".join(lines), encoding="utf-8")
+        return p
+
+    def _write_transcript(self, entries: list[dict]) -> Path:
+        tp = self.root / "transcript.jsonl"
+        tp.write_text("\n".join(json.dumps(e) for e in entries) + "\n", encoding="utf-8")
+        return tp
+
+    def test_pre_read_allows_small_binary_ranged_and_missing(self) -> None:
+        import ctx_guard
+
+        small = self.root / "small.md"
+        small.write_text("# Small\nhello\n", encoding="utf-8")
+        self.assertEqual(
+            ctx_guard.handle_pre_read({"toolCall": {"name": "read_file", "args": {"Path": str(small)}}}),
+            {"decision": "allow"},
+        )
+
+        img = self.root / "big.png"
+        img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 20000)
+        self.assertEqual(
+            ctx_guard.handle_pre_read({"toolCall": {"name": "read_file", "args": {"Path": str(img)}}}),
+            {"decision": "allow"},
+        )
+
+        zfile = self.root / "big.zip"
+        zfile.write_bytes(b"PK\x03\x04" + b"0" * 20000)
+        self.assertEqual(
+            ctx_guard.handle_pre_read({"toolCall": {"name": "read_file", "args": {"Path": str(zfile)}}}),
+            {"decision": "allow"},
+        )
+
+        nul_txt = self.root / "nul.txt"
+        nul_txt.write_bytes(b"hello\x00world" + b"a" * 20000)
+        self.assertEqual(
+            ctx_guard.handle_pre_read({"toolCall": {"name": "read_file", "args": {"Path": str(nul_txt)}}}),
+            {"decision": "allow"},
+        )
+
+        large_md = self._make_large_md()
+        for extra in ({"StartLine": 1}, {"EndLine": 50}, {"ByteOffset": 0}):
+            res = ctx_guard.handle_pre_read(
+                {"toolCall": {"name": "read_file", "args": {"Path": str(large_md), **extra}}}
+            )
+            self.assertEqual(res, {"decision": "allow"})
+
+        missing = self.root / "does-not-exist.md"
+        self.assertEqual(
+            ctx_guard.handle_pre_read({"toolCall": {"name": "read_file", "args": {"Path": str(missing)}}}),
+            {"decision": "allow"},
+        )
+
+    def test_pre_read_large_md_denies_with_exact_toc_and_skips_code_fences(self) -> None:
+        import ctx_guard
+
+        large_md = self._make_large_md()
+        res = ctx_guard.handle_pre_read(
+            {"toolCall": {"name": "read_file", "args": {"Path": str(large_md)}}}
+        )
+        self.assertEqual(res["decision"], "deny")
+        reason = res["reason"]
+        self.assertIn("StartLine", reason)
+        self.assertIn("EndLine", reason)
+        self.assertIn("## 基本信息", reason)
+        self.assertIn("## 待办事项（下次现场）", reason)
+        self.assertIn("### 子节", reason)
+        self.assertIn("## 检查状态", reason)
+        self.assertNotIn("代码块注释不是标题", reason)
+        self.assertNotIn("也不是标题", reason)
+        self.assertRegex(reason, r"L3-L\d+")
+
+    def test_pre_read_large_wide_text_and_flat_md_overwrite_dynamic_endline(self) -> None:
+        import ctx_guard
+
+        for path in (self._make_wide_non_md(), self._make_heading_poor_md()):
+            res = ctx_guard.handle_pre_read(
+                {"toolCall": {"name": "read_file", "args": {"Path": str(path)}}}
+            )
+            self.assertEqual(res["decision"], "allow")
+            ow = res.get("overwrite")
+            self.assertIsInstance(ow, dict)
+            self.assertEqual(ow.get("StartLine"), 1)
+            end_line = ow.get("EndLine")
+            self.assertIsInstance(end_line, int)
+            self.assertGreaterEqual(end_line, 20)
+            self.assertLess(end_line, 140)
+
+    def test_pre_invoke_thresholds_debounce_and_compact_reset(self) -> None:
+        import ctx_guard
+
+        def call(ctx_tokens: int, invocation_num: int = 0) -> dict:
+            tp = self._write_transcript(
+                [
+                    {"type": "USER_INPUT", "content": "hi"},
+                    {
+                        "type": "PLANNER_RESPONSE",
+                        "input_tokens": ctx_tokens // 10,
+                        "cache_read_tokens": ctx_tokens - ctx_tokens // 10,
+                    },
+                ]
+            )
+            return ctx_guard.handle_pre_invoke(
+                {
+                    "conversationId": "conv-ctx-1",
+                    "artifactDirectoryPath": str(self.art),
+                    "transcriptPath": str(tp),
+                    "invocationNum": invocation_num,
+                }
+            )
+
+        # Non-zero invocationNum is skipped
+        self.assertEqual(call(260_000, invocation_num=1), {})
+        # Below 150k is silent
+        self.assertEqual(call(120_000), {})
+
+        # Crossing 150k fires zero-token user_markdown hint
+        out1 = call(155_000)
+        steps1 = out1.get("injectSteps")
+        self.assertIsInstance(steps1, list)
+        sm1 = steps1[0]["systemMessage"]
+        self.assertEqual(sm1["systemMessage"], "")
+        self.assertIn("/compact", sm1["metadata"]["user_markdown"])
+
+        # Debounced within same bucket
+        self.assertEqual(call(180_000), {})
+
+        # Crossing 250k fires again
+        out2 = call(255_000)
+        steps2 = out2.get("injectSteps")
+        self.assertIsInstance(steps2, list)
+        self.assertIn("/compact", steps2[0]["systemMessage"]["metadata"]["user_markdown"])
+
+        # Debounced at 280k
+        self.assertEqual(call(280_000), {})
+
+        # After compact drops ctx to 40k, state resets so crossing 150k re-fires
+        self.assertEqual(call(40_000), {})
+        out3 = call(152_000)
+        self.assertIsInstance(out3.get("injectSteps"), list)
+        self.assertIn("/compact", out3["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"])
+
+
 if __name__ == "__main__":
     unittest.main()

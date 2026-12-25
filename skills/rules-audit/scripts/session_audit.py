@@ -245,6 +245,15 @@ def _oc_tool_payload_bytes(p):
     state = _oc_tool_state(p)
     inp = state.get("input")
     out = state.get("output")
+    if not out and isinstance(state.get("content"), list):
+        out = "\n".join(
+            str(item.get("text") or "")
+            for item in state["content"]
+            if isinstance(item, dict)
+        )
+    if not out:
+        meta = state.get("metadata") if isinstance(state.get("metadata"), dict) else {}
+        out = meta.get("output") or state.get("error")
     if inp is None and out is None:
         cmd = getattr(p, "command", None) or ""
         txt = getattr(p, "text", None) or ""
@@ -281,13 +290,300 @@ def _classify_oc_tool_bucket(p):
         return "session_or_search", (fp or str(inp.get("pattern") or inp.get("query") or name)), None
     if name in ("read",):
         return agy.classify_path_bucket(fp), fp, (agy.norm_path(fp) if fp else None)
-    if name in ("edit", "write", "patch", "todowrite", "question", "task"):
+    if name in ("edit", "write", "patch", "todowrite", "question", "task", "subagent"):
         return "model_user_overhead", (fp or name), None
     if name == "skill":
         return "skills_refs", "skill", None
     if fp:
         return agy.classify_path_bucket(fp), fp, None
     return "model_user_overhead", name or "tool", None
+
+
+IO_CATEGORIES = (
+    "read_unbounded_gt12k",
+    "read_ranged_gt12k",
+    "read_normal",
+    "shell_clipped",
+    "shell_unclipped_gt12k",
+    "shell_normal",
+    "skill_load",
+    "write_gt8k",
+    "write_normal",
+    "edit_args",
+    "subagent_prompt",
+    "subagent_return",
+    "user_input",
+    "assistant_text",
+    "other_tool",
+)
+IO_EVENT_MIN_BYTES = 4_000
+
+
+def _new_io_stats():
+    return {
+        "categories": {c: {"calls": 0, "bytes": 0} for c in IO_CATEGORIES},
+        "read_repeat": {"calls": 0, "bytes": 0},
+        "subagent_prompt_gt3k": 0,
+        "user_input_gt4k": 0,
+    }
+
+
+def _io_bump(io_aggs, src, cat, b, count_call=True):
+    if b <= 0 and not count_call:
+        return
+    for k in (src, "all"):
+        slot = io_aggs[k]["categories"][cat]
+        if count_call:
+            slot["calls"] += 1
+        slot["bytes"] += b
+
+
+def _io_push_event(io_events, meta, kind, tool, b, flags, detail):
+    if b < IO_EVENT_MIN_BYTES:
+        return
+    io_events.append({
+        "source": meta["source"],
+        "session_id": meta["session_id"],
+        "turn": meta["turn"],
+        "step": meta["step"],
+        "kind": kind,
+        "tool": tool,
+        "bytes": int(b),
+        "flags": list(flags),
+        "detail": cut(str(detail or ""), 90),
+    })
+
+
+def _utf8_bytes(s):
+    if not s:
+        return 0
+    return len(str(s).encode("utf-8", errors="replace"))
+
+
+def _oc_tool_out_text(p):
+    state = _oc_tool_state(p)
+    out = state.get("output")
+    if isinstance(out, str):
+        return out
+    if out is not None and not isinstance(out, (dict, list)):
+        return str(out)
+    content = state.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        chunks = []
+        for item in content:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                chunks.append(item["text"])
+            elif isinstance(item, str):
+                chunks.append(item)
+        if chunks:
+            return "\n".join(chunks)
+    meta = state.get("metadata")
+    if isinstance(meta, dict):
+        mo = meta.get("output")
+        if isinstance(mo, str):
+            return mo
+    err = state.get("error")
+    if err:
+        return str(err)
+    return ""
+
+
+def _record_oc_io_part(io_aggs, p, seen_reads, io_events, meta):
+    src = meta["source"]
+    name = (getattr(p, "tool", None) or "").lower()
+    state = _oc_tool_state(p)
+    inp = state.get("input") if isinstance(state.get("input"), dict) else {}
+    out_text = _oc_tool_out_text(p)
+    out_bytes = _utf8_bytes(out_text)
+    fp_raw = str(
+        inp.get("filePath")
+        or inp.get("file_path")
+        or inp.get("path")
+        or getattr(p, "file_path", None)
+        or getattr(p, "path", None)
+        or ""
+    ).strip()
+    fp_norm = agy.norm_path(fp_raw) if fp_raw else ""
+
+    if name == "read":
+        off = inp.get("offset")
+        has_offset = off is not None and off != ""
+        is_clipped = "[output-budget]" in out_text
+        flags = []
+        if not has_offset:
+            flags.append("no_offset")
+        if is_clipped:
+            flags.append("clipped")
+        if fp_norm:
+            if fp_norm in seen_reads:
+                flags.append("repeat")
+                for k in (src, "all"):
+                    io_aggs[k]["read_repeat"]["calls"] += 1
+                    io_aggs[k]["read_repeat"]["bytes"] += out_bytes
+            else:
+                seen_reads.add(fp_norm)
+        if out_bytes > 12_000:
+            kind = "read_ranged_gt12k" if has_offset else "read_unbounded_gt12k"
+        else:
+            kind = "read_normal"
+        _io_bump(io_aggs, src, kind, out_bytes)
+        _io_push_event(io_events, meta, kind, name, out_bytes, flags, fp_raw or fp_norm or "read")
+        return
+
+    if name in ("shell", "bash", "grep"):
+        cmd = str(inp.get("command") or inp.get("cmd") or inp.get("pattern") or getattr(p, "command", None) or name).strip()
+        is_clipped = "[output-budget]" in out_text
+        flags = ["clipped"] if is_clipped else []
+        if is_clipped:
+            kind = "shell_clipped"
+        elif out_bytes > 12_000:
+            kind = "shell_unclipped_gt12k"
+        else:
+            kind = "shell_normal"
+        _io_bump(io_aggs, src, kind, out_bytes)
+        _io_push_event(io_events, meta, kind, name, out_bytes, flags, cmd)
+        return
+
+    if name == "skill":
+        sname = str(inp.get("name") or "skill")
+        _io_bump(io_aggs, src, "skill_load", out_bytes)
+        _io_push_event(io_events, meta, "skill_load", name, out_bytes, [], sname)
+        return
+
+    if name == "write":
+        content_b = _utf8_bytes(inp.get("content") or "")
+        kind = "write_gt8k" if content_b > 8_000 else "write_normal"
+        _io_bump(io_aggs, src, kind, content_b)
+        _io_push_event(io_events, meta, kind, name, content_b, [], fp_raw or "write")
+        return
+
+    if name in ("edit", "patch"):
+        arg_b = _utf8_bytes(inp.get("oldString") or "") + _utf8_bytes(inp.get("newString") or "") + _utf8_bytes(inp.get("patchText") or "")
+        if arg_b == 0:
+            arg_b = _utf8_bytes(json.dumps(inp, ensure_ascii=False))
+        _io_bump(io_aggs, src, "edit_args", arg_b)
+        _io_push_event(io_events, meta, "edit_args", name, arg_b, [], fp_raw or name)
+        return
+
+    if name in ("subagent", "task"):
+        prompt_b = _utf8_bytes(inp.get("prompt") or "")
+        desc = str(inp.get("description") or inp.get("agent") or name)
+        flags = []
+        if prompt_b > 3_000:
+            flags.append("gt3k")
+            for k in (src, "all"):
+                io_aggs[k]["subagent_prompt_gt3k"] += 1
+        _io_bump(io_aggs, src, "subagent_prompt", prompt_b)
+        _io_push_event(io_events, meta, "subagent_prompt", name, prompt_b, flags, desc)
+        if out_bytes > 0:
+            _io_bump(io_aggs, src, "subagent_return", out_bytes)
+            _io_push_event(io_events, meta, "subagent_return", name, out_bytes, [], desc)
+        return
+
+    other_b = out_bytes + _utf8_bytes(json.dumps(inp, ensure_ascii=False))
+    _io_bump(io_aggs, src, "other_tool", other_b)
+    _io_push_event(io_events, meta, "other_tool", name or "tool", other_b, [], fp_raw or name or "tool")
+
+
+def _record_agy_io_call(io_aggs, name, args_d, res_text, seen_reads, io_events, meta):
+    src = meta["source"]
+    rb, _ = agy.est_payload_bytes(res_text)
+    fp_raw = str(args_d.get("Path") or args_d.get("path") or args_d.get("AbsolutePath") or "").strip()
+    fp_norm = agy.norm_path(fp_raw) if fp_raw else ""
+
+    if name in ("read_file", "view_file"):
+        has_offset = args_d.get("StartLine") is not None or args_d.get("ByteOffset") is not None
+        flags = [] if has_offset else ["no_offset"]
+        if fp_norm:
+            if fp_norm in seen_reads:
+                flags.append("repeat")
+                for k in (src, "all"):
+                    io_aggs[k]["read_repeat"]["calls"] += 1
+                    io_aggs[k]["read_repeat"]["bytes"] += rb
+            else:
+                seen_reads.add(fp_norm)
+        kind = ("read_ranged_gt12k" if has_offset else "read_unbounded_gt12k") if rb > 12_000 else "read_normal"
+        _io_bump(io_aggs, src, kind, rb)
+        _io_push_event(io_events, meta, kind, name, rb, flags, fp_raw or name)
+        return
+
+    if name in AGY_SHELL_TOOLS:
+        cmd = str(args_d.get("CommandLine") or args_d.get("command") or name).strip()
+        kind = "shell_unclipped_gt12k" if rb > 12_000 else "shell_normal"
+        _io_bump(io_aggs, src, kind, rb)
+        _io_push_event(io_events, meta, kind, name, rb, [], cmd)
+        return
+
+    if name == "write_file":
+        content_b = _utf8_bytes(args_d.get("Content") or "")
+        kind = "write_gt8k" if content_b > 8_000 else "write_normal"
+        _io_bump(io_aggs, src, kind, content_b)
+        _io_push_event(io_events, meta, kind, name, content_b, [], fp_raw or name)
+        return
+
+    if name == "edit_file":
+        edits = args_d.get("Edits")
+        if isinstance(edits, list):
+            arg_b = sum(_utf8_bytes(e.get("Target") or "") + _utf8_bytes(e.get("Replacement") or "") for e in edits if isinstance(e, dict))
+        else:
+            arg_b = _utf8_bytes(args_d.get("Target") or "") + _utf8_bytes(args_d.get("Replacement") or "")
+        _io_bump(io_aggs, src, "edit_args", arg_b)
+        _io_push_event(io_events, meta, "edit_args", name, arg_b, [], fp_raw or name)
+        return
+
+    if name in ("invoke_subagent", "send_message"):
+        prompt_b = _utf8_bytes(args_d.get("Prompt") or args_d.get("Message") or "")
+        desc = str(args_d.get("Role") or args_d.get("Recipient") or name)
+        flags = []
+        if prompt_b > 3_000:
+            flags.append("gt3k")
+            for k in (src, "all"):
+                io_aggs[k]["subagent_prompt_gt3k"] += 1
+        _io_bump(io_aggs, src, "subagent_prompt", prompt_b)
+        _io_push_event(io_events, meta, "subagent_prompt", name, prompt_b, flags, desc)
+        if rb > 0:
+            _io_bump(io_aggs, src, "subagent_return", rb)
+            _io_push_event(io_events, meta, "subagent_return", name, rb, [], desc)
+        return
+
+    ab = _utf8_bytes(json.dumps(args_d, ensure_ascii=False))
+    _io_bump(io_aggs, src, "other_tool", ab + rb)
+    _io_push_event(io_events, meta, "other_tool", name or "tool", ab + rb, [], fp_raw or name or "tool")
+
+
+def _record_io_text(io_aggs, kind, text_str, io_events, meta):
+    b = _utf8_bytes(text_str)
+    if b <= 0:
+        return
+    src = meta["source"]
+    flags = []
+    if kind == "user_input" and b > 4_000:
+        flags.append("gt4k")
+        for k in (src, "all"):
+            io_aggs[k]["user_input_gt4k"] += 1
+    _io_bump(io_aggs, src, kind, b)
+    _io_push_event(io_events, meta, kind, kind, b, flags, text_str)
+
+
+def _finalize_io_stats(agg):
+    tot = sum(v["bytes"] for v in agg["categories"].values())
+    cats_out = {
+        c: {
+            "calls": agg["categories"][c]["calls"],
+            "bytes": agg["categories"][c]["bytes"],
+            "ratio": pct(agg["categories"][c]["bytes"], tot),
+        }
+        for c in IO_CATEGORIES
+    }
+    return {
+        "total_bytes": tot,
+        "categories": cats_out,
+        "read_repeat": dict(agg["read_repeat"]),
+        "subagent_prompt_gt3k": agg["subagent_prompt_gt3k"],
+        "user_input_gt4k": agg["user_input_gt4k"],
+    }
 
 
 def _new_ctx_bucket():
@@ -363,14 +659,9 @@ def _load_oc_full_parts_by_msg(db, sid):
     """Best-effort full parts lookup for OpenCode payload byte attribution."""
     try:
         by_msg = defaultdict(list)
-        if hasattr(db, "_part_sources") and hasattr(db, "_iter_part_rows"):
-            for table in db._part_sources():
-                try:
-                    for row in db._iter_part_rows(table, sid):
-                        p = db._part_from_row(row, sid)
-                        by_msg[p.message_id].append(p)
-                except Exception:
-                    continue
+        if hasattr(db, "iter_parts"):
+            for p in db.iter_parts(sid):
+                by_msg[p.message_id].append(p)
         if by_msg:
             return by_msg
     except Exception:
@@ -472,7 +763,13 @@ def _record_session_bucket(max_steps, session_steps, n_turns, task_stats, catego
 
 def cmd_audit(args):
     now = datetime.now()
-    since = parse_day(args.since) if args.since else int((now - timedelta(days=14)).timestamp() * 1000)
+    only_sessions = set(args.session or [])
+    if args.since:
+        since = parse_day(args.since)
+    elif only_sessions:
+        since = 0
+    else:
+        since = int((now - timedelta(days=14)).timestamp() * 1000)
     if args.until:
         until = parse_day(args.until, end_of_day=True)
     else:
@@ -515,6 +812,8 @@ def cmd_audit(args):
         src: {"total_pos_delta": 0, "pos_steps": 0, "ge_5k_steps": 0, "ge_5k_sum": 0, "ge_10k_steps": 0, "ge_10k_sum": 0}
         for src in ("opencode", "agy", "all")
     }
+    io_aggs = {src: _new_io_stats() for src in ("opencode", "agy", "all")}
+    io_events = []
     spikes = []
 
     def _add_delta_stat(src, delta):
@@ -534,6 +833,8 @@ def cmd_audit(args):
         if os.path.exists(DB_PATH):
             db = open_db()
             oc_sessions = list(db.iter_sessions(since=since, until=until))
+            if only_sessions:
+                oc_sessions = [s for s in oc_sessions if s.id in only_sessions]
             if exclude:
                 oc_sessions = [s for s in oc_sessions if s.id not in exclude]
             oc_sessions.sort(key=lambda s: s.time_updated, reverse=True)
@@ -671,11 +972,16 @@ def cmd_audit(args):
                     ctx_series = []
                     inp_sum = cr_sum = denom_sum = net_gain = compacts = total_reads = repeat_reads = 0
                     seen_reads = set()
+                    io_seen_reads = set()
                     prev_ctx = None
                     turn_of_msg = {}
                     for t in turns:
                         for m in t["messages"]:
                             turn_of_msg[m.id] = t["index"]
+                        utxt = message_text(t["user"], (full_parts_by_msg or parts_by_msg).get(t["user"].id, parts_by_msg.get(t["user"].id, [])))
+                        _record_io_text(io_aggs, "user_input", utxt, io_events, {
+                            "source": "opencode", "session_id": sess.id, "turn": t["index"], "step": 0,
+                        })
                     step_idx = 0
                     for m in msgs:
                         if (m.role or "") != "assistant":
@@ -688,6 +994,12 @@ def cmd_audit(args):
                         if ctx_val <= 0:
                             continue
                         step_idx += 1
+                        io_meta = {"source": "opencode", "session_id": sess.id, "turn": turn_of_msg.get(m.id, 0), "step": step_idx}
+                        for p in mparts:
+                            if p.type == "text":
+                                _record_io_text(io_aggs, "assistant_text", getattr(p, "text", None) or "", io_events, io_meta)
+                            elif p.type == "tool":
+                                _record_oc_io_part(io_aggs, p, io_seen_reads, io_events, io_meta)
                         ctx_series.append(ctx_val)
                         inp_sum += inp
                         cr_sum += cr
@@ -743,6 +1055,8 @@ def cmd_audit(args):
     if source in ("both", "agy"):
         if agy.BRAIN_DIR.is_dir():
             agy_sessions = agy.iter_agy_sessions(since, until, exclude=exclude)
+            if only_sessions:
+                agy_sessions = [s for s in agy_sessions if s["id"] in only_sessions]
             source_counts["agy"] = len(agy_sessions)
             total_sessions += len(agy_sessions)
 
@@ -884,6 +1198,7 @@ def cmd_audit(args):
                         for p_idx in range(t["start_pos"], t["end_pos"] + 1):
                             turn_of_pos[p_idx] = t["index"]
                     seen_reads = set()
+                    io_seen_reads = set()
                     for pair_idx in range(len(planner_positions) - 1):
                         p_idx = planner_positions[pair_idx]
                         c_idx = planner_positions[pair_idx + 1]
@@ -901,16 +1216,25 @@ def cmd_audit(args):
                         between = events[p_idx + 1 : c_idx]
                         tool_calls = [tc for tc in (prev_ev.get("tool_calls") or []) if isinstance(tc, dict)]
                         tool_results = [b for b in between if b.get("type") not in ("USER_INPUT", "SYSTEM_MESSAGE")]
+                        io_meta = {
+                            "source": "agy", "session_id": sess["id"],
+                            "turn": turn_of_pos.get(c_idx, 0),
+                            "step": events[c_idx].get("step_index", c_idx),
+                        }
+                        if prev_ev.get("content"):
+                            _record_io_text(io_aggs, "assistant_text", str(prev_ev.get("content") or ""), io_events, io_meta)
                         non_tool_bytes = len(str(prev_ev.get("content") or "").encode("utf-8", errors="replace"))
                         for b in between:
                             if b.get("type") in ("USER_INPUT", "SYSTEM_MESSAGE"):
                                 eb, _ = agy.est_payload_bytes(str(b.get("content") or ""))
                                 non_tool_bytes += eb
+                                _record_io_text(io_aggs, "user_input", str(b.get("content") or ""), io_events, io_meta)
                         items = []
                         for i, tc in enumerate(tool_calls):
                             res_ev = tool_results[i] if i < len(tool_results) else None
                             name = str(tc.get("name") or "").lower()
                             args_d = agy.unwrap_args(tc.get("args") or {})
+                            _record_agy_io_call(io_aggs, name, args_d, str((res_ev or {}).get("content") or ""), io_seen_reads, io_events, io_meta)
                             ab = len(json.dumps(args_d, ensure_ascii=False).encode("utf-8", errors="replace"))
                             rb, _ = agy.est_payload_bytes(str((res_ev or {}).get("content") or ""))
                             w = max(1, ab + rb)
@@ -1055,11 +1379,14 @@ def cmd_audit(args):
                 "ge_10k_steps": ds["ge_10k_steps"],
                 "ge_10k_share": pct(ds["ge_10k_sum"], ds["total_pos_delta"]),
             }
+        io_events.sort(key=lambda e: e["bytes"], reverse=True)
         ctx_out = {
             "by_source_population": by_src_pop,
             "buckets_7": buckets_out,
             "delta_ctx": delta_out,
             "top_spikes": spikes[:top],
+            "io_breakdown": {sk: _finalize_io_stats(io_aggs[sk]) for sk in ("opencode", "agy", "all")},
+            "io_top_events": io_events[:top],
         }
 
     shell_total = shell["total"]
@@ -1196,6 +1523,41 @@ def print_markdown(data, mode):
                 )
             print()
 
+        io_bd = ctx.get("io_breakdown")
+        if io_bd:
+            print("## I/O 膨胀黑盒拆解（按字节）")
+            print("> 解读口径：大字节 ≠ 违规；分析时须先区分「合理业务成本」（如新建源码、整篇审查、改多节的目标文档）与「非必要膨胀」（如无 offset 绕过 TOC、同文件重复读、手抄现成日志/原文、主替子手写大 prompt），只治理后者、不误拦前者。")
+            print("| 类别 | 全量次数 | 全量字节 | 占比 | opencode | agy |")
+            print("|---|---:|---:|---:|---:|---:|")
+            for c in IO_CATEGORIES:
+                ca = io_bd["all"]["categories"][c]
+                co = io_bd["opencode"]["categories"][c]
+                cg = io_bd["agy"]["categories"][c]
+                if ca["calls"] == 0 and ca["bytes"] == 0:
+                    continue
+                print(
+                    f"| `{c}` | {ca['calls']} | {ca['bytes']} | {ca['ratio']:.1f}% | {co['ratio']:.1f}% | {cg['ratio']:.1f}% |"
+                )
+            rr = io_bd["all"]["read_repeat"]
+            print(
+                f"\n- 同文件重复读：{rr['calls']} 次 / {rr['bytes']}B｜"
+                f"subagent 大派单 >3KB：{io_bd['all']['subagent_prompt_gt3k']} 次｜"
+                f"用户大粘贴 >4KB：{io_bd['all']['user_input_gt4k']} 次\n"
+            )
+
+        io_top = ctx.get("io_top_events") or []
+        if io_top:
+            print("## 单次 I/O 脉冲 Top-N（≥4KB）")
+            print("| # | 源 | 会话 | 轮/步 | 类别 | 工具 | 字节 | 标记 | 对象 |")
+            print("|---:|---|---|---|---|---|---:|---|---|")
+            for i, ev in enumerate(io_top, 1):
+                flags_s = ",".join(ev["flags"]) or "-"
+                print(
+                    f"| {i} | {ev['source']} | `{ev['session_id'][:12]}` | {ev['turn']}/{ev['step']} | "
+                    f"`{ev['kind']}` | `{ev['tool']}` | {ev['bytes']} | {flags_s} | {cell(ev['detail'], 46)} |"
+                )
+            print()
+
     if mode in ("full", "efficiency"):
         print("## 高摩擦候选 Top")
         if not data["friction_turns"]:
@@ -1219,6 +1581,7 @@ def main():
     ap.add_argument("--since", help="YYYY-MM-DD，默认 14 天前")
     ap.add_argument("--until", help="YYYY-MM-DD，默认今天")
     ap.add_argument("--top", type=int, default=10)
+    ap.add_argument("--session", action="append", metavar="SESSION", help="仅审计指定会话 ID，可重复")
     ap.add_argument("--exclude", action="append", metavar="SESSION", help="排除会话，可重复")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()

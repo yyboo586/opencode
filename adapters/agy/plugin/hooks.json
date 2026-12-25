@@ -33,5 +33,26 @@
         "timeout": 20
       }
     ]
+  },
+  "ctx-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/ctx_guard.py pre-read",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/ctx_guard.py pre-invoke",
+        "timeout": 5
+      }
+    ]
   }
 }

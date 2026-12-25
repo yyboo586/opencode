@@ -32,6 +32,8 @@ python3 "$G" diff-entities <before_file> <after_file> [--json]
   4. **半更新与可归档候选**：
      - `archive_count_mismatch`：`MEMORY.md` 归档篇数文案与 `archive/MEMORY-ARCHIVE.md` 实际条目数不符；
      - `stale_todo_ref`：`fact-todo-v1` 主台账 `## 待办` 仍链接 `archive/tracking/` 文档；
+     - `unlinked_active_task`（severity `medium`）：活跃 `feature-v1` task 同根存在匹配的主责 `fact-todo-v1` 主台账（按 `repo` 或 `related_repos` 首位匹配），但未被任一同根主台账 `## 待办` 链接；
+     - `orphan_asset`（severity `medium`）：`<memory-root>/assets/<目录>/` 未被本根任何 `tracking/` 或 `archive/tracking/` 文档正文引用；
      - `archive_candidate`（severity `info`）：`feature-v1` `- [ ]` 为 0 且 `- [x]` >= 1；`受阻` 超 `--blocked-days`（默认 14）天；标题/主来源指向 `archived_paths`；主台账 `## 待办` 指向已归档专题。
 
 ## 3. 可选配置文件：`<memory-root>/doc-gov.json`
@@ -68,6 +70,8 @@ python3 "$G" diff-entities <before_file> <after_file> [--json]
 `doc_gov.py mv` 同理处理改名/跨目录移动，并同步 `MEMORY.md` 与 `MEMORY-ARCHIVE.md`。
 
 规则仓记忆根（`~/.config/opencode/practice/.opencode/`，随 `--repo ~/.config/opencode/practice` 定位）同样支持 `archive` / `mv`，照常调用 `memory-lint --repo ~/.config/opencode/practice` 校验。
+
+历史非标准文档（缺 frontmatter 或旧 type）归档时默认归一化 frontmatter 后迁入 `archive/tracking/`，不在 `archive/` 根下双轨存放。
 
 **执行门禁**：先跑不带 `--apply` 的 dry-run，向用户展示目标路径、正文链接改动数与受影响反链清单（文件+行号）；确认后再加 `--apply` 落盘。
 

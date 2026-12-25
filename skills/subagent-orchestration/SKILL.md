@@ -12,7 +12,7 @@ description: 主 Agent 启动和管理子 Agent 的通用流程：弹窗选模�
 ## 0. 触发与调用方
 
 - `code-review`：`review` profile，启动 `reviewer-a` / `reviewer-b`（两个不同模型、盲审）。
-- `site-records` / 其他多份文档写入：`doc-write` profile，启动 `general` 写文档。
+- `site-records` / 其他多份文档写入（`doc-write` profile）：启动 `general` 写文档；**默认编辑文档不启动，仅在用户显式要求启动子 Agent 时才触发**。
 - 只读检索：`explore` profile，启动内置 `explore`；**同样按 §2 弹窗选模型并显式传 `model`**，不建任务状态文件（轻量只读任务）。
 - 派发前加载本 skill；调用方 skill 只写业务规则，不重复模型池/ctx/监控细节。
 
@@ -21,7 +21,7 @@ description: 主 Agent 启动和管理子 Agent 的通用流程：弹窗选模�
 | profile | 子 Agent | 模型选择 | 推理 | 并发 | 上下文 | 复用 | 业务规则来源 |
 |---|---|---|---|---|---|---|---|
 | `review` | `reviewer-a` / `reviewer-b` | 弹框选两个，必须不同 | `#max` | 2 并行 | 300K / 400K / 500K | 同侧轮换（A→A2） | `code-review` |
-| `doc-write` | `general` | 弹框选一个，每任务一次 | `#high` | 1 个写者（共享台账单写者） | 300K / 400K / 500K | 同 `sessionID` 复用；超限轮换沿用同模型 | 调用方（如 `site-records`） |
+| `doc-write` | `general` | 用户显式要求才启动；弹框选一个（每任务一次） | `#high` | 1 个写者（共享台账单写者） | 300K / 400K / 500K | 同 `sessionID` 复用；超限轮换沿用同模型 | 调用方（如 `site-records`） |
 | `explore` | `explore`（内置只读） | 弹框选一个，每任务一次 | `#high` | 只读任务可并行 | 只读轻量任务不强制 handoff | 可按需复用 `sessionID` | 本 skill + 调用方任务 prompt |
 
 > 子 Agent 上下文预算按 1000K 窗口固定：**300K 软 / 400K 硬 / 500K 紧急**；主 Agent 的收口提示线见 §5。doc-write / explore 模型预检窗口 ≥1000K。
@@ -33,14 +33,14 @@ description: 主 Agent 启动和管理子 Agent 的通用流程：弹窗选模�
 2. **弹框**（`question` 工具）：
    - `review`：**必须弹框**；一次两问——「Reviewer A 模型」「Reviewer B 模型」；选项放该 profile 的可用模型（默认 A/B 带 `#max` 排最前并标建议），允许只改一侧、换档或自由输入；用户触发时已给 `A=... B=...` 才跳过。
    - `doc-write`：一问——「文档写入模型」；默认按 `references/models.md` 的 doc-write 默认（`#high`）排最前；用户已指定则跳过。
-   - `explore`：一问——「Explore 模型」；默认按 `references/models.md` 的 explore 默认（`#high`）排最前，允许换档或自由输入；用户已指定则跳过。
+   - `explore`：一问——「Explore 模型」；默认按 `references/models.md` 的 explore 默认（`#high`）排最前，允许换档或自由输入；用户已指定则跳过。**固定默认例外**：`session` 只读读会话子 Agent 免弹框，固定用 `ollama-cloud/deepseek-v4.1-flash:1214#max`（备用 `opencode-go/deepseek-v4.1-flash#max`，用户指定时覆盖）。
 3. **校验**：review 的 A/B 必须不同 model id；相同或不可用 → 重问。variant 必须在模型的 variants 列表（当前池均支持 low/high/max）；review `#max` 不可用回 `#high`，doc / explore `#high` 不可用回 `#low`，并告知。
 4. **落盘**：选中的模型写入任务状态文件（§4）；explore 只读轻量任务不建状态文件，但记录 `sessionID`/model；同一任务的 follow-up、轮换不再弹框。
 5. **必须显式传 `model`（含 variant）**：`subagent` 省略 `model` 会继承主 Agent 模型；`reviewer-a/b` agent 不设默认模型，reviewer 必须经本 skill 弹框选择并传 `model`（review 含 `#max`，doc / explore 含 `#high`）；`subagent(agent=..., model=...)` 覆盖 agent frontmatter 已实测。
 
 ## 3. 启动与复用
 
-**先读 `references/dispatch-profiles.md`**（首次派发/follow-up 调用签名、并发、派发粒度、doc-write 直写例外、Profile 业务约束、报告格式与文档关系）。
+**先读 `references/dispatch-profiles.md`**（首次派发/follow-up 调用签名、并发、派发粒度、doc-write 显式触发门禁与短派单约束、Profile 业务约束、报告格式与文档关系）。
 
 ## 4. 任务状态文件
 

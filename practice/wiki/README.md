@@ -20,6 +20,7 @@ summary: wiki 目录的速查手册索引表 + 文件类型/领域分布说明�
 | [计算机网络.md](计算机网络.md) | reference | 计算机网络 | LAN, WAN, NAT, DHCP, RFC1918, 网关角色, 工业网关 | LAN/WAN 口物理与逻辑差异、DHCP/NAT 角色、家用路由器与工业网关的端口角色。 |
 | [代理绕过配置.md](代理绕过配置.md) | reference | 网络 | 代理, NO_PROXY, FlClash, WSL, Ollama, OpenCode, 直连 | 可直连流量绕过代理的两种做法：WSL 侧 `~/.bashrc` 的 NO_PROXY、Windows 侧 FlClash 覆写规则；含判断、验证、回退与选型。 |
 | [2026-12-04-整库打包WSL慢改用GitBash.md](2026-12-04-整库打包WSL慢改用GitBash.md) | reference | 工程化 | 打包, tar, WSL, Git Bash, 9p, 跨机拷贝 | 42G 整库在 WSL 走 9p 慢；改用 Windows 侧 tar 全量单文件打包，方案已定但未执行。 |
+| [wsl-c-drive-cleanup.md](wsl-c-drive-cleanup.md) | reference | 工程化 | WSL, WSL2, vhdx, Docker, 磁盘清理, compact, sparse | WSL 磁盘清理、vhdx 稀疏化/compact（含 #42179 回退）、发行版迁移与旧发行版删除操作手册。 |
 
 ---
 
@@ -27,9 +28,3 @@ summary: wiki 目录的速查手册索引表 + 文件类型/领域分布说明�
 
 | 场景 | 什么 |
 |------|--------|
-
----
-
-## 暂存区
-
-- [memory/](memory/MEMORY.md) — 原 `practice/.opencode/` 记忆文档（`MEMORY.md`、`tracking/`、`archive/`），2026-12-23 迁入暂存，待整理；未纳入上方摘要表。

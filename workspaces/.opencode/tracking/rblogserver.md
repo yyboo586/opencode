@@ -3,7 +3,7 @@ title: rblogserver 事实与待办
 type: note
 topic: rblogserver-todo
 date: 2026-12-16
-updated: 2026-12-24
+updated: 2026-12-25
 repo: rblogserver
 summary: rblogserver 事实（写入链路现状/批量写入接口）与待办
 template: fact-todo-v1
@@ -119,3 +119,4 @@ body: {"traces": [ {...logServerTrace JSON 形态...} ]}
 ## 相关专题
 
 - [logserver_exporter 批量写入（rbruleserver 侧）](rbruleserver.md)
+- [rblogserver 测试用例与异步时序测试准则](rblogserver-测试用例与异步时序准则.md) — 现行测试挑刺与 tdd 4.1 对照（2026-12-25）

@@ -10,7 +10,7 @@
 ## 排除名单
 
 - `archify`、`grill-me`、`web-tools-guide`：非用户自写/非用户维护，阶段 2 静态检查与阶段 3 会话证据都不审（同名项目副本同样跳过；规则文档中指向它们的路径仍属阶段 1 死链检查）。
-- 仓内 `git-commit` 项目副本（7 个存量仓 `.opencode/skills/git-commit/`）：不审（全局 `git-commit` 仍审）；`link_scan.py` 预算检查跳过这些副本；`skill_scan.py` 仅按 skill 名称统计，无法区分全局/仓内副本。
+- 仓内 `git-commit` 项目副本（当前仅 `rbiotserver/.opencode/skills/git-commit/` 为本仓特化例外）：不审（全局 `git-commit` 仍审）；`link_scan.py` 预算检查跳过该副本；`skill_scan.py` 仅按 skill 名称统计，无法区分全局/仓内副本。
 - 只排除本名单列出的 skill；新增排除项需用户确认。
 
 ## 分类与审核深度
@@ -33,7 +33,7 @@
 - **引用与脚本一致**：references/ 路径存在（用 `scripts/link_scan.py`）；文档里的命令、参数、退出码与脚本实现一致；脚本有用法与错误处理。
 - **不引外部仓库**：skill 与 references/scripts 不引用外部仓库的文档、脚本、代码；所需事实写入 skill 自身，或指向本仓 `go.mod` / 配置文件约定（机制/审计类 skill 可写通用路径规范或本 skill/全局仓路径，不固定业务仓文件路径）。
 - **边界与重叠**：与其它 skill 的触发词/职责边界清晰；重叠判断读规则段落，不只看标题/触发词，同一规则换说法也算重叠。
-- **体积与预算红线**：统一跑 `scripts/link_scan.py --budget` 实测（覆盖全局 `skills/`、`adapters/agy/plugin/skills/`、`~/.agents/skills/` 与非生成项目 `<repo>/.opencode/skills/`）：非排除 skill frontmatter `description > 150 tok` 为硬违规（退出码 1）；单篇 `SKILL.md > 4,000 tok` 或复合技能链 `> 8,000 tok` 记软告警，长清单/示例下沉 `references/`；`~/.agents/skills/` 存在托管外 skill 时告警登记。
+- **体积与预算红线**：统一跑 `scripts/link_scan.py --budget` 实测（覆盖全局 `skills/`、`adapters/agy/plugin/skills/`、`~/.agents/skills/` 与非生成项目 `<repo>/.opencode/skills/`）：非排除 skill frontmatter `description > 150 tok` 为硬违规（退出码 1）；单篇 `SKILL.md > 4,000 tok` 或复合技能链 `> 8,000 tok` 记软告警，长清单/示例下沉 `references/`；`~/.agents/skills/` 存在托管外 skill 时告警登记。**注：`>4,000 tok` / `>8,000 tok` 仅作触发人工审视的线索；是否拆分只取决于内容职责与按需加载边界（`2,000t` 若混杂低频/不同时机内容仍应拆，核心原则本体即使超线也不为凑 token 硬拆）。**
 - **工程化分层（反提示词堆积）**：按 skill 类型判断合理形态，不追求一刀切：
   - `SKILL.md` 只作**操作卡**（触发 + 闸门 + 命令/脚本入口 + 进入对应步骤前的**强制必读指针**），删掉与正文重复的尾部清单；
   - **流程/扫描型**（存在高频确定性检查，如扫文件/算预算/查 `go.mod replace`/编译预检）：确定性步骤优先下沉 `scripts/` 只读脚本，AI 只看脚本输出做语义判断；

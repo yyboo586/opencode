@@ -1,12 +1,11 @@
 ---
 title: C 盘空间清理与 WSL 磁盘运维
-type: note
+type: reference
 topic: wsl-disk-cleanup
 date: 2026-10-11
-updated: 2026-12-16
+updated: 2026-12-25
 repo: practice
-summary: WSL 磁盘清理、vhdx 稀疏化/compact 与旧发行版清理操作手册
-template: fact-todo-v1
+summary: WSL 磁盘清理、vhdx 稀疏化/compact（含 #42179 回退）与旧发行版清理操作手册
 tags: [WSL, WSL2, vhdx, Docker, 磁盘清理, compact, 迁移, sparse, unregister]
 ---
 
@@ -213,6 +212,7 @@ wsl -l -v
 - **A 机（2026-10-11）**：C 盘可用空间 11G → compact 后 **57.1G**；镜像 75→29、容器 23→3；vhdx 117G→**73G**，内部 `/dev/sdd` 103G→63G。
 - **B 机（2026-11-24）**：删旧发行版 C 盘 95.7 → 约 105.5 GB（`Lxss` 仅剩 `Ubuntu`）；builder prune + 稀疏化后 **114.1 GB**（内部 35→27 GB；vhdx 逻辑大小 43.66 GB 不变属正常）；`fsutil sparse queryflag` 报已稀疏，全程未跑 compact。
 - **B 机剩余可回收**：10 个悬空镜像约 8.5 GB（`docker image prune -f`）+ 匿名空卷 1.34 GB（`docker volume prune -f`，命名卷 `nacos-dns-data` 会保留）。
+- **DESKTOP-7B2DOU6（2026-12-04，Win11 21H2 / WSL 3.0.5）**：稀疏 vhdx 受上游 bug `#42179` 影响不可用，回退「非稀疏 + `wsl --manage --compact`」后 vhdx 81.6G→51.3G（-30.3G）、C 盘空闲 33.3G→**69.5G**（+36.2G）。
 - 迁移后验证清单：`wsl -l -v` Running/v2、systemd `is-system-running`、docker `is-active` + volume 完整、网络/挂载/数据。
 
 ### 失败处理
@@ -235,13 +235,10 @@ wsl -l -v
 | 家庭版找不到 `Optimize-VHD` | Hyper-V 模块不可用，改用 diskpart `compact vdisk`。 |
 | `fsutil volume filelayout` 报「拒绝访问」 | 需要管理员终端；非提权只能用 `fsutil sparse queryflag`。 |
 | `.wslconfig` / FlClash TUN 网络冲突 | 见「相关档案」中的踩坑记录。 |
+| Win11 21H2 / WSL 3.0.5 开启稀疏 vhdx 失败（上游 `#42179`） | 回退 `--set-sparse false`，改走非稀疏 + `wsl --manage --compact`（或 diskpart `compact vdisk`）。 |
 
 ### 相关档案
 
 - `08-Docker/踩坑记录.md` §六~九：`.wslconfig`/`wsl.conf` 版本兼容、FlClash TUN 网络冲突（仍维护）。
 - 原 WSL2 卡死排查（dxgkrnl 超时/DNS 泄漏/vhdx 锁）决策树：git 历史 `08-Docker/docs/WSL2卡死排查.md`（2026-10-11 删除）。
 - 原 Docker Desktop 时代 vhdx 压缩记录：git 历史 `08-Docker/docs/wsl.md`。
-
-## 待办
-
-- 暂无

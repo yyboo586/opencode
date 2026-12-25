@@ -1,8 +1,12 @@
 ---
-type: design
+title: 记忆索引硬约束 + session-viewer 记忆健康面板
+type: note
+topic: memory-lint-and-panel
 date: 2026-10-20
-status: 已归档（设计历史，2026-11-04）
+updated: 2026-11-04
 repo: global
+summary: 早期 memory-lint / memory-guard 与记忆健康面板设计历史（L1/L2 已落地，归档策略已演进）
+template: fact-todo-v1
 ---
 
 # 记忆索引硬约束 + session-viewer 记忆健康面板

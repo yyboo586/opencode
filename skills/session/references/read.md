@@ -63,6 +63,8 @@ python3 "$S" raw <session-id> <消息序号|msg_id> [--full]
 - `summary` 有每轮 `messageID`；`context` 只有 session id 和轮次号，
   不能单独作为证据锚点。
 - `context` 与原始消息冲突时，以 `raw` / `step` 为准。
+- **防失真底线**：复盘、取证或写入记忆时，禁止仅凭 `summary` / `context` 落字，必须下钻相关 `turn` 核对工具实际结果、错误退出码与后续轮次用户是否改口/纠偏；遇到 `已截断` 提示且涉及关键结论/报错/数值时必须下钻查看，不得凭前半截脑补。
+- **子 Agent 派发**：仅 `list` 可主会话直跑；凡读会话内容一律派只读 `explore` 子 Agent（固定默认 `ollama-cloud/deepseek-v4.1-flash:1214#max`，备用 `opencode-go/deepseek-v4.1-flash#max`，免弹框；用户显式指定时覆盖）。
 
 ## 输出约定
 

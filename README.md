@@ -11,13 +11,13 @@
 | `skills/tracking-memory/` | 记忆协同机制 skill（原 `memory`，2026-12-19 改名避开 `agy` 内置 `/memory`；AGENTS.md §1 触发，读写记忆前加载；具体事实见工作区文档 README） | git |
 | `README.md` | 全局配置事实说明（本文件，目录结构唯一真相源） | git |
 | `workspaces/` | 工作区文档（当前工作区：`README.md` 事实 + `AGENTS.md` 规则 + `.opencode/` 记忆根；由各端全局配置注入；多工作区再加子目录） | git |
-| `practice/` | 个人知识库（Go / 数据库 / Redis / Docker / 系统设计 / AI 协作 / wiki）与 `workbench` 工具；`practice/.opencode/` 为规则仓（全局配置仓）改动记忆根（2026-12-24 起，原 `docs/` 内容迁入）；原记忆文档暂存 `practice/wiki/memory/`（记忆根已停用，待整理） | git |
+| `practice/` | 个人知识库（Go / 数据库 / Redis / Docker / 系统设计 / AI 协作 / wiki）与 `workbench` 工具；`practice/.opencode/` 为规则仓（全局配置仓）改动记忆根（2026-12-24 起，原 `docs/` 内容迁入） | git |
 | `adapters/agy/` | Antigravity CLI（`agy`）薄适配层（`skills.json`、本地插件 `plugin/`、`install.sh`；软链映射到 `~/.gemini/config/`） | git |
 | `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；权限；模型由 `subagent-orchestration` 选择） | git |
 | `bin/` | 本地可执行工具（`memory-lint`、`opencode-db`） | 本地（构建产物，`.gitignore` 排除） |
 | `lib/` | 共享 Python 库（`opencode_db.py`） | git |
 | `skills/` | 用户级技能（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
-| `plugins/` | 本地插件（`memory-guard`：记忆写入校验 / 违规提示） | git |
+| `plugins/` | 本地插件（`memory-guard`：记忆写入校验；`output-budget`：工具输出裁剪与大 Markdown 目录化） | git |
 | `templates/tracking/` | 跟踪/记忆文档模板（`note-v1` / `feature-v1` / `fact-todo-v1`），只作骨架参考；旧模板已归档、不再推荐；`memory-lint` 不校验模板，`--stats` 仅统计缺章节 | git |
 | `tsconfig.json` | 编辑器类型检查（插件 .ts 用；依赖 devDependencies 的 `@types/node`、`@types/bun`，`npm i` 维护） | git |
 | `opencode.jsonc` / `node_modules/` | opencode 运行时配置与依赖 | 本地 |

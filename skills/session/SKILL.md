@@ -9,6 +9,17 @@ description: 只读查看本机 OpenCode 会话记录（列表、搜索、摘要
 > 读原始会话细则见 `references/read.md`；会话沉淀/回溯写记忆统一走 `tracking-memory` skill（`~/.config/opencode/skills/tracking-memory/references/sync-and-distill.md`）。
 > 会话效率审计与规则/skill 体检见 `rules-audit` skill（`~/.config/opencode/skills/rules-audit/references/audit/`）。
 
+## 派发与防失真工作逻辑
+
+- **子 Agent 派发边界（防主会话爆 ctx，免弹框）**：
+  - 仅 `list`（找会话 ID）可主会话直跑；
+  - 凡读取会话内容（`summary` / `context` / `turn` / `search` / `raw`、接手、复盘、沉淀），**一律派只读 `explore` 子 Agent 执行**，主会话只收结构化摘要 + `session_id + turn/msg#` 锚点；
+  - **固定默认模型（免弹框）**：`ollama-cloud/deepseek-v4.1-flash:1214#max`（思考强度最大；备用 `opencode-go/deepseek-v4.1-flash#max`；用户显式指定模型时覆盖）。
+- **三档防失真深度**：
+  1. 找会话 / 摸脉络：`list` / `search` / `summary`；
+  2. 接手继续做：`context` + 核对最近 1–2 轮 `turn`；
+  3. 复盘 / 取证 / 写记忆：**禁止仅凭 `summary`/`context` 落字**，必下钻相关 `turn`/`step` 核对工具实证、报错与后续用户是否改口/纠偏；见截断提示且涉关键结论必下钻，禁凭前半截脑补。
+
 ## 模式与入口
 
 | 用户意图 | 做法 |

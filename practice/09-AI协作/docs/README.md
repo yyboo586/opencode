@@ -20,6 +20,7 @@ AI 协作方法论、工具配置、概念讲解的一站式目录。
 - **20-02-ai-development-workflow.md** — AGENTS.md / OpenSpec / SDD / TDD 概览（OpenSpec 详细手册见 00-03）
 - **20-03-ai-learning-method.md** — AI 协助学习方法：三条核心纪律（先测后学 / 可验证答案 / 挣扎留在材料里）+ 双模式流程（排查驱动日常 / 系统学习 Probe-Plan-Teach 裁剪版）+ 三来源对照。**2026-08-20 试点定稿**：Probe 6/6 D 实锤抓盲区（AI 代写文档≠掌握）+ 3 条试点修正；固化决策=暂缓不建 skill（理由见文档 §7）。**2026-11-05 变更**：新增 §0 执行约束（文档≠掌握 / 严格老师），并建全局 skill `ai-learning-method` 承担触发（方法正文仍以本文档为准）
 - **ai-learning-method-pilots.md** — AI 学习方法三次试点记录（WAL / gRPC 流式断开感知 / 堆数据结构），方法定稿见 20-03
+- **llm-learning-path.md** — 大模型应用开发学习路径与阶段笔记（配合 examples/llm-from-scratch 与 llm-toolcall）
 
 ## 99 - 文章笔记
 

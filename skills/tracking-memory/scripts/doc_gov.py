@@ -69,6 +69,7 @@ ANCHOR_EXT_RE = re.compile(
 REQUIRED_FIELDS = ("title", "type", "date", "repo")
 TERMINAL_STATUSES = ("已完成", "已放弃", "已被取代")
 RETIRED_PATH_MARKERS = ("../memory/", "../../memory/", "Practice/")
+ASSET_REF_RE = re.compile(r"assets/([^/\s\)\]`\"'>#]+)")
 
 
 # ---------------------------------------------------------------------------
@@ -401,6 +402,20 @@ def extract_section_lines(lines: list[str], target_heading: str) -> list[tuple[i
         if in_section:
             result.append((lineno, line))
     return result
+
+
+def _parse_inline_list(raw: str) -> list[str]:
+    """Parse YAML inline list `[a, b]` or single scalar into stripped non-empty items."""
+    val = (raw or "").strip()
+    if not val:
+        return []
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return []
+        return [part.strip().strip("'\"") for part in inner.split(",") if part.strip().strip("'\"")]
+    single = val.strip("'\"")
+    return [single] if single else []
 
 
 # ---------------------------------------------------------------------------
@@ -784,8 +799,13 @@ def scan_root(
     entries_by_rel: dict[str, list[dict[str, Any]]] = {}
     for e in entries:
         entries_by_rel.setdefault(e["target"], []).append(e)
+    ledgers_by_stem: dict[str, Path] = {}
+    linked_from_todo: set[Path] = set()
+    active_feature_tasks: list[tuple[Path, str, dict[str, str]]] = []
+    referenced_assets: set[str] = set()
     for rel, doc in sorted(doc_rel_to_path.items()):
         text = doc.read_text(encoding="utf-8", errors="replace")
+        referenced_assets.update(ASSET_REF_RE.findall(text))
         lines = text.splitlines()
         fm_parsed, sources = parse_frontmatter(text)
         if fm_parsed is None:
@@ -890,8 +910,36 @@ def scan_root(
         if doc_date and resolved_deps:
             doc_deps.append((doc, doc_date, resolved_deps))
 
+        # Track fact-todo-v1 ledgers & their ## 待办 links for active task linkage check
+        if fm.get("template") == "fact-todo-v1":
+            ledgers_by_stem[doc.stem.lower()] = doc
+            in_todo_fence = False
+            for _, todo_line in extract_section_lines(lines, "待办"):
+                if FENCE_RE.match(todo_line):
+                    in_todo_fence = not in_todo_fence
+                    continue
+                if in_todo_fence:
+                    continue
+                for m in MD_LINK_RE.finditer(todo_line):
+                    raw_target = m.group(2).strip()
+                    if is_external_or_anchor_link(raw_target):
+                        continue
+                    path_part, _ = split_link_target(raw_target)
+                    if not path_part:
+                        continue
+                    cand = (
+                        Path(os.path.expanduser(path_part))
+                        if path_part.startswith("~")
+                        else Path(path_part)
+                        if Path(path_part).is_absolute()
+                        else (doc.parent / path_part)
+                    )
+                    if _exists(cand):
+                        linked_from_todo.add(cand.resolve())
+
         # Archive candidates (severity: info)
         if fm.get("template") == "feature-v1" and fm.get("type") == "task":
+            active_feature_tasks.append((doc, rel, fm))
             open_boxes = sum(1 for ln in lines if CHECKBOX_OPEN_RE.match(ln))
             done_boxes = sum(1 for ln in lines if CHECKBOX_DONE_RE.match(ln))
             if open_boxes == 0 and done_boxes >= 1:
@@ -931,6 +979,30 @@ def scan_root(
                 )
                 break
 
+    # Unlinked active feature-v1 tasks vs same-root fact-todo-v1 ledgers
+    for doc, rel, fm in active_feature_tasks:
+        if doc.resolve() in linked_from_todo:
+            continue
+        cand_ledger: Path | None = None
+        repo_name = fm.get("repo", "").strip().strip("'\"")
+        if repo_name and repo_name.lower() in ledgers_by_stem:
+            cand_ledger = ledgers_by_stem[repo_name.lower()]
+        else:
+            rels = _parse_inline_list(fm.get("related_repos", ""))
+            if rels and rels[0].lower() in ledgers_by_stem:
+                cand_ledger = ledgers_by_stem[rels[0].lower()]
+        if cand_ledger is not None and cand_ledger.resolve() != doc.resolve():
+            findings.append(
+                {
+                    "rule": "unlinked_active_task",
+                    "severity": "medium",
+                    "file": str(doc),
+                    "line": 1,
+                    "message": f"活跃 feature-v1 未被同根主台账 ## 待办 链接（建议在 {cand_ledger.name} ## 待办 挂 1 行指针）",
+                    "evidence": f"{rel} -> {cand_ledger.name}",
+                }
+            )
+
     # Archived docs: broken links ONLY (never upstream drift)
     arch_dir = mem_root / "archive" / "tracking"
     arch_count = 0
@@ -938,6 +1010,7 @@ def scan_root(
         for doc in sorted(arch_dir.rglob("*.md")):
             arch_count += 1
             text = doc.read_text(encoding="utf-8", errors="replace")
+            referenced_assets.update(ASSET_REF_RE.findall(text))
             fm_parsed, _ = parse_frontmatter(text)
             fm = fm_parsed or {}
             bases = anchor_bases(doc, mem_root, fm, repo_map)
@@ -945,6 +1018,25 @@ def scan_root(
                 doc, mem_root, fm, text.splitlines(), bases, repo_map, [], is_archived=True
             )
             findings.extend(body_findings)
+
+    # Orphan assets: assets/<dir>/ must be referenced by at least one tracking or archive doc
+    assets_dir = mem_root / "assets"
+    if assets_dir.is_dir():
+        for asset_entry in sorted(
+            p for p in assets_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
+        ):
+            if asset_entry.name not in referenced_assets:
+                target = asset_entry / "README.md" if (asset_entry / "README.md").is_file() else asset_entry
+                findings.append(
+                    {
+                        "rule": "orphan_asset",
+                        "severity": "medium",
+                        "file": str(target),
+                        "line": 1,
+                        "message": "assets/ 子目录未被任何 tracking/ 或 archive/ 文档引用（MEMORY.md 不再单列资产索引）",
+                        "evidence": f"assets/{asset_entry.name}",
+                    }
+                )
 
     summary = {
         "root": str(mem_root),

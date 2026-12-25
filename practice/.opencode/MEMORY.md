@@ -5,8 +5,9 @@
 ## Tracking — 正在追踪
 
 ### 规则仓（全局配置仓）
-- [文档治理审计与分批改进](tracking/2026-12-24-doc-governance-audit-and-plan.md) — 进行中（2026-12-24）
 
 > 新增规则仓改动文档放 `tracking/`，三模板见 `templates/tracking/`，按 `tracking-memory` skill 写入。
 
-> 归档 0 篇见 [archive/MEMORY-ARCHIVE.md](archive/MEMORY-ARCHIVE.md)。
+- [上下文水位（ctx）治理与 D1–D4 护栏验证](tracking/上下文水位治理与护栏验证.md) — 现行（2026-12-25）
+
+> 归档 4 篇见 [archive/MEMORY-ARCHIVE.md](archive/MEMORY-ARCHIVE.md)。

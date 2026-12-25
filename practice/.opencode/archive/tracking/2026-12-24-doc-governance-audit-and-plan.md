@@ -2,9 +2,9 @@
 title: 文档治理审计与分批改进
 type: task
 topic: doc-governance-phase1
-status: 进行中
+status: 已完成
 date: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 repo: workspace
 summary: 一期文档治理审计问题清单、P0 执行结果与 P1/P2 分批改进待办
 template: feature-v1

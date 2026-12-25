@@ -4,7 +4,7 @@
 
 > 本文件是**目录职责的唯一真相源**（人类导航）。
 > AI 协作规则（检索流程、文档归位、更新义务）见 [AGENTS.md](AGENTS.md)。
-> `practice/.opencode/` 自 2026-12-24 起为规则仓（全局配置仓）改动记忆根（`MEMORY.md` + `tracking/` + `archive/` + `assets/`，原全局 `docs/` 内容迁入），读写规则以全局 `tracking-memory` skill 为准；原 Practice 历史记忆文档仍暂存 [wiki/memory/MEMORY.md](wiki/memory/MEMORY.md)（记忆根已停用，待整理）。
+> `practice/.opencode/` 自 2026-12-24 起为规则仓（全局配置仓）改动记忆根（`MEMORY.md` + `tracking/` + `archive/` + `assets/`，原全局 `docs/` 内容迁入），读写规则以全局 `tracking-memory` skill 为准；Practice 知识库本身无独立记忆根。
 > 位置：`~/.config/opencode/practice/`（随全局配置仓 Git；原 `/mnt/d/platform/Practice` 独立仓已迁入，不再保留第二份）。
 
 ---
@@ -35,12 +35,11 @@
 | `07-Redis` | 速查手册、持久化机制、内存淘汰、Stream、持久化实验 | [docs/INDEX.md](07-Redis/docs/INDEX.md) |
 | `08-Docker` | Docker 全领域（基础/镜像/网络/存储/日志/引擎/安全/编排） | [README.md](08-Docker/README.md)（看板 [INDEX.md](08-Docker/INDEX.md)） |
 | `系统设计` | 跨仓库系统设计（日志系统、分布式锁、唯一 ID） | [INDEX.md](系统设计/INDEX.md) |
-| `wiki` | 工程化与网络速查手册（Git、分页、LAN/WAN、代理绕过） | [README.md](wiki/README.md) |
+| `wiki` | 工程化与网络速查手册（Git、分页、LAN/WAN、代理绕过、WSL 磁盘清理） | [README.md](wiki/README.md) |
 | `workbench` | 个人工作台：日报看板 + 会话浏览（单进程 7799） | [README.md](workbench/README.md) |
 | `assets` | 图片等静态资产 | — |
 | `bin` | 构建产物（Git 忽略） | — |
 | `.opencode` | 规则仓（全局配置仓）改动记忆根：`MEMORY.md` + `tracking/` + `archive/` + `assets/`（2026-12-24 起，原全局 `docs/` 迁入；按全局 `tracking-memory` skill 维护） | [MEMORY.md](.opencode/MEMORY.md) |
-| `wiki/memory` | 原 Practice 记忆文档暂存（MEMORY / tracking / archive），待整理；记忆根已停用 | [MEMORY.md](wiki/memory/MEMORY.md) |
 
 > 根目录 `main.go` / `go.mod` 是学习沙盒，不是服务代码；`09-AI协作/examples/` 有独立 `go.mod`（`cd 09-AI协作/examples && go run ./llm-toolcall`）。
 
@@ -58,8 +57,7 @@
 | LAN/WAN 角色区分 | [wiki/计算机网络.md](wiki/计算机网络.md) |
 | AI 协作工作流/Skill/MCP/OpenSpec | [09-AI协作/docs/README.md](09-AI协作/docs/README.md) |
 | LLM 客户端示例 | [09-AI协作/examples/llm-toolcall/README.md](09-AI协作/examples/llm-toolcall/README.md)、[llm-from-scratch/README.md](09-AI协作/examples/llm-from-scratch/README.md) |
-| 某天问过什么 | [wiki/memory/tracking/](wiki/memory/tracking/)（Q-A 按月 `Q-A-YYYY-MM.md`；原 `.opencode/` 文档暂存，待整理） |
-| 工程化速查（Git/分页） | [wiki/README.md](wiki/README.md) |
+| 工程化速查（Git/分页/WSL 磁盘清理） | [wiki/README.md](wiki/README.md) |
 | 日志系统/分布式锁/唯一 ID 设计 | [系统设计/INDEX.md](系统设计/INDEX.md) |
 
 ---

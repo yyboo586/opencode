@@ -15,10 +15,19 @@ Data source
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 from collections import Counter
 from datetime import datetime, timedelta
+
+SECRET_RE = re.compile(
+    r"(?i)(password|passwd|pwd|secret|token|api[_-]?key|authorization)\s*[:=]\s*(['\"]?)([^\s'\",;}{]+)\2"
+)
+
+
+def redact(s):
+    return SECRET_RE.sub(r"\1=\2***\2", s or "")
 
 LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "lib"))
 if LIB_DIR not in sys.path:
@@ -63,13 +72,13 @@ def fmt_date(ms):
 
 
 def cut(s, n):
-    s = " ".join((s or "").split())
+    s = redact(" ".join((s or "").split()))
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
 def cut_block(s, n):
-    s = (s or "").strip()
-    return s if len(s) <= n else s[: n - 1] + "\n…（已截断）"
+    s = redact((s or "").strip())
+    return s if len(s) <= n else f"{s[: n - 1]}\n…（已截断，原长 {len(s)} 字，加 --full 查看）"
 
 
 def cell(s, n):
@@ -396,10 +405,11 @@ def render_tool(p, trunc=160, full=False):
     suffix = f" → {fmt_bytes(len(out.encode()))}"
     lines = [f"- tool `{name}`: {inp}{suffix}"]
     if out and (full or trunc > 0):
+        safe_out = redact(out)
         if full:
-            lines.append(f"  ```\n{out}\n  ```")
+            lines.append(f"  ```\n{safe_out}\n  ```")
         else:
-            lines.append(f"  ```\n  {cut(out, trunc)}\n  ```")
+            lines.append(f"  ```\n  {cut(safe_out, trunc)}\n  ```")
     return lines
 
 
@@ -416,9 +426,9 @@ def print_part(p, full=False, max_text=4000, max_tool=2000, max_reason=300):
             print()
     elif p.type == "tool":
         state = p.state or {}
-        out = tool_output(p)
+        out = redact(tool_output(p))
         print(f"### tool `{p.tool or p.raw.get('name') or '?'}`")
-        print(f"input: {tool_brief(p) or '—'}")
+        print(f"input: {redact(tool_brief(p)) or '—'}")
         print(f"output ({fmt_bytes(len(out.encode()))}):")
         print(out if full else cut(out, max_tool))
         print()

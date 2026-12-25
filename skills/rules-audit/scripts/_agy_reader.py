@@ -34,7 +34,9 @@ SECRET_RE = re.compile(
     r"(?i)(password|passwd|pwd|secret|token|api[_-]?key|authorization)\s*[:=]\s*(['\"]?)([^\s'\",;}{]+)\2"
 )
 EXIT_CODE_RE = re.compile(r"Command exited with code\s+(-?\d+)")
-SKILL_FILE_RE = re.compile(r"/skills/([^/]+)/SKILL\.md$")
+SKILL_FILE_RE = re.compile(
+    r"(?:/\.config/opencode/skills|/adapters/agy/plugin/skills|/\.opencode/skills)/([^/]+)/SKILL\.md$"
+)
 CONVERSATION_ID_RE = re.compile(r"conversationId[\"']?\s*[:=]\s*[\"']?([0-9a-f-]{36})")
 USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
 DOC_WRITE_MARKERS = (
@@ -111,7 +113,10 @@ def est_payload_bytes(content: str) -> tuple[int, int]:
 def extract_skill_name(path: str) -> str | None:
     if not path:
         return None
-    m = SKILL_FILE_RE.search(norm_path(path))
+    norm = norm_path(path)
+    if "/builtin/skills/" in norm:
+        return None
+    m = SKILL_FILE_RE.search(norm)
     return m.group(1) if m else None
 
 

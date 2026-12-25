@@ -45,10 +45,11 @@ git diff --cached --quiet; echo $?    # 0 = 无暂存，非 0 = 有暂存
 
 ```bash
 git diff --cached --stat              # 变更概览（人类可读）
-git diff --cached                     # 完整 diff（用于生成 message）
+git diff --cached                     # 仅小暂存区（≤500 行且 ≤12KB）整段读取
 ```
 
 - **只看暂存区**：所有变更读取均基于 `git diff --cached`，绝不读取或考虑未暂存的变更（unstaged changes）。
+- **大暂存区防爆预算**：先跑 `git diff --cached --stat`（必要时加 `--numstat`）；当总改动 >500 行或 >12KB 时，禁止一次性 dump 全量 `git diff --cached`，改为按目录/领域分段查看、排除 lock 文件与大批量表格，或导出至 `/tmp/opencode/` 后切片阅读。
 
 ### Step 3.5：版本（不在 commit 阶段处理）
 
