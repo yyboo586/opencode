@@ -5,7 +5,7 @@ description: 代码双审流程：按改动性质派两名独立审核者交叉�
 
 # code-review — 双审流程
 
-> 工程实践原则见 `engineering-practices` skill；`tdd` 管测试有效性，`git-commit` 管提交信息与版本。
+> 工程实践原则见 `engineering-practices` skill；`tdd-workflow` 管测试有效性，`git-commit` 管提交信息与版本。
 > 本 skill（含 `references/`）是双审流程/模板/清单/不变量与变更类型规则的唯一真相源；子 Agent 机制见 `subagent-orchestration` skill；审核者人设与权限见 `~/.config/opencode/agents/reviewer-a.md` / `reviewer-b.md`。
 > 流程：定范围 → 变更画像 → 选模式 → 派双审 → 主 Agent 复核/裁决 → 报告 → 修复交接。
 
@@ -17,7 +17,7 @@ description: 代码双审流程：按改动性质派两名独立审核者交叉�
 
 ## 0. 前置
 
-- 工程实践原则：先加载 `engineering-practices` skill；测试相关再加载 `tdd`。
+- 工程实践原则：先加载 `engineering-practices` skill；测试相关再加载 `tdd-workflow`。
 - 派发审核者前加载 `subagent-orchestration` skill（模型池、选择弹框、ctx 预算、监控/轮换、兜底全按该 skill）。
 
 1. **定范围**：单仓还是跨仓；审 `staged`、某个 commit、working tree，还是包含未跟踪文件。
@@ -88,4 +88,4 @@ description: 代码双审流程：按改动性质派两名独立审核者交叉�
 
 ## 7. 审核清单
 
-**先读 `references/review-checklist.md`**（审核检查点 + 反例）；测试相关加载 `tdd` skill；提交信息走 `git-commit` skill。
+**先读 `references/review-checklist.md`**（审核检查点 + 反例）；测试相关加载 `tdd-workflow` skill；提交信息走 `git-commit` skill。

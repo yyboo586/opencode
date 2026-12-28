@@ -16,7 +16,7 @@
 | 变更类型规则 | 见 `references/change-types.md`：E=等价证明，I=行为差异/证据，B=根因/回归，T=覆盖/确定性，F=契约/验收；多标签取并集 |
 | 工程约束 | 依赖注入/无全局状态、错误不吞、单源/fail-fast、标准库优先（跨类型检查，不是变更类型） |
 
-- 测试相关加载 `tdd` skill；提交信息走 `git-commit` skill。
+- 测试相关加载 `tdd-workflow` skill；提交信息走 `git-commit` skill。
 
 ## 2. 反例
 

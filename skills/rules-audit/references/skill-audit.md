@@ -18,7 +18,7 @@
 | 类型 | 例子 | 阶段 2 静态 | 阶段 3 会话证据 |
 |---|---|---|---|
 | 流程/清单型 | `code-review`、`rules-audit`、`session`、`tracking-memory`、`git-commit`、`run-local`、`subagent-orchestration` | 全量 | 加载过该 skill 的会话：低频全读；中高频机械全覆盖 + 必深读异常全读；核对流程、闸门、判据是否执行 |
-| 原则/约束型 | `engineering-practices`、`tdd` | 全量 | 不做逐场语义精读；查可量化硬规则信号（如 timeout / heredoc / 分段停点 / 测试先行 / 重复修改）+ 必深读异常全读；必要时补少量正常样本并标注抽样 |
+| 原则/约束型 | `engineering-practices`、`tdd-workflow` | 全量 | 不做逐场语义精读；查可量化硬规则信号（如 timeout / heredoc / 分段停点 / 测试先行 / 重复修改）+ 必深读异常全读；必要时补少量正常样本并标注抽样 |
 | 知识/操作手册型 | `field-ops`、`opengauss-ops` | 全量 | 加载过且出现工具错误/用户纠正/返工的会话全读；核对事实、命令与操作流程 |
 | 教学/教练型 | `design-coach` | 全量 | 加载过且出现工具错误/用户纠正/返工的会话全读；核对事实、流程与边界 |
 | 非自写/工具型 | `archify`、`grill-me`、`web-tools-guide` | 不审 | 不审 |
@@ -38,7 +38,7 @@
   - `SKILL.md` 只作**操作卡**（触发 + 闸门 + 命令/脚本入口 + 进入对应步骤前的**强制必读指针**），删掉与正文重复的尾部清单；
   - **流程/扫描型**（存在高频确定性检查，如扫文件/算预算/查 `go.mod replace`/编译预检）：确定性步骤优先下沉 `scripts/` 只读脚本，AI 只看脚本输出做语义判断；
   - **知识/操作手册型**（如运维手册）：按场景物理拆分到 `references/`，入口只留场景路由与不可协商红线，不强凑脚本；
-  - **原则/短红线型**（如 `engineering-practices`、`field-ops`、`tdd`）：保持精炼单源即可，不硬拆跳转、不硬写脚本；
+  - **原则/短红线型**（如 `engineering-practices`、`field-ops`、`tdd-workflow`）：保持精炼单源即可，不硬拆跳转、不硬写脚本；
   - **下沉防漏读**：凡将细则移入 `references/`，入口对应步骤必须给出明确必读指针，并在瘦身后复核关键约束零丢失（P4）。
 - **P4 分级防失真护栏**：生产运维类 Skill（如 `field-ops`、`opengauss-ops`、`run-local`）瘦身或迁移时，必须做「实体/红线自动差集核对（数值阈值 / 路径 / 命令 / 状态码 / 例外 / 禁止项）+ 逐条复核」；优先物理拆分下沉与去重去水，禁语义抽象吞约束。普通 Skill 做常规语义复核。
 - **项目副本**：`<repo>/.opencode/skills/<skill>/SKILL.md`（含 `z_rb/*`）与全局比对，先 `diff --strip-trailing-cr` 排除 CRLF 噪音，再按内容判断：
@@ -75,7 +75,7 @@ python3 ~/.config/opencode/skills/rules-audit/scripts/skill_scan.py \
 | 档位 | 判定（窗口内加载会话数） | 深读策略 | 例子（2026-11-16~12-16 实测） |
 |---|---|---|---|
 | 低频 | ≤10 | **全部深读**，不抽查 | `rules-audit`（4）、`opengauss-ops`（1） |
-| 中频 | 11–30 | 机械全量 + 所有必深读异常会话全读；必要时补正常样本并标注抽样 | `tdd`（21）、`code-review`（14）、`field-ops`（11） |
+| 中频 | 11–30 | 机械全量 + 所有必深读异常会话全读；必要时补正常样本并标注抽样 | `tdd-workflow`（21）、`code-review`（14）、`field-ops`（11） |
 | 高频 | >30 | 机械全量 + 所有必深读异常会话全读；正常会话不逐场深读，报告显式写未深读数 | `tracking-memory`（原 memory，84）、`engineering-practices`（67）、`session`（45） |
 
 - 0 样本 skill：阶段 2 静态照常；会话侧按下方「使用频率与活性审计」做定性（不再仅记 0 样本跳过）。

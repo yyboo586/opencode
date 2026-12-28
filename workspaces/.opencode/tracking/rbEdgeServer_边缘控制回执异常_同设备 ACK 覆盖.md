@@ -4,7 +4,7 @@ type: task
 topic: edge-ack-overwrite
 status: 进行中
 date: 2026-12-07
-updated: 2026-12-24
+updated: 2026-12-28
 repo: rbEdgeServer
 related_repos: [Deployment]
 summary: 网关同设备单 pending 覆盖（回执按最近收包打标签）导致 A 无回执/B 双回执；网关自身重发另致重复回执/重复执行；边缘同设备单飞规避方案的需求、证据与实施现状
@@ -185,10 +185,10 @@ Payload：
 #### 5.1 正确性
 
 - **R1 同设备单未终态** `[已定]`
-  - 覆盖范围：仅 `CommandDispatcher` 控制 API 路径（`POST /api/command/service|property` → `Submit` → `gatewayWorker`）；rule_job 旁路、其它服务直连、直接 MQTT 发布不纳入阶段一范围，作为已知边界记录。
+  - 覆盖范围：仅 `CommandDispatcher` 控制 API 路径（`POST /api/command/service|property` → `Submit` → `commandScheduler`）；rule_job 旁路、其它服务直连、直接 MQTT 发布不纳入阶段一范围，作为已知边界记录。
   - 同一网关下同一设备，任意时刻最多一条命令处于“已下发且结果未明确”状态；覆盖范围内所有下发入口均遵守，不得再出现同设备命令回执窗口重叠导致的错配。
   - “在飞”从命令成功下发持续到明确终态；调用方 HTTP 等待超时不算命令终态。
-  - 跨网关/设备运行中换网关不纳入阶段一覆盖范围（当前代码按 gatewayWorker 分片），作为边界记录；其它网关型号/设备只要走 dispatcher 路径逻辑上适用，但已验证样本仅 `CE18ADB08289`/`C14482010373`，测试环境继续观察。
+  - 跨网关/设备运行中换网关不纳入阶段一覆盖范围（阶段一仅验证同网关同设备；当前调度核心为单 `commandScheduler` 单锁统一管理所有网关），作为边界记录；其它网关型号/设备只要走 dispatcher 路径逻辑上适用，但已验证样本仅 `CE18ADB08289`/`C14482010373`，测试环境继续观察。
 
 - **R2 回执归属正确** `[已定]`
   - 每条命令的结果只能归属于其原 requestId 和原命令内容；不得把 A 的结果记到 B；
@@ -198,7 +198,7 @@ Payload：
 - **R3 同设备连发语义** `[已定，阶段一]`
   - 阶段一：同一设备已有未终态命令时，async 命令全部按 FIFO 排队（单设备上限 8、TTL 30s）；sync 命令立即拒绝 `ErrDeviceBusy`（40902），不排队。
   - 属性最新值覆盖（latest-wins）、相同语义命令合并（join）、非幂等服务的忙时拒绝策略均放**阶段二**，阶段一不实施。
-  - 阶段二兼容性：当前同设备单飞、`deviceLane` 队列和准入逻辑可增量扩展；阶段二需调整 `CommandMeta`、队列变更/TTL 清理、join 结果语义、可观测性和策略测试，不需推翻单飞核心。
+  - 阶段二兼容性：当前同设备单飞、`deviceState` 队列和准入逻辑可增量扩展；阶段二需调整 `CommandMeta`、队列变更/TTL 清理、join 结果语义、可观测性和策略测试，不需推翻单飞核心。
 
 - **R4 重试与幂等边界** `[已定]`
   - ACK 超时后不自动重试（不恢复同 requestId 的 ACK 超时重试）。
@@ -214,7 +214,7 @@ Payload：
 - **R5 ACK 超时后的设备释放/冷却** `[已定，阶段一不引入 cooldown]`
   - ACK 超时意味着结果未知（可能未到网关、已执行但 ACK 丢失/迟到、网关/设备失败或仍在处理），不能当“未执行/失败”。
   - 决策：5s ACK 超时即终态，立即释放设备槽位并提升下一条同设备命令；阶段一不引入 cooldown/隔离状态。
-  - 原因：1）5s 已远大于正常回执耗时（p95 285ms、最大 714ms、直连实测最长 1.861s），超时本身已是低频异常；2）1s cooldown 只覆盖 5~6s 迟到响应的子集，超过 6s 或设备离线长期残留仍防不住，不能根治；3）cooldown 会给设备状态机增加“冷却中/截止时间”状态，并带来冷却期新命令策略、定时器/worker 回收/Close、测试与可观测性等复杂度，收益与复杂度不匹配；4）超时后同 id 重试已由 R4 否决。
+  - 原因：1）5s 已远大于正常回执耗时（p95 285ms、最大 714ms、直连实测最长 1.861s），超时本身已是低频异常；2）1s cooldown 只覆盖 5~6s 迟到响应的子集，超过 6s 或设备离线长期残留仍防不住，不能根治；3）cooldown 会给设备状态机增加“冷却中/截止时间”状态，并带来冷却期新命令策略、定时器/网关状态清理/Close、测试与可观测性等复杂度，收益与复杂度不匹配；4）超时后同 id 重试已由 R4 否决。
   - 接受边界与观察：超时后旧请求的迟到响应仍可能被网关贴到新 requestId（无法完全排除），作为已接受边界记录；单飞上线后在测试环境观察 ACK 超时/迟到回执，若出现实际贴错再评估 cooldown 或更强隔离方案。
   - 领导 v0.3 差异：v0.3 的 `finalFailed` 后 cooldown 1s 不再采用，需同步确认。
 
@@ -248,7 +248,7 @@ Payload：
 | R1 | 阻断 | 仅控制 API 路径、同网关同设备任意时刻最多 1 条未终态命令；调用方 HTTP 超时不释放设备槽位；旁路入口与运行中换网关作为明确边界说明 | 单测 / 本地 Mock（RT-01~05、EX-08）+ 测试环境日志/trace 观察 |
 | R2 | 阻断 | 覆盖型（A 超时伴随的 B 双回执）与错内容回执清零；重复/迟到/未匹配回执不破坏状态或二次收尾；网关重发型重复回执（约 10%）与外溢型用「未匹配到网关控制回执」WARN 单独计量，不作为修复失败 | 单测 / 本地 Mock（RT-06、EX-05~07）+ 测试环境观察 |
 | R3 | 阻断 | 同设备已有未终态命令时，async 按 FIFO 排队、sync 立即忙拒绝（40902）；阶段一不做 join/latest-wins | 单测 / 本地 Mock（RT-04~05、EX-09） |
-| R4 | 阻断 | ACK 超时不自动重发；保留本地 MQTT 发布失败重试并明确结果未知重复边界；重试期间收到匹配 ACK 即中止重试并按成功收口 | 单测 / 本地 Mock（RT-07、EX-01~03、`TestGatewayWorkerPublish_StopsRetryWhenAckResolved`） |
+| R4 | 阻断 | ACK 超时不自动重发；保留本地 MQTT 发布失败重试并明确结果未知重复边界；重试期间收到匹配 ACK 即中止重试并按成功收口；ACK 收尾后不得再次发布同一命令（I9） | 单测 / 本地 Mock（RT-07、EX-01~03、`TestGatewaySchedulerPublish_StopsRetryWhenAckResolved`）+ MBT ★ 回归用例 |
 | R5 | 阻断 | 5s ACK 超时即终态并立即释放设备槽位、提升下一条；阶段一不加 cooldown | 单测 / 本地 Mock（EX-03~04、EX-08） |
 | R6 | 非阻断（保持现状） | async 入队成功返回 `accepted`，不改 API 契约；最终结果可经日志/trace/指标与设备状态上报观测 | E2E Trace（26/26）+ 单测 |
 | R7 | 阻断 | 设备 A 在飞等 ACK 时不阻塞同网关设备 B 参与发布（逻辑并发、物理串行） | 单测 + 测试环境观察 |
@@ -298,30 +298,30 @@ Payload：
 
 #### D4 2026-12-17：移除 ACK 超时重试等待机制（保留 publishWithRetry）
 
-- 决策与历史：移除发布成功后“等 5s ACK → retrying → 1s/3s 退避 → `retryCommandAck` 再次发布”的 ACK 超时重试等待机制；首次发布后只保留一次 5s ACK 等待窗口，超时直接 `finalFailed`（释放槽位并立即提升下一条；原 cooldown 1s 已移除）。保留 `publishWithRetry`（本地 MQTT 发布失败最多 3 次，退避 100/300ms；常量表 900ms 当前不可达）。sync/async 均不再因 ACK 超时自动重发。历史上该重试用于兜底“发布成功但回执丢失/网关无响应”；12/05–12/09 生产排查发现超时根因其实是同设备 ACK 覆盖：A 的回执被贴到 B 上，A 永远等不到，+6s 重发在 B 结束后才拿到正确回执，单飞才是修复。移除原因：1）单飞已覆盖 dispatcher 路径根因——同设备上一条未到终态前不发布下一条（`TestSingleFlightSameDeviceNoGatewayOverlap` 等覆盖）；2）重试有重复执行风险——12/16 实测网关不按 requestId 去重（顺序/150ms 重叠重发都再次处理并回 `status=0` ACK），重试发生在首次发布成功之后，对 toggle、相对控制、service 动作可能重复执行；3）代价大收益低——重试把同设备槽位占用拉到约 19s（5+1+5+3+5），pending TTL 30s 容易被拖过期，正常回执 p95 285ms、最大 714ms，5s 已宽松。保留与边界：本地发布失败仍由 `publishWithRetry` 重发；5s 内迟到 ACK 仍可正常收尾；5s 超时后 `finalFailed`，释放槽位并立即提升下一条，ACK 超时 route 立即摘除，迟到 ACK 只记日志（含 requestId），不记 Trace；真丢回执不再自动恢复（async 只落日志）。2026-12-22 R4/R5 确认：维持 ACK 超时不重试；阶段一不引入 cooldown（5s 超时立即释放，理由见需求分析 R5）；publishWithRetry 风险边界见 D9。实施状态：已实施（工作区未提交）。
+- 决策与历史：移除发布成功后“等 5s ACK → retrying → 1s/3s 退避 → `retryCommandAck` 再次发布”的 ACK 超时重试等待机制；首次发布后只保留一次 5s ACK 等待窗口，超时直接 `finalFailed`（释放槽位并立即提升下一条；原 cooldown 1s 已移除）。保留 `publishWithRetry`（本地 MQTT 发布失败最多 3 次，退避 100/300ms；常量表 900ms 当前不可达）。sync/async 均不再因 ACK 超时自动重发。历史上该重试用于兜底“发布成功但回执丢失/网关无响应”；12/05–12/09 生产排查发现超时根因其实是同设备 ACK 覆盖：A 的回执被贴到 B 上，A 永远等不到，+6s 重发在 B 结束后才拿到正确回执，单飞才是修复。移除原因：1）单飞已覆盖 dispatcher 路径根因——同设备上一条未到终态前不发布下一条（`TestSingleFlightSameDeviceNoGatewayOverlap` 等覆盖）；2）重试有重复执行风险——12/16 实测网关不按 requestId 去重（顺序/150ms 重叠重发都再次处理并回 `status=0` ACK），重试发生在首次发布成功之后，对 toggle、相对控制、service 动作可能重复执行；3）代价大收益低——重试把同设备槽位占用拉到约 19s（5+1+5+3+5），pending TTL 30s 容易被拖过期，正常回执 p95 285ms、最大 714ms，5s 已宽松。保留与边界：本地发布失败仍由 `publishWithRetry` 重发；5s 内迟到 ACK 仍可正常收尾；5s 超时后 `finalFailed`，释放槽位并立即提升下一条，ACK 超时在飞索引立即摘除，迟到 ACK 只记日志（含 requestId），不记 Trace；真丢回执不再自动恢复（async 只落日志）。2026-12-22 R4/R5 确认：维持 ACK 超时不重试；阶段一不引入 cooldown（5s 超时立即释放，理由见需求分析 R5）；publishWithRetry 风险边界见 D9。实施状态：已实施（工作区未提交）。
 
 #### D5 2026-12-17：requestId 幂等收敛到 API，dispatcher 移除 tombstone 与同 id 复用
 
-- 决策、依据与边界：requestId 幂等只保留在 API `idempotencyStore`（10min 内存，payload hash、进行中合并等待、完成结果回放）；dispatcher 只按设备单飞，移除 `tombstones`/`admitDrop`/`tombstoneTTL` 及 `admitLocked` 同 requestId 在飞复用分支；`ErrCommandExpired` 保留给 pending TTL 与 ready 项槽位失效。D4 移除 ACK 重试后，dispatcher 的 requestId 分支主要是旧“ACK 重试走 Submit”遗留；API 表已覆盖进行中/完成后 10min 重复请求，dispatcher 10s tombstone 在 API 路径到不了且同 id 复用分支会把重复 Submit 再次入 ready；收敛后分层清晰：API 管 requestId 幂等，dispatcher 管设备单飞与发布调度。边界：API 幂等表是内存 10min、重启丢失；过期或绕过 API 直接 `Submit` 同 requestId 不再被 dispatcher 拦截，会被当作新命令执行；网关仍不按 requestId 去重；rule_job 旁路不变；直接调用 dispatcher 的调用方需自行保证 requestId 语义（非空 requestId 由 D6 在 Submit 校验）。2026-12-22 校正：当前 `onPublishStart` 仍以 `ErrRequestIDInFlight` 防止同一 requestId 在飞时覆盖 ACK 路由（`dispatcher.storeCommandAckRoute`）；“绕过 API 当作新命令执行”仅指路由已摘除/过期后，不再保留 tombstone/同 id 复用。2026-12-23 复核：API 幂等命中路径无日志（`api/command.go` 无 rblog/logevent 调用），生产无证据表明合并/回放/冲突分支触发过（唯一生产调用方规则链每次新 requestId；同 id 重复均为边缘 ACK 超时重试，不经 API）；timeout 结果也缓存 10 分钟（同 id 重试回放 timeout，须换新 id 重新执行）；行为仅本地用例验证（EX-10、TR-06、`TestCommandIdempotency`）。状态：已实施（工作区未提交）。
+- 决策、依据与边界：requestId 幂等只保留在 API `idempotencyStore`（10min 内存，payload hash、进行中合并等待、完成结果回放）；dispatcher 只按设备单飞，移除 `tombstones`/`admitDrop`/`tombstoneTTL` 及 `admitLocked` 同 requestId 在飞复用分支；`ErrCommandExpired` 保留给 pending TTL 与 ready 项槽位失效。D4 移除 ACK 重试后，dispatcher 的 requestId 分支主要是旧“ACK 重试走 Submit”遗留；API 表已覆盖进行中/完成后 10min 重复请求，dispatcher 10s tombstone 在 API 路径到不了且同 id 复用分支会把重复 Submit 再次入 ready；收敛后分层清晰：API 管 requestId 幂等，dispatcher 管设备单飞与发布调度。边界：API 幂等表是内存 10min、重启丢失；过期或绕过 API 直接 `Submit` 同 requestId 不再被 dispatcher 拦截，会被当作新命令执行；网关仍不按 requestId 去重；rule_job 旁路不变；直接调用 dispatcher 的调用方需自行保证 requestId 语义（非空 requestId 由 D6 在 Submit 校验）。2026-12-22 校正（2026-12-28 术语同步）：当前 `registerInFlight` 登记 `inFlightByID` 时仍以 `ErrRequestIDInFlight` 防止同一 requestId 在飞时覆盖在飞索引；“绕过 API 当作新命令执行”仅指在飞索引已摘除/过期后，不再保留 tombstone/同 id 复用。2026-12-23 复核：API 幂等命中路径无日志（`api/command.go` 无 rblog/logevent 调用），生产无证据表明合并/回放/冲突分支触发过（唯一生产调用方规则链每次新 requestId；同 id 重复均为边缘 ACK 超时重试，不经 API）；timeout 结果也缓存 10 分钟（同 id 重试回放 timeout，须换新 id 重新执行）；行为仅本地用例验证（EX-10、TR-06、`TestCommandIdempotency`）。状态：已实施（工作区未提交）。
 
 #### D6 2026-12-19：requestId 非空校验下沉 Submit，下游移除空 id 分支
 
-- 决策：API 保留 `requestId` 非空校验（400）；`Submit` 解析 payload `id` 为空时返回 `ErrMissingRequestID`（不建命令/槽位/route）；`onPublishStart`/`onPublishResult` 移除空 id 特殊分支，发布成功后统一登记 route、等 5s ACK。依据：API 是当前唯一生产 `Submit` 调用方，但 `Submit` 是导出契约（测试/未来内部调用可绕 API），空 id 会落入无法匹配 ACK 的 5s 超时，故边界 fail-fast。边界：非空重复 id 仍不在 dispatcher 拦截（D5）；保留 `UpdateVisualDeviceResponse` 等 MQTT 入站解析防御；绕过 dispatcher 的直发/rulego 旁路不变。状态：已实施（工作区未提交）。
+- 决策：API 保留 `requestId` 非空校验（400）；`Submit` 解析 payload `id` 为空时返回 `ErrMissingRequestID`（不建命令/设备状态/在飞索引）；`registerInFlight`/`onPublishResult` 移除空 id 特殊分支，发布前统一登记 `inFlightByID`、发布成功后等 5s ACK。依据：API 是当前唯一生产 `Submit` 调用方，但 `Submit` 是导出契约（测试/未来内部调用可绕 API），空 id 会落入无法匹配 ACK 的 5s 超时，故边界 fail-fast。边界：非空重复 id 仍不在 dispatcher 拦截（D5）；保留 `UpdateVisualDeviceResponse` 等 MQTT 入站解析防御；绕过 dispatcher 的直发/rulego 旁路不变。状态：已实施（工作区未提交）。
 
-#### D7 2026-12-19：ACK 终态即摘 route，重复/迟到 ACK 仅记 rblog 日志
+#### D7 2026-12-19：ACK 终态即摘在飞索引，重复/迟到 ACK 仅记 rblog 日志
 
-- 决策：正常 ACK 与 ACK 超时收尾后 route 均立即摘除（不保留 30s 观测、不引入短 TTL `requestId→SpanContext` 映射）；重复/迟到/未匹配 ACK 只记 rblog 日志（含 requestId、device），不二次收尾、不改槽位状态、不生成 Trace。依据：正常 ACK 后原命令已释放 `ackSpanCtx`，迟到 MQTT 回执无 traceparent，要挂原 trace 需额外短期状态；按简单性优先只保留日志。2026-12-23 复核：未匹配 ACK 每次打印一条 WARN（含 device/requestId/status/msg/reason/raw），无 span、无 logevent、不改状态；rblogserver 的 `rb_trace` 无 requestId 列（导出器仅映射 `device.id`/`http.request.method`/`http.route`/`http.response.status_code` 四个属性键），`c_log` 无 trace_id 列且 `/query/log` 不能按 message 检索——从 requestId 反查 trace 目前做不到。2026-12-23 收口：未匹配 ACK 可观测性保持现状（仅 WARN 日志；不选 A `rb_trace` 加 request_id 列 + 根 span、B 短 TTL 映射挂回原 trace、C 改 logevent）。状态：已实施（工作区未提交）。
+- 决策：正常 ACK 与 ACK 超时收尾后 `inFlightByID` 均立即摘除（不保留 30s 观测、不引入短 TTL `requestId→SpanContext` 映射）；重复/迟到/未匹配 ACK 只记 rblog 日志（含 requestId、device），不二次收尾、不改槽位状态、不生成 Trace。依据：正常 ACK 后原命令已释放 `ackSpanCtx`，迟到 MQTT 回执无 traceparent，要挂原 trace 需额外短期状态；按简单性优先只保留日志。2026-12-23 复核：未匹配 ACK 每次打印一条 WARN（含 device/requestId/status/msg/reason/raw），无 span、无 logevent、不改状态；rblogserver 的 `rb_trace` 无 requestId 列（导出器仅映射 `device.id`/`http.request.method`/`http.route`/`http.response.status_code` 四个属性键），`c_log` 无 trace_id 列且 `/query/log` 不能按 message 检索——从 requestId 反查 trace 目前做不到。2026-12-23 收口：未匹配 ACK 可观测性保持现状（仅 WARN 日志；不选 A `rb_trace` 加 request_id 列 + 根 span、B 短 TTL 映射挂回原 trace、C 改 logevent）。状态：已实施（工作区未提交）。
 
 #### D8 2026-12-19：移除 reinject，Submit 时准入、pending 留设备槽位（2026-12-22 名称校正）
 
-- 决策（2026-12-22 按当前 lane 实现校正名称）：移除方案 A 的 `dispatcher.reinject`；`Submit` 时按设备准入：命令追加到设备 `deviceLane.queue`（FIFO），空闲设备由 `scheduleLaneLocked` 进入网关 `ready` 队列一次；设备忙的 async 命令进入同一 `queue`（单设备上限 8/TTL 30s），sync 拒绝 `ErrDeviceBusy`；命令终结时 `finishFlightLocked` 清 `inFlight`、清理过期并调度该设备重新入 ready（队首即下一条）。原 `deviceSlot`/`slot.current`/`deviceSlot.pending`/`finishCommandLocked`/`promoteSlotLocked` 命名随 2026-12-21 lane 重构失效；准入前置、pending 留设备、无 reinject/无重投循环的语义不变。依据：方案 A 在 `gatewayWorker` 取出命令后才做 admission，parked 命令已离开网关队列，且 release 由 tracker/定时器回调触发、worker 可能已被回收，所以必须通过 `reinject` 重新入队/重建 worker；当前实现准入前置到 `Submit`，pending 留在设备队列、提升时只入 ready 一次，`gatewayWorker` 只消费 ready，因此不需要 reinject。状态：已实施（工作区未提交）。
+- 决策（2026-12-28 术语同步）：移除方案 A 的 `dispatcher.reinject`；`Submit` 时按设备准入：命令追加到设备 `deviceState.queue`（FIFO），空闲设备由 `scheduleDeviceLocked` 进入网关 `ready` 队列一次；设备忙的 async 命令进入同一 `queue`（单设备上限 8/TTL 30s），sync 拒绝 `ErrDeviceBusy`；命令终结时 `finishFlightLocked` 清 `inFlight`、清理过期并调度该设备重新入 ready（队首即下一条）。原 `deviceSlot`/`slot.current`/`deviceSlot.pending`/`finishCommandLocked`/`promoteSlotLocked` 命名随 2026-12-21 lane 重构失效；准入前置、pending 留设备、无 reinject/无重投循环的语义不变。依据：旧方案 A 在 `gatewayWorker` 取出命令后才做 admission，parked 命令已离开网关队列，且 release 由 tracker/定时器回调触发、worker 可能已被回收，所以必须通过 `reinject` 重新入队/重建 worker；当前实现准入前置到 `Submit`，pending 留在设备队列、提升时只入 ready 一次，`commandScheduler` 的 `runGateway` 只消费 ready，因此不需要 reinject。状态：已实施（工作区未提交）。
 
 #### D9 2026-12-22：保留 publishWithRetry，明确结果未知重复边界
 
 - 决策：维持 D4：ACK 超时不重试；保留 `publishWithRetry`（本地 MQTT 发布失败最多 3 次，退避 100/300ms，单次 PUBACK 等待 500ms，最坏约 1.9s）；不做 publisher 三态改造，接受“结果未知时重发可能重复”的边界，不承诺端到端 exactly-once。
 - false 语义与证据：`PublicReturnMsgLocal` 返回 false 覆盖两类：1）确定未发送（消息为 nil、JSON 序列化失败等），重试安全；2）结果未知（`token.WaitTimeout(500ms)` 超时或发送后 `token.Error()!=nil`）：PUBLISH 已发出，broker 可能已接收并进入 exhook 主题改写（`exhook.OnMessagePublish` 对 `mqtt/message/return/rb` 前缀改写为网关主题并 CONTINUE），网关/设备可能已执行；publisher 超时只是本地等待超时，不会撤回已发出的消息。依据为 MQTT QoS1 语义 + 本仓代码链路（`localEmqxClient/localClient.go`、`exhook/exhook.go`）；2026-12-23 本地 Mock 测试 EX-02 实测（EMQX pause 模拟 PUBACK 超时后 unpause）：3 次发布尝试失败，解除后 gateway-sim 实收同一 requestId 3 次；另 EX-01（EMQX stop 后重启）实测：API 返回 500 failed 的 sync 命令与两条 async 命令在恢复后被补发到网关（sync×2、async-a×3、async-b×3，两轮一致；返回 failed 不等于未送达）。（本地模拟环境实测；尚无现场/真实 broker 样本。）
 - 边界：若结果未知分支实际已被 broker 接收并转发，重发可能重复投递/执行（网关不按 requestId 去重，12/16 实测）；MQTT QoS1 协议层重传/重连也可能重复；边缘不保证物理只执行一次。若未来需消除该风险，需将 publisher 返回值细化为“确定未发送/已发送未确认/成功”三态，仅对确定未发送重试。
-- 2026-12-23 补充（发布重试与 ACK 竞态）：`publishWithRetry` 重试/退避期间若网关回执已匹配收尾（`commandEntry.ackDone`），立即中止后续重试并按成功收口——`publishCommand` 完成 `done(nil)`，sync 返回 `200 completed`、async 保持 `accepted`；顶层 `mqtt.publish return` span 不标错、不上报发布失败 logevent。无 ACK 时仍维持最多 3 次重试，EX-02 边界不变。状态：已实施（工作区未提交）。
+- 2026-12-23 补充（发布重试与 ACK 竞态）：`publishWithRetry` 重试/退避期间若网关回执已匹配收尾（`finishFlightLocked` 调用 `inf.cancel(errAckReceived)`；重试循环每轮检查 `context.Cause(inf.ctx)`，退避等待同时监听 `inf.ctx.Done()`），立即中止后续重试并按成功收口——`publishCommand` 完成 `done(nil)`，sync 返回 `200 completed`、async 保持 `accepted`；顶层 `mqtt.publish return` span 不标错、不上报发布失败 logevent。MBT ★ 场景（ACK 收尾后继续重试）即违反本补充，当前实现已阻断；无 ACK 时仍维持最多 3 次重试，EX-02 边界不变。状态：已实施（工作区未提交）。
 
 #### D10 2026-12-22：R6 async 最终结果保持现状
 
@@ -329,7 +329,19 @@ Payload：
 
 #### D11 2026-12-22：R1 覆盖范围限定 CommandDispatcher 控制 API 路径
 
-- 决策：R1 同设备单未终态仅覆盖 `CommandDispatcher` 控制 API 路径（`POST /api/command/service|property` → `Submit` → `gatewayWorker`）和同一网关下同一设备；rule_job 旁路、其它服务直连、直接 MQTT 发布不纳入阶段一；跨网关/运行中换网关不纳入阶段一，作为边界记录。依据：当前实现按 `gatewayWorker` 分片；该设备 `from_rulego=0`；其它入口/网关型号/设备待盘点与测试环境观察，边界显式记录避免“代码完成=问题解决”。状态：已定。
+- 决策：R1 同设备单未终态仅覆盖 `CommandDispatcher` 控制 API 路径（`POST /api/command/service|property` → `Submit` → `commandScheduler`）和同一网关下同一设备；rule_job 旁路、其它服务直连、直接 MQTT 发布不纳入阶段一；跨网关/运行中换网关不纳入阶段一，作为边界记录。依据：阶段一验证范围限同网关同设备/仅 dispatcher 控制 API（当前调度核心为单 `commandScheduler` 单锁，不再按 `gatewayWorker` 分片）；该设备 `from_rulego=0`；其它入口/网关型号/设备待盘点与测试环境观察，边界显式记录避免“代码完成=问题解决”。状态：已定。
+
+#### D12 2026-12-28：旧命令回执状态机状态收敛（published/retrying 移除）与活跃阶段恢复
+
+- 现状（2026-12-28 架构重构后校正，含同日活跃阶段恢复）：`command_ack_tracker.go` 与 `commandAckState`（pending/published/timeout/retrying）已删除；命令活跃状态收敛为每设备 `deviceState.queue`（待发布 FIFO）或 `deviceState.inFlight`（唯一在飞命令）之一；`commandEntry.phase` 使用 `commandPhase` 三活跃阶段：`commandPending`（入队排队）、`commandPublishing`（已出队发布含重试）、`commandAwaitingACK`（发布成功等待 ACK/回执超时）；`inFlightCommand` 自身无 `phase` 字段，发布重试与等 ACK 继续由 `ctx/cancel`、`ackTimer` 表达。ACK 在在飞期间（含发布重试/退避中）到达即走 `finishFlightLocked` 收尾并取消 `ctx`，ACK 超时直接 `finishFlightLocked` 终结且不重试（承 D4）。`published/retrying/timeout` 以及 `publishFailed`/`ackTimeout` 均不作为 phase 或持久状态；终态原因仍由 error 与观测结果表达，`publishWithRetry` 为 `commandPublisher` 同步循环内的行为，`timeout` 是定时器事件；`registerInFlight`/`resolveCommandAck`/`expireCommandAck`/`onPublishResult` 按阶段校验，未匹配 ACK 日志带 phase。原→现：重构中曾移除全部 phase；因生命周期归属不清、且测试暴露发布阶段被 ACK 超时处理错误终结的风险，恢复三个活跃阶段，不恢复终态 phase。
+- 设计判断：采用（单网关内存调度场景；2026-12-28 从每网关 `gatewayWorker` 自治多锁收敛为 `CommandDispatcher` 门面 + `commandScheduler` 单锁核心，`ackRoutes sync.Map` 收敛为 `inFlightByID` 在飞索引）。重试留在同一调度流程与同一 `deviceState.inFlight`，去掉全局命令表/timer 回调/重新入队/worker 生命周期状态；FIFO/单飞/同 requestId 防覆盖更易保证，符合简单性优先。代价：退避期间阻塞同网关其他设备发布（网关内队头阻塞，当前控制命令频率可接受）；retrying/timeout 无持久状态可查，只靠日志/span 观测；ACK 在 publishing 期间到达须靠 `inFlightCommand.ctx` 取消（`errAckReceived`）中止重试（承 D9 2026-12-23 补充，旧 `commandEntry.ackDone` 已移除）。
+- 在飞口径与模型（2026-12-28 同步）：同一设备最多一条在飞；同一网关可多条在飞——不同设备各一条，已发布成功等待 ACK 的设备互不等待，但同一时刻只有一个 `runGateway` 发布循环处于发布/重试（单 goroutine 串行发布含重试退避 + 网关级 250ms 间隔）。模型应对齐 `scheduler.go` 内合并后的 `commandEntry.phase`（`commandPending`/`commandPublishing`/`commandAwaitingACK`）、`deviceState.queue/inFlight`、`inFlightByID`、`gatewayState.devices/ready/running` 与 `commandScheduler.mu` 单锁；ACK 可在发布/重试阶段到达并取消重试；不再有旧 `flightPhase` 两态、`gatewayWorker.lanes`、`ackRoutes`、`workerLifecycle`、`tryRetire`。模型尚未纳入多网关并发/网关状态延迟清理/关闭后重建等边界，扩模型时再补。
+
+#### D13 2026-12-28：调度器单锁收敛与 ACK 后重试中止
+
+- 现状：`CommandDispatcher` 收敛为对外门面（`Submit` 校验/结果映射/`Close`/interval/ACK 委托），内部核心为 `commandScheduler`（唯一 `mu` 保护 `gateways`、`inFlightByID`、`closed`、`config`、`ctx/cancel`）；`gatewayState`/`deviceState` 为无锁子状态；`commandPublisher` 封装发布重试；`runGateway` 按需启动、ready 空即退出，网关 idle 用 `cleanupTimer` 延迟删状态并保留 `lastPublishEnd`。2026-12-28 后续结构收敛：`commandEntry`/`inFlightCommand`/`deviceState`/`gatewayState` 与 `commandPhase` 均并入 `scheduler.go`，原 `command_entry.go`/`in_flight_command.go`/`device_state.go`/`gateway_state.go` 已移除；`device_state_test.go` 并入 `scheduler_test.go`；新增 `publisher_test.go` 与 `device_response_test.go` 直接单测。
+- 缺陷修复（MBT ★）：旧 `dfaced2` 的 `publishWithRetry` 在 ACK 于发布/退避期间收尾后仍继续重试（违反 I9「ACK 后不得再发布」）；当前 `finishFlightLocked` 取消 `inFlightCommand.ctx`（`errAckReceived`），`publishWithRetry` 每轮检查 `context.Cause` 且退避等待监听 `ctx.Done()`，收到 ACK 后中止重试并按成功收口；对应 `TestGatewaySchedulerPublish_StopsRetryWhenAckResolved` 及 MBT 6 条 `STAR_PUBLISH_AFTER_ACK` 回归（MBT 模型/adapter 需按新架构更新后接入）。
+- 边界：单 `commandScheduler.mu` 串行化所有网关准入/在飞/ACK 操作，临界区仅内存状态（网络发布/退避/观测在锁外）；当前边缘负载下接受，若未来多网关高并发争锁再评估分片锁。状态：已实施（工作区未提交）。
 
 ### 阶段二/暂缓事项（阶段一不做）
 
@@ -341,18 +353,16 @@ Payload：
 
 ### 实施现状
 
-**当前状态机与调度器（2026-12-24 同步；0.77 已部署 v1.11.4，16h13m 只读快照无 ACK 超时/拒单、3 例回写竞态，详见 [rbEdgeServer.md](rbEdgeServer.md) T7；当前工作区仍在 yyb_chore 迭代、尚未全量发布；代码 `visualdevice/device_lane.go` + `gateway_worker.go` + `ring_queue.go` + `dispatcher.go`）**
+**当前状态机与调度器（2026-12-28 架构重构后校正；当前工作区尚未提交，`yyb_chore` 分支；旧单飞部署 v1.11.4 的观察见 [rbEdgeServer.md](rbEdgeServer.md) T7）**
 
-- 测试对象与版本标识：2026-12-23 两轮测试所用二进制即单飞实现（`yyb_chore` 工作区，提交 `dfaced2`，当前在暂存区）；`Version` 串仍为 1.11.3，tag v1.11.3（`e00971b`）不含单飞代码，识别测试对象不能用版本号。
-
-- 设备 lane 模型：每网关一个 `gatewayWorker`，持有 `lanes map[string]*deviceLane`、设备级 `ready ringQueue[*deviceLane]`、`totalQueued`、`lifecycle`；每个 `deviceLane` 含 `queue ringQueue[*commandEntry]`（FIFO 待发布）、`inFlight *inFlightCommand`（`phasePublishing → phaseAwaitingAck`）和 `queued`（是否已挂 ready）；命令只存在于 queue 或 inFlight 之一，同一设备同时最多一条在飞。
-- 准入与连发（R3 阶段一）：`Submit` 时检查生命周期/网关总容量（256）/设备忙；设备忙时 async 追加到同一 lane FIFO（单设备上限 8、TTL 30s，超限 `ErrQueueFull` 429），sync 立即拒绝 `ErrDeviceBusy`（40902）；空闲设备入 lane 并 `scheduleLaneLocked` 进入 ready 队尾。阶段一不 join/latest-wins/不合并。
-- 发布与终态（R4/R5）：worker 按 ready FIFO + 网关级 250ms 发布间隔取命令；`publishWithRetry` 最多 3 次（退避 100/300ms，仅本地发布失败）；发布成功转 `phaseAwaitingAck` 并起 5s ACK 定时器；匹配 ACK / ACK 超时 / 发布失败均走 `finishFlightLocked` 清 `inFlight`、摘 route、清理过期并 `scheduleLaneLocked` 让该设备重新进 ready 队尾；无 ACK 重试、无 cooldown；worker 空闲 10min 回收（`tryRetire` 清空 lane/ready）。
-- **控制链路共享同一个 dispatcher 实例（2026-12-21）**：同一条控制命令的下行链路与上行 ACK 链路，通过构造参数共享同一个 `CommandDispatcher` 实例；在飞回执路由索引挂在这个实例上（`dispatcher.ackRoutes`，不是包里全局表），同时通过 `LoadOrStore` 承担调度器级在飞 `requestId` 唯一占用（防并发覆盖，冲突返回 `ErrRequestIDInFlight`）；它不是命令在飞状态的权威来源（权威状态在各设备的 `deviceLane.inFlight`），仅在即将发布（`onPublishStart`）时登记、终结或关闭时按 route 指针 CAS 摘除，不覆盖排队中的 `lane.queue`。进程启动时只创建一个 dispatcher：
-  - 下行控制侧：`startWebServer(commandDispatcher)` → `api.NewCommandHandler(commandDispatcher)`（`Service`/`Property` 同属一个 handler，共用该 dispatcher）；`gatewayWorker` 通过 `w.dispatcher` 登记/摘除路由。
-  - 上行回执侧：`exhook.StartExhookServer(commandDispatcher)` → `ExhookServer.commandDispatcher` → `worker.UpdateVisualDevice.Dispatcher` → `visualdevice.UpdateVisualDeviceResponse(dispatcher, ...)` → `dispatcher.resolveCommandAck(...)`。
-  - 多个 `CommandDispatcher` 实例（如测试）路由表互相隔离；响应主题缺少 dispatcher 时 `UpdateVisualDevice` 返回明确错误。
-- 口径备注：当前 `lanes` 挂在 `gatewayWorker` 内按网关分片（旧 D5 的全局 map 方案已废弃/移出台账）；R1 范围限定同网关同设备/仅 dispatcher 控制 API，跨网关不纳入阶段一。以代码为准。
+- 测试对象与版本标识：2026-12-23 两轮测试所用二进制为旧单飞实现（`dfaced2`，`gatewayWorker` 架构），`Version` 串仍为 1.11.3；当前工作区已进一步重构为 `CommandDispatcher` 门面 + `commandScheduler` 核心且未发布，识别测试对象不能用版本号。
+- 调度核心与状态（2026-12-28 文件收敛）：`CommandDispatcher` 门面（`dispatcher.go`）只做 `Submit` 入参校验、`commandEntry` 创建、结果通道/错误/观测映射，以及 `Close`/`SetInterval`/`GetInterval`/`resolveCommandAck` 委托；`commandScheduler`（`scheduler.go`）用唯一一把 `mu` 保护 `gateways map[string]*gatewayState`、`inFlightByID map[string]*inFlightCommand`、`closed`、`ctx/cancel`、`schedulerConfig`、`intervalMs`。
+- 设备/网关状态（2026-12-28 文件收敛）：`commandEntry`/`inFlightCommand`/`deviceState`/`gatewayState` 与 `commandPhase` 均定义在 `scheduler.go`（原 `command_entry.go`/`in_flight_command.go`/`device_state.go`/`gateway_state.go` 已删除）；`gatewayState` 持有 `devices map[string]*deviceState`、`ready ringQueue[*deviceState]`、`totalQueued`、`running`、`lastPublishEnd`、`cleanupTimer`，无 `gatewayWorker`/`lifecycle`/`tryRetire`/10min 空闲回收；`deviceState` 持有 `queue ringQueue[*commandEntry]`、`inFlight *inFlightCommand`、`queued`；`inFlightCommand` 自身无 `phase` 字段，通过 `ctx/cancel`、`ackTimer` 表达发布/等待 ACK；`commandEntry.phase` 三活跃阶段（构造 `commandPending`、出队入 inFlight 置 `commandPublishing`、发布成功置 `commandAwaitingACK`）；命令只存在于 `deviceState.queue` 或 `deviceState.inFlight` 之一，同一设备同时最多一条在飞。
+- 准入与连发（R3 阶段一）：`Submit` 进入 `commandScheduler.enqueue/admitLocked/reclaimBeforeSubmitLocked` 同锁完成关闭检查、过期回收、网关总容量（256）、设备忙/单设备容量（8/TTL 30s）判断；设备忙时 async 追加到同一 `deviceState.queue`，sync 立即拒绝 `ErrDeviceBusy`（40902），单设备队列满返回 `ErrDeviceQueueFull`（42900，网关总队列满才为 `ErrQueueFull`）；空闲设备由 `scheduleDeviceLocked` 进入网关 `ready` 队尾；`submitErr`（关闭/网关队满/缺参）由 `Submit` 直接返回，`doneErr`（设备忙/单设备队满）经 `done` 通道返回。阶段一不 join/latest-wins/不合并。
+- 发布与终态（R4/R5）：`runGateway` 按 ready FIFO + 网关级 250ms 间隔取命令（`publishNextReady` 出队置 `commandPublishing` → `publishCommand`）；`publishWithRetry`（`publisher.go`）最多 3 次（退避 100/300ms，仅本地发布失败），每次尝试前检查 `context.Cause(inf.ctx)` 并在退避中监听 `ctx.Done()`，ACK 收尾触发 `errAckReceived` 取消后立即中止重试；发布成功在 `onPublishResult` 置 `commandAwaitingACK` 并设 `ackTimer` 等 5s ACK；匹配 ACK / ACK 超时 / 发布失败均走 `finishFlightLocked` 清 `inFlight`、摘 `inFlightByID`、取消 `ctx`、清理过期并 `scheduleDeviceLocked` 让设备重新进 ready 队尾；`registerInFlight` 要求 `commandPublishing`，`resolveCommandAck` 仅接受 `commandPublishing`/`commandAwaitingACK`，`expireCommandAck` 仅处理 `commandAwaitingACK`，未匹配 ACK 日志带 phase；无 ACK 重试、无 cooldown；`runGateway` 在 ready 为空时立即退出，网关状态由 `cleanupTimer` 在距上次发布满 interval 后删除，期间新命令复用并保留 `lastPublishEnd`。
+- **控制链路共享同一个 dispatcher 实例**：下行 `startWebServer(commandDispatcher)` → `api.NewCommandHandler`，上行 `exhook.StartExhookServer(commandDispatcher)` → `worker.UpdateVisualDevice.Dispatcher` → `UpdateVisualDeviceResponse` → `dispatcher.resolveCommandAck`，构造参数共享同一实例。`inFlightByID` 挂在 `commandScheduler` 上（不是包级全局表），在 `registerInFlight` 登记（`ErrRequestIDInFlight` 防同 requestId 在飞覆盖），在 `finishFlightLocked`/`close` 摘除；不是命令在飞状态权威来源（权威状态在 `deviceState.inFlight`）。
+- 口径备注：当前 `devices` 挂在 `gatewayState` 内按网关分片、调度核心为单 `commandScheduler` 单锁（不再按 `gatewayWorker` 分片）；R1 范围仍限定同网关同设备/仅 dispatcher 控制 API，跨网关不纳入阶段一验证。以代码为准。
+- 2026-12-28 本地验证：visualdevice 新增 phase 迁移/守卫测试与 `publisher_test.go`/`device_response_test.go` 直接单测；`go test ./visualdevice/... -count=1` 通过（当前工作区未提交）。
 
 ### 边界与遗留
 
@@ -361,7 +371,7 @@ Payload：
 | 同设备并发（原始不同 request 覆盖） | ✅ 代码/测试层面已处理 | dispatcher 路径同设备单飞（A 终态前不发 B），4 个流程测试覆盖；0.77 v1.11.4 观察 16h13m 快照无 ACK 超时（长期观察与全量对比待续）；旁路/超时残留见下行；2026-12-23 网关日志复核：164 个相邻对中 20 对回帧被贴给后一条（20/20） |
 | 跨设备并发 | ✅ 已覆盖（逻辑并发） | 不同设备不互等 ACK，按网关 ready 顺序参与发布；物理总线仍串行；R7 阶段一不设量化指标，测试环境观察 |
 | 0ms 合帧 | ✅ 已覆盖 | 单飞消除并发窗口；A 帧不会再被 B 顶掉 |
-| 设备运行中换网关 | 🟡 不纳入阶段一覆盖 | R1 范围限定同网关同设备（仅 dispatcher 控制 API）；跨网关/运行中换网关作为边界记录，当前代码按 gatewayWorker 分片 |
+| 设备运行中换网关 | 🟡 不纳入阶段一覆盖 | R1 范围限定同网关同设备（仅 dispatcher 控制 API）；跨网关/运行中换网关作为边界记录，当前调度核心为单 commandScheduler 单锁统一管理各网关；阶段一验证范围仍限同网关同设备 |
 | rule_job/其它服务/直连 MQTT 旁路 | ❌ 不纳入阶段一覆盖 | R1/D11：阶段一仅覆盖 `CommandDispatcher` 控制 API 路径；直接 `PublicReturnMsgLocal` 不经过单飞，仍可能顶 pending。该设备 `from_rulego=0`，其它入口/设备待盘点确认 |
 | 非幂等重试 | 🟡 部分 | D4 已移除 ACK 超时重试；网关仍不按 requestId 去重，API 同 requestId 10min 回放不重新下发；换新 requestId 重试非幂等命令仍有风险 |
 | publishWithRetry 结果未知重发 | 🟡 已接受边界（本地实测） | D9：false 含 PUBACK 500ms 超时/发送后出错等结果未知，broker 可能已接收并经 exhook 转发，重发可能重复投递/执行；2026-12-23 本地 Mock 测试 EX-02（EMQX pause 后 unpause）实测同一 requestId 被模拟器收到 3 次；EX-01（EMQX stop）实测恢复后补发 sync×2/async 各×3，返回 failed 不等于未送达（本地模拟实测，现场未验证）；保留最多 3 次重试 |
@@ -370,11 +380,11 @@ Payload：
 | 未解释的 9–14ms 重复回执 | 🟡 已接受边界观察项（暂定网关侧，未证实） | 上午 3 组 9–14ms 间隔重复回执暂定归因网关侧（疑似网关缺陷，未证实；缺 01:18–01:25 UTC 网关日志/EMQX trace）；同批复核日志未见该形态，不排除 MQTT 重复投递或边缘重复记录；不计入阶段一修复失败，复现时抓网关日志 + EMQX trace，若网关每帧仅一条回执则改判非网关 |
 | async 最终失败 | 🟡 已定边界（保持现状） | R6/D10：调用方只拿到 accepted；最终失败仅日志/trace/指标/设备状态上报观测，不改 API 契约 |
 | async 幂等缓存 | 🟡 已定边界 | 同 requestId 的 async 重试回放 accepted，不重新下发（API 10min 内存幂等，D5）；命中路径无日志，生产未见触发证据（2026-12-23 复核） |
-| 最终失败后的迟到 ACK | 🟡 已接受边界/观察项 | D5 后 dispatcher 不再保留 tombstone/同 id 复用，仅保留在飞 route 冲突保护 `ErrRequestIDInFlight`；正常 ACK / ACK 超时收尾后 route 均立即摘除；重复/迟到/未匹配回执只记 rblog 日志（含 requestId）、不二次收尾/不改状态/不记 Trace：超时终态已摘 route/释放 ackSpanCtx，MQTT 回执无 traceparent，要挂原 trace 需短 TTL `requestId→SpanContext` 映射；网关若把迟到响应贴到新 requestId，边缘无法区分。R5 已定阶段一不加 cooldown，该风险作为已接受边界/观察项；EX-06 仅覆盖带原 id 的未匹配回执，未模拟贴到新 id |
+| 最终失败后的迟到 ACK | 🟡 已接受边界/观察项 | D5 后 dispatcher 不再保留 tombstone/同 id 复用，仅保留在飞索引冲突保护 `ErrRequestIDInFlight`；正常 ACK / ACK 超时收尾后 `inFlightByID` 均立即摘除；重复/迟到/未匹配回执只记 rblog 日志（含 requestId）、不二次收尾/不改状态/不记 Trace：超时终态已摘 `inFlightByID`/释放 ackSpanCtx，MQTT 回执无 traceparent，要挂原 trace 需短 TTL `requestId→SpanContext` 映射；网关若把迟到响应贴到新 requestId，边缘无法区分。R5 已定阶段一不加 cooldown，该风险作为已接受边界/观察项；EX-06 仅覆盖带原 id 的未匹配回执，未模拟贴到新 id |
 | sync API 等待超时 | ✅ 已定语义 | `timeoutMs` 默认 3s/最大 10s，可能早于 5s ACK 超时；API timeout 不代表命令终态、不能据此释放设备（R1/R5） |
 | kill switch | ❌ 阶段一不做（P2） | 领导 v0.3 有 `command-single-flight-enabled`；当前未实施，回滚依赖二进制回退 |
 | mergePolicy / 合并优化 | ⏸ 阶段二/暂缓（P1） | 阶段一已移除 join/latest-wins、API `mergePolicy` 解析、`MergeKey/SemanticKey`；阶段二按 R3 重新评估，需确认属性绝对值语义等 |
-| 多网关/重启 | 🟡 跨网关不纳入/重启未验证 | 跨网关不纳入阶段一覆盖；worker 按网关隔离；设备 lane/回执路由表均为内存状态，边缘重启会丢内存状态 |
+| 多网关/重启 | 🟡 跨网关不纳入/重启未验证 | 跨网关不纳入阶段一覆盖；`gatewayState` 按网关隔离、调度核心单锁；设备状态/`inFlightByID` 均为内存状态，边缘重启会丢内存状态 |
 | 生产验证 | 🟡 初步观察（待长期验证） | 2026-12-23 在 0.77 部署 v1.11.4；2026-12-24 快照（2026-12-23 17:16–2026-12-24 09:30，16h13m，404 唯一 requestId）：无 ACK 超时/失败、无拒单/队满/TTL 过期/调度关闭、无 `status!=0` ACK、无重启；59 条自然未匹配回执（57 唯一，全部为已完成回写的多余 ACK）、重复回写 38/401（9.5%）、3 例回写竞态（0.74%，首轮 71min 2 例 + 扩窗新增 18:49 1 例，见 [rbEdgeServer.md](rbEdgeServer.md) T7）、1 次 remote EMQX 瞬时重连（04:01:15，同秒恢复）；pending 时长（高峰 283 条 dispatcher 命令）：总 pending P50 292.5 / P95 575.2 / max 785.4ms、无 >1s；旧版 12-23 08–09 的 3/64 次 5s 超时重试属程序侧 ACK 覆盖误判（非真实执行超时，总 pending ~6.2–6.3s，仅移除重试不消除覆盖）；详见 [rbEdgeServer 0.77 观察与 pending 分析](../archive/tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md)；全量灰度、修复前后完整指标对比及 R8 调参评估待长期观察后决定 |
 
 **半路发现·本次不修（停放区）**（实施/测试/复核中冒出的既有问题或非阻断细节，1 行登记，不拦阶段一收口）
@@ -427,6 +437,7 @@ Payload：
 - 12-22：`ses_d649ebacfffeVPJUJ6h7p704AC`（回归需求重新分析：重写「需求分析」并落盘 R1/R2、R3 阶段一 FIFO、R4 ACK 超时不重试/保留 publishWithRetry 风险边界 D9、R5 阶段一不加 cooldown、R6 保持现状 D10、R7 逻辑并发不设量化指标、R8 保持统一 250ms + 测试环境观察；R1 覆盖范围限定 CommandDispatcher 控制 API 路径 D11；方案台账移除废弃项、阶段二/暂缓事项后移并重编号为 D1–D11，实施现状按 deviceLane/ringQueue 校正）；`ses_d64cdf9f3ffeFJ4tU87dlSXXat`（ACK 覆盖提交合理性分析与改进思路）；`ses_d64b9d7d0ffeMmk9o6eKNf7hxv`（z_rb/visualdevice 修改、v1.1.2 发版）；`ses_d64b8f9c6ffe30Hl0B07duetf8`（审核 visualdevice 暂存区 A）；`ses_d64b8f9c0ffe8YYd0VHc8mjWZr`（审核 visualdevice 暂存区 B）；`ses_d64b7826affeDYXmiCeWEPeXhm`（4/s 网关承载测试，暂不实测）；`ses_d63b00a50ffeI3WReF1PvH1WB4`（同设备 ACK 覆盖分析、调度器细节）
 - 12-23：`ses_d5f83f154ffemZRP1fKBywgdII`（0.77 真实流量采集 S1/S2/S3、gateway-sim 脚本化回执增强、RT+EX 18 条 E2E 全部通过）；`ses_d5f2881aaffeQYxXU6QVtzGQA3`（Trace Span 正确性分析、0.77 trace 对比、trace 断言 E2E、0.77 12-12 起日志统计）；`ses_d5e91a1a2ffevqJHgNWj2SYBlT`（台账复核：Mock/E2E 结论核对、网关日志复核、幂等表与 rblog 可观测性现状）
 - 12-24：`ses_d5a5675b7fferm6YVJtm6g4qa4`（0.77 v1.11.4 16h13m 只读快照、pending 时长分析（高峰 283 条）与旧版 12-23 08–09 对比：无 ACK 超时/拒单，3 例回写竞态，1 次 remote EMQX 瞬时重连）
+- 12-28：`ses_d44289f58ffeVOvJncZcLs8MqH`（活跃阶段恢复 commandPending/Publishing/AwaitingACK 与守卫、状态结构/测试文件合并入 scheduler、publisher/device_response 直接单测补齐）
 
 ### 相关证据
 

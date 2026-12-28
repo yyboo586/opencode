@@ -16,7 +16,7 @@
 | `agents/` | 子代理定义（`reviewer-a` / `reviewer-b`：只读审核者；权限；模型由 `subagent-orchestration` 选择） | git |
 | `bin/` | 本地可执行工具（`memory-lint`、`opencode-db`） | 本地（构建产物，`.gitignore` 排除） |
 | `lib/` | 共享 Python 库（`opencode_db.py`） | git |
-| `skills/` | 用户级技能（实体目录，所有项目共享；**openspec 系列除外**，见下） | git |
+| `skills/` | 用户级技能（实体目录，所有项目共享；共享 skills 唯一源在工作区 `z_rb/AI-SPEC/skills/`，见下；`tdd-workflow` 等全局 skill 仍在本目录） | git |
 | `plugins/` | 本地插件（`memory-guard`：记忆写入校验；`output-budget`：工具输出裁剪与大 Markdown 目录化） | git |
 | `templates/tracking/` | 跟踪/记忆文档模板（`note-v1` / `feature-v1` / `fact-todo-v1`），只作骨架参考；旧模板已归档、不再推荐；`memory-lint` 不校验模板，`--stats` 仅统计缺章节 | git |
 | `tsconfig.json` | 编辑器类型检查（插件 .ts 用；依赖 devDependencies 的 `@types/node`、`@types/bun`，`npm i` 维护） | git |
@@ -25,7 +25,7 @@
 > 2026-08-05 起 skills 为实体目录（由原软链接改为实体），所有项目共用一份；项目级副本/例外见各工作区文档。
 > 2026-11-26 全局 `commands/` 已移除；需要 slash 命令时在项目 `.opencode/command/` 或按 skill 执行。
 >
-> 2026-08-14 起 **openspec 系列除外**：openspec skills 不入全局；openspec 命令由各项目按需自装（`openspec update` 生成到项目 `.opencode/skills/` + `.opencode/command/opsx-*.md`，随 Git 归档）。
+> 2026-12-28 起 **共享 skill 唯一源在 AI-SPEC**：`openspec` / `openspec-*`（OpenSpec 2.4.2，13 个）、`git-commit`、`git-hotfix`、`git-release`、`anti-fake-test`、`rust`（tdt）、`disk-usage`、`grill-me` 存于工作区 `z_rb/AI-SPEC/skills/`，由全局 `opencode.jsonc` 的 `skills` 数组按本机绝对路径发现；全局 `tdd` 改名 `tdd-workflow` 保留在 `skills/tdd-workflow/`；各业务仓不保留 `.opencode/skills/` 副本与 `opsx-*` 命令，禁止 `openspec update` / 非 `--tools none` 的 `openspec init`（会重新生成 `~/.agents/skills/` 或项目副本）。接入与升级见 `z_rb/AI-SPEC/README.md`。
 > 2026-11-26 移除 `memory-sync` / `system-prompt-logger` / `tool-stats`；插件归档到 `/tmp/opencode/plugins-20261126/`，日志/统计数据归档到 `/tmp/opencode/archive/`；`memory-guard` 保留。
 > 2026-12-23 起原工作区独立仓 `Practice/` 的整体内容迁入本仓 `practice/`（只保留这一份；工作区根不再有 `Practice/`），根目录 `README.md` / `AGENTS.md` 等补入 `practice/` 并在其内部维护。
 > 2026-12-24 起原 `docs/` 内容迁入 `practice/.opencode/`（规则仓记忆根），不再单独保留 `docs/`。

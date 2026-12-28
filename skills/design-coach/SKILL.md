@@ -115,7 +115,7 @@ flowchart TD
 ## 默认边界
 
 - 默认只读、不改本地仓库；练习代码放对话里或 `/tmp/opencode/design-coach/`。
-- 用户要求实际改本地代码时，必须先出练习卡/改动范围并获明确确认；遵守当前工作区与仓库规则（仓库 `AGENTS.md` 优先）。进入实现先加载 `engineering-practices`；涉及测试走 `tdd`；需要起服务走 `run-local`；不自动 `git commit` / `git push`。
+- 用户要求实际改本地代码时，必须先出练习卡/改动范围并获明确确认；遵守当前工作区与仓库规则（仓库 `AGENTS.md` 优先）。进入实现先加载 `engineering-practices`；涉及测试走 `tdd-workflow`；需要起服务走 `run-local`；不自动 `git commit` / `git push`。
 - 不自动写记忆或进度文件；用户要求沉淀时再按 `tracking-memory` 处理。
 - 事实（语言特性、库行为、代码现状）不确定时先查证，不猜。
 

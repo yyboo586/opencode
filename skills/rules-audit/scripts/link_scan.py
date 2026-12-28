@@ -64,7 +64,7 @@ COMPOSITE_CHAINS: dict[str, list[str]] = {
     "code-review": [
         "engineering-practices",
         "code-review",
-        "tdd",
+        "tdd-workflow",
     ],
     "tracking-memory": [
         "tracking-memory",
@@ -78,7 +78,7 @@ COMPOSITE_CHAINS: dict[str, list[str]] = {
     ],
     "dev-tdd": [
         "engineering-practices",
-        "tdd",
+        "tdd-workflow",
     ],
 }
 NON_PATH_TOKENS = {

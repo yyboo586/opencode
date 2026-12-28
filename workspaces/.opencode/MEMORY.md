@@ -23,18 +23,22 @@
 - [物联网服务器链路机制（跨仓速查）](tracking/物联网服务器-链路机制.md) — 现行（2026-12-24）
 - [边缘服务器链路机制（跨仓速查）](tracking/边缘服务器-链路机制.md) — 现行（2026-12-24）
 - [RK3588 系统初始化与网络速查](tracking/rk3588-系统初始化与网络速查.md) — 现行（2026-12-25）
+- [MBT 工作原理](tracking/MBT工作原理.md) — 现行（2026-12-28）
 
 ### rblogserver
 - [rblogserver 事实与待办](tracking/rblogserver.md) — 现行（2026-12-25）
 - [rblogserver 测试用例与异步时序测试准则](tracking/rblogserver-测试用例与异步时序准则.md) — 2026-12-25
 
 ### rbEdgeServer
-- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-24）
-- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-24）
+- [rbEdgeServer 事实与待办](tracking/rbEdgeServer.md) — 现行（2026-12-28）
+- [物模型学习路线（rbEdgeServer）](tracking/物模型学习-rbEdgeServer.md) — 2026-12-28
+- [物模型学习·上行数据线（rbEdgeServer）](tracking/物模型学习-rbEdgeServer-上行数据线.md) — 2026-12-28
+- [rbEdgeServer 边缘控制回执异常：同设备 ACK 覆盖](tracking/rbEdgeServer_边缘控制回执异常_同设备 ACK 覆盖.md) — 进行中（2026-12-28）
 - [rulego.send ruleserver 慢链取证](tracking/rulego-send-ruleserver-慢链取证.md) — 2026-11-24
 - [rblog 模块设计缺陷分析](tracking/rblog模块设计缺陷分析.md) — 2026-12-16
 - [rbEdgeServer ACK 改造：Mock 与 E2E 测试实录](tracking/rbEdgeServer_ACK改造_Mock与E2E测试.md) — 2026-12-24
 - [rbEdgeServer ACK 单飞：方案差异与网关重发复核](tracking/rbEdgeServer_ACK单飞方案差异与网关重发复核.md) — 2026-12-24
+- [rbEdgeServer 控制调度工作模型设计诊断](tracking/rbEdgeServer_控制调度工作模型设计诊断.md) — 2026-12-28
 
 ### rbiotserver
 - [rbiotserver 事实与待办](tracking/rbiotserver.md) — 现行（2026-12-24）

@@ -3,7 +3,7 @@ title: rbEdgeServer 事实与待办
 type: note
 topic: rbedge-todo
 date: 2026-12-15
-updated: 2026-12-24
+updated: 2026-12-28
 repo: rbEdgeServer
 summary: rbEdgeServer 事实（rblog 缺陷 / 慢链取证摘要）与待办台账
 template: fact-todo-v1
@@ -332,6 +332,7 @@ eMMC 单物理盘；11-15 现场证据（vd `openat`、Nacos 3.9KB `openat`、`S
 
 ## 相关 tracking 文档
 
+- [物模型学习路线（rbEdgeServer）](物模型学习-rbEdgeServer.md)
 - [rulego.send ruleserver 慢链取证](rulego-send-ruleserver-慢链取证.md)
 - [rbEdgeServer 0.77 观察与 pending 分析](../archive/tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md)
 - pending 时长与旧版对比：新版高峰 283 条总 pending P50 292.5 / P95 575.2 / max 785.4ms（无 >1s）；旧版 12-23 08–09 的 3/64 条 5s 超时重试属程序侧 ACK 覆盖误判（非真实执行超时，约 6.2–6.3s）；详见 [rbEdgeServer 0.77 观察与 pending 分析](../archive/tracking/rbEdgeServer/rbEdgeServer_0.77观察与pending分析.md)。

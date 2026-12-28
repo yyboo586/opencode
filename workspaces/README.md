@@ -36,6 +36,7 @@
 | `z_rb/rbBypassDataClient/` | 旁路数据客户端 |
 | `z_rb/rbDockerUpgrade/` | Docker 升级服务（DU） |
 | `z_rb/rb-mqtt-server-page/` | MQTT 前端页面 |
+| `z_rb/AI-SPEC/` | 共享 AI 规范与 skill 唯一源（`skills/` 下含 openspec / git-* / anti-fake-test / rust / disk-usage / grill-me，接入见其 `README.md`） |
 
 ## 非代码目录
 
@@ -92,8 +93,8 @@
 
 ### 工作区 `.opencode/`（非记忆）
 
-- 2026-12-19 起工作区根 `.opencode/` 已移除（原 relay、opsx 命令、`package*.json` 与 `node_modules/` 归档到 `/tmp/opencode/`；opsx 命令已下沉到各仓库）；工作区规则改由全局 `opencode.jsonc` 的 `instructions` 注入。
-- 服务仓只保留 `skills/`、`commands/`、`memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 和运行时产物；`assets/` 可选。记忆目录的位置与例外根见上表，规则见 `tracking-memory` skill §3。
+- 2026-12-19 起工作区根 `.opencode/` 已移除（原 relay、opsx 命令、`package*.json` 与 `node_modules/` 归档到 `/tmp/opencode/`）；工作区规则改由全局 `opencode.jsonc` 的 `instructions` 注入。2026-12-28 起各业务仓的 `openspec-*` skills、`opsx-*` 命令及其他共享 skill 副本已清理，唯一源在 `z_rb/AI-SPEC/skills/`（接入见该仓 `README.md`）。
+- 服务仓 `.opencode/` 只保留 `memory-lint-baseline.json`、`.gitignore`、可选 `opencode.json` 和运行时产物；`assets/` 可选（共享 skills 统一在 AI-SPEC）。记忆目录的位置与例外根见上表，规则见 `tracking-memory` skill §3。
 - 已迁仓（2026-11-03；2026-11-24 项目索引与 memory 迁工作区）：`rblogserver` / `rbEdgeServer` / `rbiotserver` / `rbIotDataserver` / `rbruleserver` / `rbstorage` / `rb-mqtt-server-page` / `rb_log_go`。`rbstorage` / `rb_log_go` 在 `z_rb/` 下，`log` 为 `rb_log_go` 的旧名。
 - `Deployment`（2026-11-04；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1` 事实+待办专题）与 `Practice`（知识库，位于 `~/.config/opencode/practice/`；2026-12-16 起 `memory/` 退役，长期事实/参考改用 `tracking/` 的 `fact-todo-v1`）按上表维护；服务仓、工作区、Deployment、Practice 均无 `memory/` 层。
 
@@ -119,7 +120,7 @@
 - 校验按记忆根跑：工作区记忆根执行 `memory-lint --repo ~/.config/opencode/workspaces`（目录包含 `.opencode`）；Deployment（`--repo /mnt/d/platform/Deployment`）跑一次；规则仓根 `practice/.opencode/` 用 `--repo ~/.config/opencode/practice` 跑一次；服务仓不单独跑。
 - 治理脚本：`~/.config/opencode/skills/tracking-memory/scripts/doc_gov.py`（`check` / `archive` / `mv` / `diff-entities`；覆盖工作区、Deployment、`practice/.opencode/` 规则仓根）；可选配置 `<记忆根>/doc-gov.json`。
 - 跨根链接：记忆根 `.opencode/external-roots.json` 列出允许的出仓根（当前 `/mnt/d/platform`、`/home/yyboo/.config/opencode/practice`），`memory-lint` 只放行白名单内的绝对/逃逸链接，其余仍报 `absolute_link` / `link_escape`。
-- 全局 `skills/` 是实体目录、所有项目共用；**例外**：`git-commit` 仅 `rbiotserver` 保留本仓特化副本（commit 内自动升版；其余 6 仓非特化副本已于 2026-12-25 移出改用全局版）。
+- 全局 `skills/` 是实体目录、所有项目共用；共享 skills（openspec / git-commit / git-hotfix / git-release / anti-fake-test / rust / disk-usage / grill-me）唯一源在工作区 `z_rb/AI-SPEC/skills/`，由全局 `opencode.jsonc` 的 `skills` 数组引入；各业务仓不保留 `.opencode/skills/` 副本（2026-12-28 统一）；全局 `tdd` 已改名 `tdd-workflow` 保留在全局。
 
 ## 2026-11-24 调整
 

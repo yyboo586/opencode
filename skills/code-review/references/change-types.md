@@ -121,7 +121,7 @@
 3. 环境依赖显式化：build tag / env / fixture 注入；禁止静默 skip；注释掉测试视为不可见，优先 `//go:build integration` 或 `t.Skip` + 原因。
 4. 确定性：无跨用例共享状态、无时间/端口/顺序依赖；flake 要修根因，不靠重跑。
 5. 生产代码 0 改动；若有改动，同时标 E/I/F。
-6. 测试相关加载 `tdd` skill。
+6. 测试相关加载 `tdd-workflow` skill。
 
 不允许：
 
